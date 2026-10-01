@@ -10,7 +10,9 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src'))
 
 import numpy as np
 import torch
-from core import (BrainNet, NeuronParams, NeuromodulatorState, SynapseMatrix)
+from core import (BrainNet, NeuronParams, NeuromodulatorState, SynapseMatrix,
+                  ThoughtDetector, OscillationAnalyzer, CriticalityAnalyzer,
+                  SpikeStatistics)
 from sparse_synapses import SparseSynapses
 from neurochemistry import default_neurochemistry, Neurochemical
 
@@ -167,6 +169,67 @@ def test_cell_types_fs_faster_than_rs():
         b.step(I, dt=1e-4)
     fr = b.population.firing_rate
     assert float(fr[fs].mean()) > float(fr[exc].mean()), "FS should fire faster than RS"
+
+
+def test_growth_cone_forms_synapses_and_respects_caps():
+    """Growth cone wires up correlated neurons and never exceeds per-neuron caps."""
+    p = NeuronParams(noise_std=1.5, noise_sqrt_dt=True, seek_interval=20,
+                     seek_corr_threshold=0.2, prune_interval=10**9)  # isolate growth
+    b = BrainNet(N=80, params=p, device=CPU, seed=0)
+    b.modulator.acetylcholine = 1.5                     # eager synapse seeking
+    grp = list(range(16))
+    for _ in range(400):
+        I = torch.zeros(80); I[grp] = 6.0               # common drive -> correlation
+        b.step(I, dt=1e-4)
+    assert b.growth.synapses_formed > 0, "growth cone formed no synapses"
+    assert int(b.synapses.num_synapses_out().max()) <= p.max_synapses_out, "out-cap exceeded"
+    assert int(b.synapses.num_synapses_in().max())  <= p.max_synapses_in,  "in-cap exceeded"
+
+
+def test_thought_detector_finds_synchronous_assembly():
+    """A synchronously firing group is detected as one assembly; silent units are not."""
+    N = 30
+    td = ThoughtDetector(N, window=50, threshold=0.3, device=CPU)
+    sh = torch.zeros(N, 60, dtype=torch.bool)
+    sh[:10, ::2] = True                                 # neurons 0-9 co-fire on even bins
+    asm = td.detect(sh)
+    assert any(set(range(10)).issubset(set(a)) for a in asm), \
+        "synchronous group was not detected as an assembly"
+    leaked = {i for a in asm for i in a} - set(range(10))
+    assert not leaked, f"silent neurons leaked into assemblies: {sorted(leaked)}"
+
+
+def test_oscillation_detects_gamma():
+    """A 40 Hz LFP-proxy signal is localized to the gamma band."""
+    osc = OscillationAnalyzer(window=2048)
+    dt, w = 1e-4, 2.0 * np.pi * 40.0
+    for i in range(2048):
+        osc.push(float(np.sin(w * i * dt)), dt)
+    r = osc.analyze()
+    assert r['dominant_band'] == 'gamma', f"expected gamma, got {r['dominant_band']}"
+    assert abs(r['peak_freq_hz'] - 40.0) < 6.0, f"peak {r['peak_freq_hz']} Hz off 40 Hz"
+
+
+def test_criticality_branching_ratio_of_constant_train():
+    """A constant activity train sits at the critical branching ratio (~1)."""
+    crit = CriticalityAnalyzer()
+    for _ in range(200):
+        crit.push(5)
+    r = crit.analyze()
+    assert abs(r['branching_ratio'] - 1.0) < 0.05, f"branching {r['branching_ratio']} != ~1"
+    assert r['n_avalanches'] >= 1
+
+
+def test_spike_statistics_regular_vs_irregular():
+    """Clock-like spiking has CV_ISI ~ 0; Poisson-like spiking is much higher."""
+    N, T, dt = 20, 500, 1e-3
+    regular = np.zeros((N, T), dtype=bool); regular[:, ::5] = True   # ISI = 5 everywhere
+    s_reg = SpikeStatistics.compute(regular, dt)
+    assert s_reg['cv_isi'] < 0.1, f"clock-like CV should be ~0, got {s_reg['cv_isi']}"
+    assert s_reg['mean_rate_hz'] > 0
+    poisson = np.random.default_rng(0).random((N, T)) < 0.1
+    s_poi = SpikeStatistics.compute(poisson, dt)
+    assert s_poi['cv_isi'] > s_reg['cv_isi'] + 0.3, "irregular train should have higher CV"
 
 
 def _run_all():

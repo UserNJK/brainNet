@@ -16,7 +16,11 @@ keywords = [
     "neurochemistry", "plasticity",
 ]
 dependencies = [
-    "torch>=2.0",
+    # Tested with torch 2.6.0 (cu124) + numpy 2.2.6. NumPy 2 requires a
+    # numpy-2-compatible torch (>=2.4, the first release with NumPy 2 support);
+    # pairing numpy>=2 with an older torch raises "RuntimeError: Numpy is not
+    # available" from tensor.numpy() (the failure seen in an early demo.ipynb run).
+    "torch>=2.4",
     "numpy>=1.21",
 ]
 classifiers = [

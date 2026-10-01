@@ -59,3 +59,9 @@ desktop.ini
 .vscode/
 *.swp
 *~
+
+# ── LaTeX build intermediates (the .tex sources and compiled PDFs are tracked) ──
+docs/*.aux
+docs/*.log
+docs/*.out
+docs/*.synctex.gz
