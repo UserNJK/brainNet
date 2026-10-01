@@ -26,6 +26,14 @@ Three conditions dissociate learning from artifact:
                   selectivity even when feedback carries no information"
     FROZEN     no plasticity at all -> the architectural floor
 
+and one opt-in control (not in the default plan, so old command lines run
+exactly the three above):
+
+    HOMEO      as LEARN — plastic, homeostasis and iSTDP on, reward-prediction-
+               error dopamine delivered — but the consolidation rate is forced
+               to 0, so weights move ONLY through homeostatic scaling and iSTDP
+               -> separates "reward taught it" from "the stabilisers drifted it"
+
 Mechanistic readout: the **selectivity matrix** S[c, g] = mean weight from the
 pixels unique to class c onto output group g. Genuine recognition shows up as a
 growing diagonal, not merely as an accuracy number.
@@ -42,11 +50,20 @@ Long-run stability is the second question this battery answers. RESULTS.md (6)
 records that unregulated R-STDP climbs to ~0.85 then destabilises, and flags
 homeostasis as the untested fix; here `enable_homeostasis` and `enable_istdp`
 are ON and the run is long enough (1500+ trials) for that to be visible.
+
+Test blocks come in two modes. 'legacy' (default, every published number) draws
+`probes_per_noise` random exemplars with replacement and probes them on the
+live network. 'balanced' (opt-in) presents EVERY held-out exemplar
+`block_reps` times and every training exemplar once, on a deep copy of the
+network with the global RNG state saved and restored, so a block cannot change
+the training trajectory at all — see `balanced_block`.
 """
 
 from __future__ import annotations
 from dataclasses import dataclass, field
-from typing import Dict, List, Optional, Sequence, Tuple, Union
+from typing import Callable, Dict, List, Optional, Sequence, Tuple, Union
+import copy
+import random
 import numpy as np
 import torch
 
@@ -58,7 +75,11 @@ except ImportError:                                  # flat / script use
     from closed_loop import ClosedLoop
 
 
-CONDITIONS = ['LEARN', 'SHUFFLED', 'FROZEN']
+CONDITIONS = ['LEARN', 'SHUFFLED', 'FROZEN']          # the default plan
+# Every condition run_session accepts, in display order. HOMEO is opt-in: it is
+# not in CONDITIONS, so run_battery() and an empty --plan run what they always ran.
+ALL_CONDITIONS = ['LEARN', 'SHUFFLED', 'HOMEO', 'FROZEN']
+BLOCK_MODES = ['legacy', 'balanced']
 
 # Noise levels probed at test. 0.25 is the training level; 0.40 and 0.55 are
 # never trained on, so they measure extrapolation rather than interpolation.
@@ -669,6 +690,13 @@ class PatternLoop(ClosedLoop):
         self.isolate_credit = isolate_credit
         self.decode_from = decode_from
         self.layout = layout
+        # Read-only diagnostics. When a [N] float tensor is installed in
+        # `stim_spike_tap`, present() adds every stimulus-window step's spike
+        # vector to it; run_session installs one around TRAINING trials only, so
+        # probes never leak into it. `last_feedback` is (rpe, dopamine) as set by
+        # the most recent trial(). Neither is read by the dynamics.
+        self.stim_spike_tap = None
+        self.last_feedback = (float('nan'), float('nan'))
         super().__init__(brain,
                          input_groups={c: g for c, g in enumerate(layout.groups)},
                          output_groups=layout.groups, **kw)
@@ -695,6 +723,7 @@ class PatternLoop(ClosedLoop):
                           dtype=torch.long).to(self._dev)] = self.stim_amp
         zero = torch.zeros(N, device=self._dev)
         wta = self.wta_strength if n_g > 1 else 0.0
+        tap = self.stim_spike_tap
 
         def run(use_stim: bool, k: int):
             nonlocal act, counts
@@ -708,6 +737,8 @@ class PatternLoop(ClosedLoop):
             elif not use_stim:
                 I = zero
             sp = self.brain.step(I, dt=self.dt)[0]
+            if tap is not None and use_stim:
+                tap.add_(sp)                         # diagnostics only, read-only
             ga = sp[o0:o1].detach().to('cpu').numpy().reshape(n_g, gs).sum(1)
             if k >= self.decode_from:
                 counts += ga
@@ -744,6 +775,7 @@ class PatternLoop(ClosedLoop):
         rpe = outcome - self._expected
         self._expected += 0.05 * rpe
         self.brain.modulator.dopamine = max(0.0, 1.0 + 2.0 * self.reward_mag * rpe)
+        self.last_feedback = (float(rpe), float(self.brain.modulator.dopamine))
         for _ in range(self.settle_steps):
             self.brain.step(dt=self.dt)
         return dict(target=int(target_class), choice=choice,
@@ -784,6 +816,200 @@ class PatternLoop(ClosedLoop):
             if getattr(b.synapses, 'elig', None) is not None:
                 b.synapses.elig.zero_()
             b.modulator.dopamine, b.modulator.cortisol = da, cort
+
+
+# ═════════════════════════════════════════════════════════════════
+#  Non-interfering measurement: probe a copy, never the network itself
+# ═════════════════════════════════════════════════════════════════
+# `probe_detail` freezes the weight and structural rules, clears the
+# eligibility trace and restores dopamine, but it still runs the LIVE network:
+# the STDP and iSTDP traces, the firing-rate EMA and the spike history keep the
+# probe's activity, every probe step draws from the global torch noise stream,
+# and the step counter that schedules homeostasis advances. In legacy mode the
+# probe schedule therefore changes every later training trial. The helpers
+# below run a measurement on a deep copy instead, with the global RNG state
+# saved and restored around it, so the original network, its step counter and
+# its noise stream are exactly as if the measurement had never happened.
+
+class rng_isolated:
+    """Save the global torch (and, if initialised, CUDA), numpy and python RNG
+    states on entry and restore them on exit, whatever happens inside."""
+
+    def __enter__(self):
+        cuda = (torch.cuda.get_rng_state_all()
+                if torch.cuda.is_available() and torch.cuda.is_initialized() else None)
+        self._saved = (torch.get_rng_state(), cuda,
+                       np.random.get_state(), random.getstate())
+        return self
+
+    def __exit__(self, *exc):
+        t, cuda, n, r = self._saved
+        torch.set_rng_state(t)
+        if cuda is not None:
+            torch.cuda.set_rng_state_all(cuda)
+        np.random.set_state(n)
+        random.setstate(r)
+        return False
+
+
+def probe_copy(loop: 'PatternLoop') -> 'PatternLoop':
+    """
+    A deep copy of `loop` together with its brain, made with one memo so every
+    reference shared inside the original (params, modulator, layout) is shared
+    inside the copy too, and nothing is shared between copy and original.
+
+    One attribute is deliberately NOT copied: `brain._log`, the append-only
+    metrics log BrainNet.step writes every 10 steps. The copy gets fresh empty
+    lists under the same keys. Nothing in the simulation reads _log (only
+    get_log() does, and step() never calls it), so it cannot change a probe
+    result — tests/test_long_run_harness.py checks that a block on a full copy
+    and on this copy agree exactly — while copying it would make every block
+    cost O(trials so far): ~1.6M list items by trial 6000.
+    """
+    log = loop.brain._log
+    return copy.deepcopy(loop, {id(log): {k: [] for k in log}})
+
+
+def isolated(loop: 'PatternLoop', fn: Callable[['PatternLoop'], object]):
+    """fn(copy of loop), with the global RNG state restored afterwards."""
+    with rng_isolated():
+        return fn(probe_copy(loop))
+
+
+def _interleaved(sets: Sequence[np.ndarray]) -> List[Tuple[int, int]]:
+    """
+    Every (class, exemplar) pair once, classes interleaved: c0e0, c1e0, c2e0,
+    c0e1, ... Probes run back to back with no settle window, so a presentation
+    inherits the previous one's residual activity; interleaving keeps any two
+    consecutive presentations in different classes wherever the set sizes
+    allow, so that carry-over cannot systematically favour repeating an answer.
+    """
+    n_max = max(len(E) for E in sets)
+    return [(c, e) for e in range(n_max) for c in range(len(sets))
+            if e < len(sets[c])]
+
+
+def _sweep_stats(order: Sequence[Tuple[int, int]],
+                 det: Sequence[Tuple[int, np.ndarray]], n_classes: int) -> dict:
+    """
+    Score a fixed sweep. `acc` uses the network's own decode (argmax of the
+    motor-group counts, a tie going to the lowest index, silent = wrong) and is
+    class-balanced: the mean of per-class accuracies. `acc_tie_credit` instead
+    scores a k-way tie as 1/k when the true class is among the tied, so a
+    lowest-index tie-break can never pass for learning.
+    """
+    cls = np.array([c for c, _ in order])
+    ok = np.zeros(len(order)); cred = np.zeros(len(order))
+    silent = tied = 0
+    for i, ((c, _), (ch, cn)) in enumerate(zip(order, det)):
+        cn = np.asarray(cn, float)
+        ok[i] = float(ch == c)
+        if cn.sum() <= 0:
+            silent += 1
+            continue
+        top = np.flatnonzero(cn == cn.max())
+        tied += int(len(top) > 1)
+        cred[i] = float(c in top) / len(top)
+    per = lambda v: [float(v[cls == k].mean()) if (cls == k).any() else float('nan')
+                     for k in range(n_classes)]
+    ex = {}
+    for (c, e), v in zip(order, ok):
+        ex.setdefault(f"{c}:{e}", []).append(v)
+    return dict(acc=float(np.nanmean(per(ok))),
+                acc_tie_credit=float(np.nanmean(per(cred))),
+                class_acc=per(ok),
+                exemplar_acc={k: float(np.mean(v)) for k, v in ex.items()},
+                silent=silent, tied=tied, n=len(order))
+
+
+def balanced_block(loop: 'PatternLoop', test_sets: Sequence[np.ndarray],
+                   train_sets: Sequence[np.ndarray], reps: int = 4) -> dict:
+    """
+    One balanced, non-interfering test block. On a deep copy of the network
+    (`isolated`: global RNG saved and restored), with plasticity frozen exactly
+    as `probe_detail` freezes it:
+
+      held-out  every exemplar of `test_sets`, `reps` class-interleaved passes,
+                clean
+      training  every exemplar of `train_sets` once, clean
+
+    It draws no randomness of its own and leaves the original network
+    bit-for-bit untouched, so the training trajectory is identical whatever the
+    block schedule, and a block's result depends only on the network state at
+    that trial. Per-block noise is then presentation noise over a FIXED set
+    (here 18 exemplars x 4), not the class mix of 18 draws with replacement.
+    """
+    order_h = _interleaved(test_sets) * reps
+    order_t = _interleaved(train_sets)
+
+    def measure(lc):
+        dh = lc.probe_detail([test_sets[c][e] for c, e in order_h])
+        dt = lc.probe_detail([train_sets[c][e] for c, e in order_t])
+        return dh, dt
+
+    dh, dt = isolated(loop, measure)
+    n_classes = len(test_sets)
+    h = _sweep_stats(order_h, dh, n_classes)
+    t = _sweep_stats(order_t, dt, n_classes)
+    return dict(heldout_acc=h['acc'], heldout_acc_tie_credit=h['acc_tie_credit'],
+                heldout_class_acc=h['class_acc'],
+                heldout_exemplar_acc=h['exemplar_acc'],
+                heldout_silent=h['silent'], heldout_tied=h['tied'],
+                n_heldout=h['n'], block_reps=reps,
+                train_sweep_acc=t['acc'],
+                train_sweep_acc_tie_credit=t['acc_tie_credit'],
+                train_class_acc=t['class_acc'],
+                train_exemplar_acc=t['exemplar_acc'],
+                train_silent=t['silent'], train_tied=t['tied'], n_train=t['n'])
+
+
+# ═════════════════════════════════════════════════════════════════
+#  Stability diagnostics (read-only)
+# ═════════════════════════════════════════════════════════════════
+
+def projection_masks(brain, layout: Layout) -> Dict[str, np.ndarray]:
+    """
+    [N, N] (pre, post) masks of the projections build_pattern_net wires,
+    with the reservoir split by presynaptic cell type. 'other' is every pair
+    outside them, which only grown or extra-random synapses can occupy.
+    """
+    N = layout.N
+    inh = brain.population.is_inhibitory.detach().to('cpu').numpy().astype(bool)
+    pix = np.zeros(N, bool); pix[layout.pixels] = True
+    mot = np.zeros(N, bool); mot[layout.outputs] = True
+    res = np.zeros(N, bool); res[layout.reservoir] = True
+    resE, resI = res & ~inh, res & inh
+    m = {'pix->motor': np.outer(pix, mot), 'pix->res': np.outer(pix, res),
+         'resE->motor': np.outer(resE, mot), 'resI->motor': np.outer(resI, mot),
+         'resE->res': np.outer(resE, res), 'resI->res': np.outer(resI, res),
+         'motor->res': np.outer(mot, res)}
+    covered = np.zeros((N, N), bool)
+    for v in m.values():
+        covered |= v
+    m['other'] = ~covered
+    return m
+
+
+def projection_stats(brain, masks: Dict[str, np.ndarray],
+                     tol: float = 1e-6) -> Dict[str, dict]:
+    """
+    Per projection, over EXISTING synapses: count, mean weight and the fractions
+    pinned at the clamp bounds (within `tol` of w_min and of w_max). A
+    projection piling up at a bound is the signature of runaway plasticity that
+    a mean weight hides.
+    """
+    p = brain.params
+    W = brain.synapses.W.detach().to('cpu').numpy()
+    M = brain.synapses.mask.detach().to('cpu').numpy().astype(bool)
+    out = {}
+    for name, pm in masks.items():
+        w = W[pm & M]
+        out[name] = (dict(n=0, w_mean=float('nan'), frac_zero=float('nan'),
+                          frac_wmax=float('nan')) if w.size == 0 else
+                     dict(n=int(w.size), w_mean=float(w.mean()),
+                          frac_zero=float((w <= p.w_min + tol).mean()),
+                          frac_wmax=float((w >= p.w_max - tol).mean())))
+    return out
 
 
 # ═════════════════════════════════════════════════════════════════
@@ -1278,6 +1504,13 @@ def reward_bandit_baseline(task, n_trials: int = 600,
 #  One session = one condition x one seed
 # ═════════════════════════════════════════════════════════════════
 
+# The trial protocol of every session (each value is justified where run_session
+# builds its PatternLoop). Module-level so the study runner can record it.
+SESSION_LOOP_KW = dict(dt=5e-4, stim_steps=60, response_steps=60,
+                       settle_steps=120, reward_mag=1.0, warmup_steps=300,
+                       wta_strength=1.0, wta_delay=25, decode_from=25)
+
+
 def run_session(condition: str, n_trials: int = 1500, N: int = 200,
                 n_classes: int = 4, n_pixels: int = 36, k_on: int = 12,
                 group_size: int = 20, seed: int = 0, device=None,
@@ -1292,7 +1525,12 @@ def run_session(condition: str, n_trials: int = 1500, N: int = 200,
                 isolate_credit: bool = False,
                 grow: bool = False,
                 extra_random: int = 0,
-                homeostasis: bool = True) -> dict:
+                homeostasis: bool = True,
+                block_mode: str = 'legacy',
+                block_reps: int = 4,
+                block_every: Optional[int] = None,
+                diagnostics: bool = False,
+                progress: Optional[Callable[[str, dict], None]] = None) -> dict:
     """
     Train one network under `condition` and probe it periodically on held-out
     exemplars. Returns every trace the study runner needs.
@@ -1300,9 +1538,39 @@ def run_session(condition: str, n_trials: int = 1500, N: int = 200,
     Test exemplars come from a dedicated RNG stream (seed + 5000) that never
     touches training, and two of the five probed noise levels (0.40, 0.55) are
     never trained on, so the generalisation numbers are extrapolation.
+
+    Opt-in long-run options (every default reproduces the published path
+    bit-for-bit, tests/test_long_run_harness.py). `condition='HOMEO'` is one
+    too: LEARN with the consolidation rate forced to 0 (the record's
+    `neuromod_lr` is then 0.0 and `neuromod_lr_requested` the rate asked for).
+
+      block_mode   'legacy' — `probes_per_noise` random probes per noise level
+                   plus as many novel probes, run on the live network.
+                   'balanced' — `balanced_block`: every held-out exemplar
+                   `block_reps` times and every training exemplar once, clean,
+                   on a deep copy with the RNG restored, so the training
+                   trajectory does not depend on the block schedule. The
+                   end-of-session exemplar sweep runs the same isolated way.
+                   A task without a held-out split has its training
+                   exemplars (clean) as the "held-out" set.
+      block_every  test-block cadence in trials (blocks at 0, K, 2K, ...)
+                   instead of `n_test_blocks` evenly spaced blocks; a final
+                   block always follows training.
+      diagnostics  per-batch stability record (`diag_trace`); always on in
+                   balanced mode. Read-only: it never touches the dynamics.
+      progress     progress(kind, snapshot) after every test block
+                   (kind 'block') and training batch ('batch'); `snapshot`
+                   holds the trajectory so far by reference — read, don't
+                   mutate. An exception raised there aborts the session.
     """
-    if condition not in CONDITIONS:
-        raise ValueError(f"unknown condition {condition!r}; pick from {CONDITIONS}")
+    if condition not in ALL_CONDITIONS:
+        raise ValueError(f"unknown condition {condition!r}; pick from {ALL_CONDITIONS}")
+    if block_mode not in BLOCK_MODES:
+        raise ValueError(f"unknown block_mode {block_mode!r}; pick from {BLOCK_MODES}")
+    if block_reps < 1 or (block_every is not None and block_every < 1):
+        raise ValueError("block_reps and block_every must be >= 1")
+    balanced = block_mode == 'balanced'
+    diag_on = diagnostics or balanced
     device = device or torch.device('cpu')
     # The stimulus alphabet comes either from a built-in `task` name or from an
     # explicit TaskDef (which is how agents.py defines new agents without
@@ -1319,10 +1587,15 @@ def run_session(condition: str, n_trials: int = 1500, N: int = 200,
     T_novel = td.novel
     excl = exclusive_pixels(td.class_union())
     net_kw, stim_amp = dict(td.net_kw), td.stim_amp
+    # HOMEO is LEARN with consolidation switched off: STDP still tags the
+    # eligibility trace and the reward-prediction-error dopamine is still
+    # delivered, but at rate 0 no tag ever becomes a weight change, so W moves
+    # only through homeostatic scaling and iSTDP.
+    lr_eff = 0.0 if condition == 'HOMEO' else neuromod_lr
     brain, L = build_pattern_net(N=N, n_pixels=n_pixels, n_classes=n_classes,
                                 group_size=group_size, seed=seed, device=device,
                                 plastic=(condition != 'FROZEN'),
-                                neuromod_lr=neuromod_lr, tau_elig=tau_elig,
+                                neuromod_lr=lr_eff, tau_elig=tau_elig,
                                 grow=grow, extra_random=extra_random,
                                 homeostasis=homeostasis, **net_kw)
     # Connectivity as constructed (incl. any extra random synapses), before
@@ -1342,19 +1615,20 @@ def run_session(condition: str, n_trials: int = 1500, N: int = 200,
     # chance; a 35% asymmetry (1.35x) already yields 0.79 and 80% reaches 0.92 —
     # so any failure to learn is a credit-assignment result, not a decode that
     # could never express what was learned.
-    loop = PatternLoop(brain, L, dt=5e-4,
-                       stim_amp=stim_amp, stim_steps=60, response_steps=60,
-                       settle_steps=120, reward_mag=1.0, warmup_steps=300,
-                       wta_strength=1.0, wta_delay=25, decode_from=25,
-                       isolate_credit=isolate_credit)
+    loop = PatternLoop(brain, L, stim_amp=stim_amp,
+                       isolate_credit=isolate_credit, **SESSION_LOOP_KW)
 
     rng = np.random.default_rng(seed)                 # training stream
     trng = np.random.default_rng(5000 + seed)         # held-out test stream
 
-    probe_at = set(np.linspace(0, n_trials, n_test_blocks + 1)[:-1].astype(int))
+    if block_every is not None:
+        probe_at = set(range(0, n_trials, block_every))
+    else:
+        probe_at = set(np.linspace(0, n_trials, n_test_blocks + 1)[:-1].astype(int))
     train_curve, test_blocks, sel_trace, rate_trace = [], [], [], []
     ro_trace = []                    # mean weight of the pixels->motor projection
     syn_trace = []                   # synapse count (moves only when grow=True)
+    diag_trace = []                  # per-batch stability record (diag_on only)
     win, S0 = [], None
 
     # Index the discriminative pathway once. core.py's plasticity rules REBIND
@@ -1397,6 +1671,75 @@ def run_session(condition: str, n_trials: int = 1500, N: int = 200,
             print(f"  [{condition} s{seed}] trial {trial_i:5d} | "
                   + " ".join(f"nu{k}={v:.2f}" for k, v in accs.items())
                   + f" | sel={selectivity_index(S):+.2f}")
+        if progress is not None:
+            progress('block', snapshot(trial_i))
+
+    def balanced_test_block(trial_i: int):
+        rec = balanced_block(loop, TEST_EXS, EXS, block_reps)
+        S = selectivity_matrix(brain, L, excl, L.pixels)
+        # acc_by_noise carries the CLEAN held-out accuracy under the key the
+        # aggregator and figures already read ('0.00'); balanced blocks probe
+        # clean exemplars only, and no novel patterns.
+        test_blocks.append(dict(trial=trial_i,
+                                acc_by_noise={f"{0.0:.2f}": rec['heldout_acc']},
+                                novel_entropy=None,
+                                selectivity=selectivity_index(S),
+                                S=S.tolist(), mode='balanced', **rec))
+        if verbose:
+            print(f"  [{condition} s{seed}] trial {trial_i:5d} | "
+                  f"held-out {rec['heldout_acc']:.3f} | "
+                  f"train sweep {rec['train_sweep_acc']:.3f} | "
+                  f"silent {rec['heldout_silent']} tied {rec['heldout_tied']}")
+        if progress is not None:
+            progress('block', snapshot(trial_i))
+
+    block = balanced_test_block if balanced else test_block
+
+    def snapshot(trial_i: int) -> dict:
+        """The trajectory so far, by reference (for crash-safe partial files)."""
+        snap = dict(condition=condition, seed=seed, n_trials=n_trials,
+                    trial=trial_i, partial=True, block_mode=block_mode,
+                    train_curve=train_curve, test_blocks=test_blocks,
+                    sel_trace=sel_trace, rate_trace=rate_trace,
+                    ro_trace=ro_trace, syn_trace=syn_trace)
+        if diag_on:
+            snap['diag_trace'] = diag_trace
+        return snap
+
+    # ── stability diagnostics: per-batch accumulators, read-only ──
+    if diag_on:
+        proj = projection_masks(brain, L)
+        _inh = brain.population.is_inhibitory.detach().to('cpu').numpy().astype(bool)
+        _res = np.asarray(L.reservoir)
+        pops = {'all': np.arange(N), 'pixels': np.asarray(L.pixels),
+                'motor': np.asarray(L.outputs),
+                'res_exc': _res[~_inh[_res]], 'res_inh': _res[_inh[_res]]}
+        tap = torch.zeros(N, device=device)       # stimulus-window spikes, summed
+        acc_d = dict(n=0, counts=np.zeros(n_classes), da=[], rpe=[],
+                     silent=0, tied=0)
+
+    def batch_diag(trial_i: int) -> dict:
+        n = max(acc_d['n'], 1)
+        sp = tap.detach().to('cpu').numpy()
+        win_s = n * loop.stim_steps * loop.dt     # stimulus-window seconds/neuron
+        d = dict(trial=trial_i, train_acc=train_curve[-1],
+                 rate_ema_hz=rate_trace[-1],
+                 rate_stim_hz={k: (float(sp[idx].sum()) / (len(idx) * win_s)
+                                   if len(idx) else float('nan'))
+                               for k, idx in pops.items()},
+                 # decode-window spikes per motor group, mean per trial
+                 motor_counts=(acc_d['counts'] / n).tolist(),
+                 readout_w=ro_trace[-1],
+                 proj=projection_stats(brain, proj),
+                 expected=float(loop._expected),
+                 da_mean=float(np.mean(acc_d['da'])),
+                 rpe_mean=float(np.mean(acc_d['rpe'])),
+                 rpe_abs_mean=float(np.mean(np.abs(acc_d['rpe']))),
+                 silent_frac=acc_d['silent'] / n, tied_frac=acc_d['tied'] / n)
+        tap.zero_()
+        acc_d.update(n=0, counts=np.zeros(n_classes), da=[], rpe=[],
+                     silent=0, tied=0)
+        return d
 
     loop.warmup()
     S0 = selectivity_matrix(brain, L, excl, L.pixels)
@@ -1404,14 +1747,25 @@ def run_session(condition: str, n_trials: int = 1500, N: int = 200,
 
     for i in range(n_trials):
         if i in probe_at:
-            test_block(i)
+            block(i)
         c = int(rng.integers(0, n_classes))
         mask = corrupt(draw_exemplar(EXS[c], rng)[0], train_noise, rng)
         if condition == 'SHUFFLED':
             rt = int(rng.integers(0, n_classes))       # dopamine carries no info
         else:
             rt = c
+        if diag_on:
+            loop.stim_spike_tap = tap
         r = loop.trial(mask, c, reward_target=rt)
+        if diag_on:
+            loop.stim_spike_tap = None
+            cn = np.asarray(r['counts'], float)
+            acc_d['n'] += 1
+            acc_d['counts'] += cn
+            acc_d['rpe'].append(loop.last_feedback[0])
+            acc_d['da'].append(loop.last_feedback[1])
+            acc_d['silent'] += int(cn.sum() <= 0)
+            acc_d['tied'] += int(cn.sum() > 0 and (cn == cn.max()).sum() > 1)
         win.append(r['correct'])
         targets.append(c); choices.append(r['choice'])
         if len(win) >= batch:
@@ -1421,11 +1775,15 @@ def run_session(condition: str, n_trials: int = 1500, N: int = 200,
                 selectivity_matrix(brain, L, excl, L.pixels)))
             ro_trace.append(readout_mean())
             syn_trace.append(int(brain.synapses.num_synapses()))
+            if diag_on:
+                diag_trace.append(batch_diag(i + 1))
             if verbose and len(train_curve) % 5 == 0:
                 print(f"  [{condition} s{seed}] {len(train_curve)*batch:5d} trials"
                       f" | train acc {train_curve[-1]:.2f}"
                       f" | rate {rate_trace[-1]:.1f} Hz"
                       f" | readout w {ro_trace[-1]:.3f}")
+            if progress is not None:
+                progress('batch', snapshot(i + 1))
 
     # ── structure at the end of training, before any post-training probe ──
     W_end = brain.synapses.W.detach().to('cpu').numpy()
@@ -1444,7 +1802,7 @@ def run_session(condition: str, n_trials: int = 1500, N: int = 200,
         n_grown_inh=int((grown_m & pre_inh).sum()),
     )
 
-    test_block(n_trials)
+    block(n_trials)
     S1 = selectivity_matrix(brain, L, excl, L.pixels)
     tail = max(1, n_trials // 5)
     wmean, wsd = brain.synapses.weight_stats()
@@ -1469,13 +1827,19 @@ def run_session(condition: str, n_trials: int = 1500, N: int = 200,
     # computation, whereas "five high, one systematically wrong" is the
     # signature of the lopsided linear solution. Clean inputs need no
     # randomness, so this consumes no RNG and cannot perturb any trace above.
-    exemplar_acc, exemplar_counts = {}, {}
-    for c, E in enumerate(TEST_EXS):
-        for e in range(len(E)):
-            preds = loop.probe([E[e]] * exemplar_reps)
-            exemplar_acc[f"{c}:{e}"] = float(np.mean([p == c for p in preds]))
-            exemplar_counts[f"{c}:{e}"] = np.bincount(
-                [p for p in preds if p >= 0], minlength=n_classes).tolist()
+    # In balanced mode it runs on an isolated copy like every other block.
+    def exemplar_sweep(lp):
+        acc, counts = {}, {}
+        for c, E in enumerate(TEST_EXS):
+            for e in range(len(E)):
+                preds = lp.probe([E[e]] * exemplar_reps)
+                acc[f"{c}:{e}"] = float(np.mean([p == c for p in preds]))
+                counts[f"{c}:{e}"] = np.bincount(
+                    [p for p in preds if p >= 0], minlength=n_classes).tolist()
+        return acc, counts
+
+    exemplar_acc, exemplar_counts = (isolated(loop, exemplar_sweep) if balanced
+                                     else exemplar_sweep(loop))
     exemplars_solved = int(sum(a > 0.5 for a in exemplar_acc.values()))
 
     half = len(sel_trace) // 2 if len(sel_trace) > 1 else 0
@@ -1495,7 +1859,7 @@ def run_session(condition: str, n_trials: int = 1500, N: int = 200,
     out = dict(
         condition=condition, seed=seed, n_trials=n_trials,
         n_classes=n_classes, chance=1.0 / n_classes,
-        neuromod_lr=neuromod_lr, tau_elig=tau_elig,
+        neuromod_lr=lr_eff, tau_elig=tau_elig,
         task=td.name, labels=td.labels, isolate_credit=isolate_credit,
         exemplar_acc=exemplar_acc, exemplar_counts=exemplar_counts,
         exemplars_solved=exemplars_solved,
@@ -1520,6 +1884,18 @@ def run_session(condition: str, n_trials: int = 1500, N: int = 200,
         n_synapses=int(brain.synapses.num_synapses()),
         **stats,
     )
+    # Opt-in features add keys; with every option at its default the record is
+    # exactly the published one (no extra keys).
+    if balanced:
+        out.update(block_mode=block_mode, block_reps=block_reps)
+    if block_every is not None:
+        out['block_every'] = block_every
+    if diag_on:
+        out['diag_trace'] = diag_trace
+    if condition == 'HOMEO':
+        # `neuromod_lr` above is what the network actually ran with (0.0); the
+        # rate that was asked for, and overridden, is kept for the record.
+        out['neuromod_lr_requested'] = neuromod_lr
     if keep_model:
         # The trained network, for agents.py to answer queries with. Kept out
         # of the default record so study results stay JSON-serialisable.
