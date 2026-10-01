@@ -590,11 +590,7 @@ class NeuronPopulation:
         inh_idx = torch.randperm(N)[:n_inh]
         self.is_inhibitory = torch.zeros(N, dtype=torch.bool, device=device)
         self.is_inhibitory[inh_idx] = True
-
-        # Sign vector: excitatory = +1, inhibitory = -1
-        self.sign = torch.where(self.is_inhibitory,
-                                torch.tensor(-1.0, device=device),
-                                torch.tensor( 1.0, device=device))
+        # (The transmission sign is not cached — see the `sign` property below.)
 
         # Spike history for correlation (spike trains, ms resolution)
         self.spike_history = torch.zeros(N, 500, dtype=torch.bool, device=device)
@@ -602,6 +598,21 @@ class NeuronPopulation:
 
         # Firing rate tracker (exponential moving average)
         self.firing_rate = torch.zeros(N, device=device)
+
+    @property
+    def sign(self) -> torch.Tensor:
+        """
+        [N] transmission sign (Dale's Law): excitatory = +1, inhibitory = -1.
+
+        Dale's principle: a neuron releases the same transmitter at all of its
+        synapses (Dale 1935; Eccles 1954), so the sign of its output is fixed by
+        its cell identity, not stored separately. Derived from `is_inhibitory`
+        on every access — an in-place edit such as
+        `population.is_inhibitory[idx] = False` can never leave a stale sign.
+        Read-only: change cell identity through `is_inhibitory`. Values (float32
+        ±1.0, on is_inhibitory's device) are identical to the old cached vector.
+        """
+        return torch.where(self.is_inhibitory, -1.0, 1.0)
 
     def set_cell_params(self, is_inhibitory=None, tau_m=None, t_ref=None,
                         b_adapt=None, V_thresh=None):
@@ -613,9 +624,6 @@ class NeuronPopulation:
         """
         if is_inhibitory is not None:
             self.is_inhibitory = is_inhibitory.to(self.device).bool()
-            self.sign = torch.where(self.is_inhibitory,
-                                    torch.tensor(-1.0, device=self.device),
-                                    torch.tensor( 1.0, device=self.device))
         if tau_m    is not None: self.tau_m_vec    = tau_m.to(self.device).float()
         if t_ref    is not None: self.t_ref_vec    = t_ref.to(self.device).float()
         if b_adapt  is not None: self.b_adapt_vec  = b_adapt.to(self.device).float()
