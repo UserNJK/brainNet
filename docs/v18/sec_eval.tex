@@ -1,0 +1,494 @@
+\section{Routing, Recognition, and the Baseline a Claim Must Beat}
+\label{sec:routing}
+The two-choice discrimination of Section~\ref{sec:val-operant} presented
+stimulus $0$ on input neurons $0$--$19$ and
+stimulus $1$ on neurons $20$--$39$. The two share no afferent, so the task is
+solvable by strengthening whichever pathway leads from the active group to the
+rewarded motor group. The network never has to represent what the stimulus
+\emph{is}, only which wire carried it.
+
+Our first correction is that making classes \emph{overlap} does not remove this
+shortcut. What matters is not whether two classes share pixels but whether each
+class owns a pixel that no other class uses. If it does, then the following
+router --- which contains no learning at all --- suffices:
+
+\begin{quote}
+each pixel private to one class casts a vote for that class; pixels shared
+between classes are ignored; ties are broken at random.
+\end{quote}
+
+We report this \emph{routing baseline} for every task
+(Table~\ref{tab:tasks}). It is the number an accuracy claim must beat before it
+says anything beyond ``which wire fired''. Three facts follow.
+
+First, our $6\times6$ task --- four templates of 12 active pixels, pairwise
+overlap constrained to 3--6 of 12 --- leaves each class 3 or 4 private pixels.
+The router scores $1.00, 0.98, 0.92, 0.69, 0.38$ across the five corruption
+levels, pooled $0.79$. The trained network reaches $0.52$. The task is a routing
+task, and on it the network does not reach the routing baseline.
+
+Second, the $3\times3$ oriented-line set of Section~\ref{sec:method} is worse in
+this respect, not better. Its four classes overlap in exactly one pixel, but
+that pixel is the centre, which is on for every class and carries no
+information; each class owns two private pixels. The router scores
+$1.00, 0.66, 0.17$, which equals the logistic ceiling of $1.00, 0.65, 0.20$: on
+this task, ``which wire fired'' \emph{is} the optimal linear solution. An
+earlier version of our code asserted the opposite in a comment.
+
+Third, a task with no private pixels is available, and we use it as the
+recognition test (Section~\ref{sec:posinv}).
+
+% =====================================================================
+\section{Tasks and Method}
+\label{sec:method}
+
+\subsection{Three stimulus sets}
+\textbf{overlap-36.} Four classes on a $6\times6$ sheet, each a template of
+exactly 12 active pixels, pairwise overlap bounded to $[3,6]$ by rejection
+sampling. Corruption at level $\nu$ swaps $m=\mathrm{round}(\nu k)$ active
+pixels for the same number of inactive ones, so total sensory drive is identical
+at every noise level and class identity can never be read off gross spike count.
+Trained at $\nu=0.25$; tested at $\nu\in\{0,0.15,0.25,0.40,0.55\}$.
+
+\textbf{orientation-4.} Four oriented lines on a $3\times3$ sheet --- horizontal,
+vertical and the two diagonals --- all drawn through the centre pixel, three
+active pixels each (Fig.~\ref{fig:tasks}, and Table~\ref{tab:templates}). With
+$k=3$ the corruption ladder admits only 0, 1 or 2 swapped pixels. Trained at
+$m=1$.
+
+\textbf{position-invariant orientation.} Two classes on the same $3\times3$
+sheet: class 0 is a horizontal line in \emph{any} row, class 1 a vertical line
+in \emph{any} column, three exemplars each. Every pixel lies in exactly one
+horizontal and exactly one vertical exemplar, so no class owns a private pixel
+and the routing baseline is at chance. The six exemplars are not linearly
+separable: a linear score ranking every row above a threshold $t$ and every
+column below it would need the row sums to exceed $3t$ and the column sums to
+fall below $3t$, yet both sums equal the total weight. A linear readout can
+nonetheless classify five of the six --- weight only the right-hand column ---
+and we verified by linear programming over all exemplar subsets that five is
+exactly the maximum. \emph{The signature of nonlinear computation is therefore
+classifying all six, not scoring above chance.}
+
+\subsection{Network and trial}
+A sensory sheet projects to $n$ motor groups of 20 neurons and to a recurrent
+reservoir; the reservoir also projects to the motor groups. Sensory and motor
+units are excitatory, Dale's law applies inside the reservoir, and reservoir
+projections are specified as an expected \emph{fan-in} rather than a
+probability, because at fixed probability the inhibition the reservoir delivers
+grows with its size while sensory drive does not (measured: $98$ motor spikes
+per trial at $N=200$ against $18$ at $N=240$).
+
+A trial drives the exemplar's pixels for 60 steps, runs 60 further steps with
+the stimulus off, decodes the motor group with the most spikes, scores the
+choice, sets dopamine from the reward-prediction error~\cite{schultz1997}, and
+consolidates over 120 settle steps. We use $dt=0.5$\,ms rather than the library
+default of $0.1$\,ms: at $0.1$\,ms a 60-step presentation is 6\,ms of simulated
+time, and with a 2\,ms refractory period each pixel emits at most about three
+spikes, so the motor groups collect $\sim\!16$ spikes in total and the argmax
+decode reads noise. This change matters again in Section~\ref{sec:diagnosis}.
+
+Lateral inhibition between motor groups is positive feedback on a group activity
+trace, so its timing decides what the network computes. Applied from step 0 and
+strongly, whichever group fluctuates first suppresses the rest and the same
+group wins for every pattern (winner share $0.99$, one distinct winner across
+four classes); applied weakly, the choice is noise (winner share $0.27$, choice
+consistency $0.56$ across repeats of one pattern). We hold competition off for
+25 steps and ignore that window when counting spikes.
+
+\subsection{Conditions}
+\textsc{learn} scores dopamine against the true class. \textsc{shuffled} scores
+it against a random class, preserving dopamine statistics while destroying the
+information they carry. \textsc{frozen} disables plasticity, giving the
+architectural floor.
+
+\begin{table}[!t]
+\caption{The four orientation-4 templates on the $3\times3$ sheet ($\#$ =
+active). Each pair overlaps only in the centre pixel, which is on for every
+class; the two private pixels per class are what a router reads.}
+\label{tab:templates}
+\centering\footnotesize
+\begin{tabular}{@{}cccc@{}}
+\toprule
+horizontal & vertical & diagonal-$\backslash$ & diagonal-$/$\\
+\midrule
+\begin{tabular}{@{}l@{}}
+\texttt{.\,.\,.}\\ \texttt{\#\,\#\,\#}\\ \texttt{.\,.\,.}
+\end{tabular}
+&
+\begin{tabular}{@{}l@{}}
+\texttt{.\,\#\,.}\\ \texttt{.\,\#\,.}\\ \texttt{.\,\#\,.}
+\end{tabular}
+&
+\begin{tabular}{@{}l@{}}
+\texttt{\#\,.\,.}\\ \texttt{.\,\#\,.}\\ \texttt{.\,.\,\#}
+\end{tabular}
+&
+\begin{tabular}{@{}l@{}}
+\texttt{.\,.\,\#}\\ \texttt{.\,\#\,.}\\ \texttt{\#\,.\,.}
+\end{tabular}\\
+\midrule
+\multicolumn{4}{@{}l}{\emph{private pixels:}}\\
+(1,0) (1,2) & (0,1) (2,1) & (0,0) (2,2) & (0,2) (2,0)\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table*}[!t]
+\caption{What each task affords, and what the network reached. The routing
+baseline contains no learning. ``Linear bound'' is the exact maximum number of
+clean exemplars a linear readout can classify, found by LP over exemplar
+subsets. Pooled accuracy averages all corruption levels.}
+\label{tab:tasks}
+\centering\footnotesize
+\begin{tabular}{@{}lccccccc@{}}
+\toprule
+Task & Classes & Chance & Private px/class & Routing baseline & Best readout &
+Linear bound & BrainNet (\textsc{learn})\\
+\midrule
+overlap-36 ($6\times6$) & 4 & $0.25$ & 3--4 & $\mathbf{0.79}$ & $0.87$ (linear) &
+separable & $0.52$\\
+orientation-4 ($3\times3$) & 4 & $0.25$ & 2 & $0.61$ & $0.62$ (linear) &
+separable & $0.56 \pm 0.09$\\
+row-count ($3\times3$) & 3 & $0.33$ & $\mathbf{0}$ & $0.32$ & $1.00$ (linear) &
+separable & $\mathbf{0.73 \pm 0.06}$\\
+position-invariant (full) & 2 & $0.50$ & $\mathbf{0}$ & $0.50$ &
+$0.83$ (quadratic) & $5/6$ & $0.58 \pm 0.05$\\
+position-invariant (reservoir-only) & 2 & $0.50$ & $\mathbf{0}$ & $0.50$ &
+$0.83$ (quadratic) & $5/6$ & $0.58 \pm 0.06$\\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\columnwidth]{pfig6_tasks.png}
+\caption{On both tasks a no-learning router already solves, the network does not
+beat the router. On the task routing cannot solve, it stays at chance while a
+quadratic readout reaches $0.83$.}
+\label{fig:tasks}
+\end{figure}
+
+% =====================================================================
+\section{Calibrating the Measurement}
+\label{sec:calib}
+Before asking whether the rule learns, we establish that a success would be
+visible and that a failure would be informative.
+
+\textbf{Readout gain.} Install a multiplicative bias on the pathway from each
+class's pixels to its motor group, freeze plasticity, and decode. On
+overlap-36, biases of $1.00/1.15/1.35/1.80$ give $0.25/0.62/0.79/0.92$ with all
+four groups used; on orientation-4, $0.17/0.42/0.55/0.70$ against an $m=1$
+information ceiling of $0.65$. The decode can therefore express a solution, and
+a null result is a statement about credit assignment rather than about an
+inexpressive readout. This calibration is measured on an untrained network; see
+Limitations.
+
+\textbf{Reference ceilings.} A multinomial logistic readout trained on the same
+corrupted-exemplar stream gives the linear ceiling; pixels plus all pairwise
+products give a quadratic ceiling. On the position-invariant task the logistic
+fit is degenerate by symmetry --- transposition swaps the classes and row and
+column permutations preserve them, so the maximum-likelihood solution is
+constant and sits at chance --- which is why we report the LP-verified linear
+bound of $5/6$ there instead.
+
+\textbf{Does the reservoir supply a nonlinearity?} Because every pixel lies in
+exactly one horizontal and one vertical exemplar, \emph{any} linear function of
+the pixels has identical class-conditional means. A nearest-class-mean (NCM)
+classifier on raw pixels is therefore exactly at chance, and any NCM accuracy
+above chance on reservoir activity is attributable to nonlinearity alone. With
+plasticity frozen and 50 presentations per exemplar, NCM on reservoir spike
+counts reaches $0.687$ against $0.507$ on pixels, and a cross-validated linear
+readout of the reservoir classifies all six exemplars above $0.5$. The margin is
+thin --- per-exemplar accuracy $0.62$--$0.74$, with between-exemplar variance
+below within-exemplar variance --- but the representation is usable. Sweeping
+the sensory$\rightarrow$reservoir projection shows why the setting matters: at
+probability $1.0$ and weight $0.25$ the exemplar signal-to-noise ratio collapses
+to $0.04$ and only 2 of 6 exemplars are decodable, while probability $0.5$ and
+weight $0.4$ --- which puts reservoir neurons near threshold for two-pixel
+conjunctions --- gives the best separation.
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\columnwidth]{pfig2_gain.png}
+\caption{Readout-gain calibration on overlap-36 (left) and the lateral-inhibition
+regimes (right). Weak inhibition leaves the choice noise-dominated; strong
+inhibition makes it perfectly consistent but collapses it onto a single winner
+for all four classes.}
+\label{fig:gain}
+\end{figure}
+
+% =====================================================================
+\section{The Rule Learns Routing Tasks, and Reward Drives It}
+\label{sec:results-routing}
+\textbf{Question.} On a task the substrate can express, does learning depend on
+the reward carrying information?
+\textbf{Method.} orientation-4, $N=150$, consolidation rate $\eta=0.005$, 500
+trials, \emph{eight} seeds per condition, 20 held-out probes per corruption
+level. The three conditions are a paired design --- within a seed they share
+initial weights, the noise stream and the probe sets, and we verified that their
+untrained block-0 accuracies are identical --- so the seed is the unit of
+analysis. Pre-specified before these data existed: a two-sided exact sign-flip
+permutation test on paired per-seed differences, primary endpoint \textsc{learn}
+versus \textsc{shuffled} on clean ($m=0$) accuracy, family of three comparisons,
+Holm-corrected. $m=1$ is the training distribution (Limitations) and is reported
+but not tested.
+\textbf{Result.} Table~\ref{tab:controls}. \textsc{learn} reaches
+$0.88\pm0.06$ on clean prototypes against $0.26\pm0.13$ for \textsc{shuffled}
+and $0.24\pm0.12$ for \textsc{frozen}; retained class-specific structure is
+$+0.28\pm0.04$ against $+0.00$ and $-0.00$. Every one of the eight seeds is
+positive in all three comparisons: clean accuracy $+0.63$ (95\% CI $+0.53$ to
+$+0.72$, $d_z=4.1$), $+0.64$ versus \textsc{frozen} ($d_z=4.9$), and selectivity
+$+0.28$ ($d_z=5.1$), each $p=0.0078$ exact and $p=0.023$ after Holm. With eight
+paired seeds $0.0078$ is the smallest attainable $p$, so all three sit at the
+floor of what this design can show. (At the four seeds of our earlier draft the
+floor was $0.125$: no result could have been significant, whatever its size.)
+\textbf{Interpretation.} The gain is reward-dependent: identical plasticity with
+uninformative reward produces nothing. This is the control the discrimination
+demonstration of Section~\ref{sec:val-operant} lacked, and it is one of two
+claims in this paper that a pre-specified test supports; Section~\ref{sec:rowcount}
+gives the other.
+It does not show recognition --- the task's routing baseline is $1.00$ on clean
+prototypes, above the $0.88$ the network reaches, and $0.61$ pooled against its
+$0.56$.
+
+\begin{table*}[!t]
+\caption{orientation-4, eight paired seeds, $\eta=0.005$. $m$ is pixels
+swapped; $\pm$ is the sample SD over seeds. ``Solved'' counts classes whose
+clean accuracy exceeds chance over 20 looks. $m=1$ is the training distribution
+(see Limitations); $m=0$ is the unseen prototype and the pre-specified endpoint.}
+\label{tab:controls}
+\centering\footnotesize
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+Condition & $m{=}0$ (unseen) & $m{=}1$ (trained) & $m{=}2$ & Selectivity & Solved/4\\
+\midrule
+\textsc{learn}    & $\mathbf{0.88 \pm 0.06}$ & $0.54 \pm 0.10$ & $0.28 \pm 0.11$ & $\mathbf{+0.28 \pm 0.04}$ & $3$--$4$\\
+\textsc{shuffled} & $0.26 \pm 0.13$ & $0.21 \pm 0.10$ & $0.27 \pm 0.11$ & $+0.00 \pm 0.03$ & $0$--$1$\\
+\textsc{frozen}   & $0.24 \pm 0.12$ & $0.12 \pm 0.08$ & $0.24 \pm 0.11$ & $-0.00 \pm 0.01$ & $0$--$1$\\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+% =====================================================================
+\section{Recognition Without Nonlinearity}
+\label{sec:rowcount}
+The tasks so far sit at two extremes: either a router already solves them, or no
+linear readout can. The gap between those is where recognition proper lives, and
+we built a task to occupy it.
+
+\textbf{The task.} Three classes on the $3\times3$ sheet, three active pixels
+each: class $R$ is ``two of the three active pixels lie in row $R$, the third
+lies anywhere else''. Because the free pixel roams over the whole sheet, each
+class's union covers all nine pixels, so \emph{no class owns a private pixel}
+and the routing baseline measures $0.323$ against a chance level of $1/3$. Yet
+scoring ``how many active pixels fall in row $R$'' separates all 54 exemplars
+perfectly: the one-vs-rest LP is feasible for every class and that hand-built
+readout scores $1.000$. Solving this therefore requires combining pixels that
+are individually uninformative --- recognition --- and requires no nonlinearity.
+
+Corruption is deliberately not used: swapping a pixel changes the row counts and
+can flip the true label. The generalisation axis is instead a held-out third of
+the exemplars: 12 train and 6 unseen per class, disjoint by construction. This
+is the only genuinely unseen test set in this battery, and it repairs the defect
+in Section~\ref{sec:results-routing}, where the $m=1$ probes were training
+stimuli. The specificity control is also clean here --- patterns with one active
+pixel in each row belong to no class at all.
+
+\textbf{Question.} On a task routing cannot solve but a linear readout can, does
+the rule learn, and does it generalise to exemplars it never saw?
+\textbf{Method.} $N=150$, $\eta=0.005$, 600 trials, eight paired seeds per
+condition, the same pre-specified paired test as
+Section~\ref{sec:results-routing}. All accuracies below are on the 18 held-out
+exemplars, probed 10 times each with plasticity frozen.
+\textbf{Result.} Table~\ref{tab:rowcount}. \textsc{learn} reaches
+$0.729\pm0.055$ against $0.285\pm0.096$ for \textsc{shuffled} and
+$0.396\pm0.109$ for \textsc{frozen}. Every one of the eight seeds favours
+\textsc{learn} in both comparisons: $+0.444$ (95\% CI $+0.368$ to $+0.528$,
+$d_z=3.6$) and $+0.333$ ($+0.243$ to $+0.431$, $d_z=2.3$), each $p=0.0078$
+exact, $p=0.016$ after Holm. Of the 18 unseen exemplars, \textsc{learn} solves
+8--18 per seed (median 12) against 1--5 for \textsc{shuffled} and 1--6 for
+\textsc{frozen}.
+\textbf{Interpretation.} This is the first result in this paper that accuracy
+alone cannot explain away. The routing baseline is $0.323$ and the network
+reaches $0.729$ on exemplars it never trained on, so the performance cannot come
+from ``which wire fired''; and the controls show it does not come from
+plasticity dynamics either. A purely local three-factor rule does perform
+genuine recognition --- combining individually uninformative pixels, and
+generalising to unseen members of the class --- when the mapping is linearly
+separable. It remains well short of the $1.00$ a linear readout achieves, so
+what it finds is a partial solution, not the optimal one.
+
+\begin{table}[!t]
+\caption{row-count, eight paired seeds, $\eta=0.005$. All numbers are on the 18
+\emph{held-out} exemplars. The selectivity index is undefined here (no class
+owns exclusive pixels) and is omitted rather than reported as zero.}
+\label{tab:rowcount}
+\centering\footnotesize
+\begin{tabular}{@{}lccc@{}}
+\toprule
+Condition & Held-out accuracy & Solved / 18 & Training acc.\\
+\midrule
+\textsc{learn}    & $\mathbf{0.729 \pm 0.055}$ & $8$--$18$ (med.\ 12) & $0.77$\\
+\textsc{shuffled} & $0.285 \pm 0.096$ & $1$--$5$ & $0.30$\\
+\textsc{frozen}   & $0.396 \pm 0.109$ & $1$--$6$ & $0.35$\\
+\midrule
+routing baseline & $0.323$ & --- & ---\\
+linear ceiling & $1.000$ & $18$ & ---\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% =====================================================================
+\section{The Nonlinear Task Is Not Learned}
+\label{sec:posinv}
+\textbf{Question.} On the task routing cannot solve, and for which the reservoir
+supplies a usable nonlinear representation, does the rule learn?
+\textbf{Method.} Position-invariant orientation, $N=200$, $\eta=0.005$, 600
+trials, three \textsc{learn} seeds plus one \textsc{shuffled} and one
+\textsc{frozen} per arm. Two architectures: the \emph{full} network, and a
+\emph{reservoir-only} readout in which the direct pixel$\rightarrow$motor
+projection is removed so the decision must pass through the reservoir (motor
+drive recalibrated to $131$ spikes per trial, in the range where orientation-4
+learned). After training, every exemplar is presented 20 times with plasticity
+frozen.
+\textbf{Result.} Fig.~\ref{fig:posinv}. \textsc{learn} reaches $0.55 \pm 0.04$
+(full) and $0.60 \pm 0.07$ (reservoir-only) on clean exemplars against chance
+$0.50$, solving 2--3 of the 6 exemplars in every seed. For reference, a linear
+readout solves 5 and the quadratic ceiling is all 6. The untrained
+\textsc{frozen} network answers one class for everything --- ``vertical'' in the
+full arm ($1.00/0.95/0.95$ on verticals against $0.00/0.05/0.15$ on
+horizontals), ``horizontal'' in the reservoir-only arm --- which by itself
+``solves'' 3 of 6. One \textsc{shuffled} seed reached 5 of 6, the exact
+signature of the lopsided linear solution, with random reward.
+\textbf{Interpretation.} The rule does not learn the task, in either
+architecture. The \textsc{shuffled} seed reaching 5 of 6 is a warning about the
+metric: with two classes and six exemplars, a biased network can score 5 by
+accident, so ``exemplars solved'' means something only against its own controls.
+
+\textbf{Is it the credit assignment?} Section~\ref{sec:diagnosis} shows that
+mis-assigned credit is what breaks learning at the published rate on the routing
+task, and Section~\ref{sec:calib} shows that a frozen readout of this reservoir
+decodes all six exemplars. The obvious hypothesis is that the same
+credit-assignment failure blocks this task. It does not. Re-running both arms
+with credit isolated (three seeds each, at $\eta=0.005$ and $\eta=0.02$) leaves
+the result where it was: clean accuracy $0.497\to0.519$ in the full arm with
+exemplars solved unchanged at $2.7$ on average, and $0.500\to0.581$ with $2.7
+\to 3.7$ solved in the reservoir-only arm --- the latter inside the noise floor
+this metric already demonstrated, since an uninformative-reward \textsc{shuffled}
+seed scored $0.600$ and 5 solved. At $\eta=0.02$ isolation is clearly worse
+($0.375$ and $0.444$). Whatever prevents this task from being learned is
+therefore \emph{not} the credit-assignment error that dominates
+Section~\ref{sec:diagnosis}.
+
+The remaining suspect is the representational margin, and our earlier standard
+for ``the representation is adequate'' was too generous. The readout that
+decodes all six exemplars is a cross-validated logistic regression over 150
+reservoir dimensions, with per-exemplar accuracy only $0.62$--$0.74$ and
+between-exemplar variance below within-exemplar variance. A reward-driven
+spiking winner-take-all readout is a far weaker learner than that. ``An offline
+linear readout can decode it'' bounds the representation from below; it does not
+establish that a local rule can find the same solution.
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\columnwidth]{pfig7_posinv.png}
+\caption{Per-exemplar clean accuracy on the position-invariant task. No
+condition solves the six exemplars; the untrained network answers a single class
+for everything.}
+\label{fig:posinv}
+\end{figure}
+
+% =====================================================================
+\section{Diagnosis: Mis-assigned Credit, Not Step Size}
+\label{sec:diagnosis}
+
+\subsection{What the rate sweep shows, and what it confounds}
+At the published consolidation rate $\eta=0.08$ a 700-trial session stays at
+chance while the mean readout weight traverses $0.06$ to $0.59$ within 25-trial
+windows and the population rate excurses from $1.5$ to $146$\,Hz. Sweeping
+$\eta$ over $\{0.08, 0.02, 0.005, 0.001, 0.0002\}$ removes the instability: the
+peak rate falls monotonically from $124$ to $3$\,Hz and pooled accuracy rises
+from $0.27$ to $0.52$, with selectivity an inverted-U that collapses again to
+$+0.08$ at $\eta=2\times10^{-4}$.
+
+Two corrections to how we first read this. First, the readout weight itself is
+set mostly by homeostatic scaling, not by consolidation: it falls by 60--70\% at
+\emph{every} rate, including $2\times10^{-4}$, so the ``weight range narrows''
+marker partly measures homeostasis. Second, and more seriously, the comparison
+against the published default is confounded by our own time step. Eligibility
+accumulates per spike pairing, not per millisecond, so a presentation five times
+longer in simulated time deposits roughly five times the eligibility. Our
+$dt=0.5$\,ms gives a 30\,ms presentation where the library's default gives
+6\,ms. On that arithmetic $\eta=0.08$ in the original regime consolidates about
+as much per trial as $\eta\approx0.016$ in ours --- inside the working range we
+identified. The library default is not wrong in the regime it was written for;
+what is true is that $\eta$ must be rescaled when the presentation window
+changes, and our earlier claim that the default ``sat outside the working
+window'' overstated a discrepancy we had largely created.
+
+\subsection{The experiment that separates the hypotheses}
+Step size and credit mis-assignment both predict that lowering $\eta$ helps, so
+the sweep cannot distinguish them. With $\tau_{\text{elig}}=300$\,ms against a
+120\,ms trial, the eligibility a trial deposits survives into the next reward at
+$e^{-120/300}=0.67$; summing the geometric series, only about $1/3$ of each
+reward lands on the synapses its own trial tagged, and the remainder
+consolidates earlier trials' residual traces. The reward's own dopamine, decaying
+with $\tau=200$\,ms, likewise keeps acting through the following presentation.
+Our earlier draft called this ``a second, smaller contributor''. It is the
+majority of the consolidation.
+
+\textbf{Method.} Add a diagnostic mode in which every trial begins with the
+eligibility trace cleared and dopamine at baseline, so a reward can only reach
+what its own trial tagged. Run orientation-4 at $\eta\in\{0.08,0.02,0.005\}$ with
+and without it, two seeds, 500 trials. Isolation also reduces per-trial
+consolidation --- a reward is cut off at the end of its own settle window, giving
+about $62\%$ of the unisolated own-trial integral --- so we add a
+magnitude-matched arm at $\eta=0.13\approx0.08/0.62$, which restores the original
+own-credit magnitude while keeping credit clean.
+\textbf{Result.} Table~\ref{tab:isolation} and Fig.~\ref{fig:isolation}. At
+$\eta=0.08$, isolating credit raises pooled accuracy from $0.29$ to $0.40$ and
+retained selectivity from $+0.08$ to $+0.27$. At matched magnitude
+($\eta=0.13$, isolated) accuracy reaches $0.49$ and selectivity $+0.30$ --- so
+the gain is not an artefact of a smaller effective step. At the working rates,
+isolation changes nothing ($0.54\to0.56$ at $\eta=0.02$).
+\textbf{Interpretation.} At the published rate, most of the damage is
+mis-assigned credit. Step size still governs stability --- selectivity churn
+rises with $\eta$ even when credit is isolated ($0.03$ at $\eta=0.02$ against
+$0.20$ at $\eta=0.13$) --- but the accuracy deficit is mostly a credit-assignment
+failure, and the eligibility time constant relative to the trial period is the
+parameter that matters. This also reframes the untested corrective in our
+earlier draft: shortening $\tau_{\text{elig}}$ addresses the right variable.
+
+\begin{table}[!t]
+\caption{Credit isolation on orientation-4 (two seeds, 500 trials). The matched
+row restores the unisolated own-credit magnitude, so its comparison with the
+first row isolates the effect of credit assignment alone.}
+\label{tab:isolation}
+\centering\footnotesize
+\begin{tabular}{@{}llccc@{}}
+\toprule
+$\eta$ & Credit & Pooled accuracy & Selectivity & Training acc.\\
+\midrule
+$0.08$ & as implemented & $0.29$ & $+0.08$ & $0.28$\\
+$0.08$ & isolated & $0.40$ & $+0.27$ & $0.44$\\
+$0.13$ & isolated (matched) & $\mathbf{0.49}$ & $\mathbf{+0.30}$ & $0.35$\\
+\midrule
+$0.02$ & as implemented & $0.54$ & $+0.47$ & $0.49$\\
+$0.02$ & isolated & $0.56$ & $+0.35$ & $0.55$\\
+$0.005$ & as implemented & $0.57$ & $+0.21$ & $0.48$\\
+$0.005$ & isolated & $0.53$ & $+0.14$ & $0.41$\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\columnwidth]{pfig8_isolation.png}
+\caption{Credit isolation at the published rate. The magnitude-matched arm
+(diamond) restores the original consolidation magnitude, so the recovery is
+attributable to credit assignment rather than to a smaller step.}
+\label{fig:isolation}
+\end{figure}
+
+% =====================================================================
+% =====================================================================

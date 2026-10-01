@@ -1,0 +1,81 @@
+\section{One Substrate, Many Agents: A Neurosymbolic Procedure}
+\label{sec:agents}
+Everything above is a procedure applied by hand to three tasks. We close by
+making it the interface.
+
+A BrainNet \emph{agent} is a declarative specification --- the symbolic half ---
+executed by one fixed spiking substrate --- the neural half. The substrate never
+changes between agents: the same neuron model, the same three-factor rule, the
+same winner-take-all readout. The specification carries only what makes a use
+case distinct: the \emph{input grammar} (which patterns exist, grouped into named
+classes), the \emph{output vocabulary} (the symbol each motor group stands for),
+the \emph{reward contract} (what counts as correct), and the small
+\emph{operating point} that must be measured per use case --- consolidation rate
+and sensory drive --- each stored with the measurement that justified it. In the
+taxonomy of Kautz~\cite{kautz2022} this is the symbolic-in, neural-processing,
+symbolic-out arrangement; the symbolic layer here is declarative and is not
+itself learned or reasoned over~\cite{garcez2023}.
+
+Admitting an agent runs the paper's own protocol automatically:
+
+\begin{enumerate}
+\item \textbf{Validate} the specification alone: unique labels, exemplars on the
+grid, equal active-pixel count across exemplars (otherwise total drive carries
+class information), no pattern claimed by two classes, and a warning when every
+class owns private pixels.
+\item \textbf{Preflight}, analytically and without simulation: pairwise overlap,
+the routing baseline, the exact linear bound, logistic and quadratic ceilings,
+and a verdict --- \textsf{routing-solvable}, \textsf{linear},
+\textsf{requires-nonlinear} or \textsf{shortcut-solvable}. On our three agents
+the verdicts are the ones Section~\ref{sec:routing} arrived at by hand.
+\item \textbf{Calibrate} the readout gain in simulation, skipped with a recorded
+reason when the verdict is \textsf{requires-nonlinear}, because a linear bias
+cannot express a mapping no linear readout can compute.
+\item \textbf{Train} through the shared loop, then \textbf{respond} in the
+agent's vocabulary.
+\end{enumerate}
+
+Table~\ref{tab:agents} shows two agents over the \emph{same} input grammar with
+different output vocabularies: \textsf{orientation-4} names all four lines,
+while \textsf{axis-2} is asked only whether the axis is cardinal or oblique.
+Presented with the same clean horizontal bar, the trained \textsf{axis-2} agent
+answers \textsf{cardinal} (confidence $0.58$) and \textsf{orientation-4} answers
+\textsf{vertical} (confidence $0.40$) --- the coarser agent is right and the
+finer one, on that query, is wrong. Both were admitted through the identical
+procedure on the identical substrate; only their specifications differ.
+
+A practical detail worth recording: a single presentation is too noisy to be an
+answer. The wrong answer above is a near-tie, and the same agent classifies that
+exemplar correctly on a majority of looks. \texttt{respond} therefore integrates
+spike counts over several presentations, reports the winner's share and the
+fraction of individual looks that agreed, and abstains explicitly on silence or
+an exact tie --- an argmax alone would break ties toward the lowest-numbered
+group.
+
+\textbf{Scope.} Each agent is a separate \emph{instance} with its own weights.
+Agents share architecture, mechanisms, procedure and most of the operating point
+--- not weights. A single network serving several agents at once, switched by a
+context signal in the manner of context-dependent gating~\cite{masse2018}, is
+the natural next step and is not demonstrated here.
+
+\begin{table}[!t]
+\caption{Two agents, one substrate, one input grammar. Both are admitted by the
+same procedure; only the specification differs.}
+\label{tab:agents}
+\centering\footnotesize
+\begin{tabular}{@{}lcc@{}}
+\toprule
+ & \textsf{orientation-4} & \textsf{axis-2}\\
+\midrule
+Output vocabulary & 4 line names & cardinal / oblique\\
+Chance & $0.25$ & $0.50$\\
+Preflight verdict & routing-solvable & routing-solvable\\
+Routing baseline ($m{=}0/1$) & $1.00 / 0.66$ & $1.00 / 0.78$\\
+Gain calibration ($1.35\times$) & $0.55$ & $0.80$\\
+Clean accuracy after training & $0.92$ & $1.00$\\
+Answer to a horizontal bar & \textsf{vertical} ($0.40$) & \textsf{cardinal} ($0.58$)\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% =====================================================================

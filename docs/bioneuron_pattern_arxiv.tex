@@ -1,0 +1,1310 @@
+\documentclass[conference]{IEEEtran}
+% ---------------------------------------------------------------------------
+% BrainNet / BioNeuron - EXTENSION PAPER (IEEE conference format).
+% Companion to "Building BrainNet: Exploring Local Learning in a Brain-Inspired
+% Spiking Neural Network" (bioneuron_arxiv.tex). Self-contained: embedded
+% bibliography, no external .bib required. Figures live in ./pattern_figs/.
+%
+% NOTE ON REVISION. An earlier draft of this paper reported that reducing the
+% consolidation rate "took the network from chance to recognition". An
+% independent review, and the follow-up experiments it prompted, showed three
+% things wrong with that: both tasks were solvable by routing, the headline
+% comparison was confounded with our own change of time step, and the diagnosis
+% (step size) had not excluded credit mis-assignment. This version reports the
+% corrected account. Samples remain small; see Limitations, which also lists the
+% review findings we have NOT yet addressed.
+% ---------------------------------------------------------------------------
+\IEEEoverridecommandlockouts
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{url}
+\usepackage{booktabs}
+\graphicspath{{./pattern_figs/}{pattern_figs/}{./}}
+
+% ---- TO FILL BEFORE SUBMISSION -------------------------------------------
+% These two are placeholders. They are deliberately conspicuous in the PDF so
+% the paper cannot be submitted with an invented affiliation or address.
+\newcommand{\AFFILJOY}{MUST Research}
+\newcommand{\EMAILJOY}{joy@must.co.in}
+\newcommand{\CONTRIBJOY}{J.M.\ proposed evaluating the spiking system through a
+neurosymbolic approach, which motivated the agent-specification procedure of
+Section~\ref{sec:agents}.}
+% --------------------------------------------------------------------------
+
+% Conspicuous marker for numbers whose run had not finished at edit time.
+% Stage 2 of the growth-cone update removes every occurrence.
+\newcommand{\PENDING}[1]{\textbf{[PENDING: #1]}}
+
+\setlength{\textfloatsep}{12pt plus 3pt minus 2pt}
+\setlength{\floatsep}{11pt plus 3pt minus 2pt}
+\setlength{\intextsep}{11pt plus 3pt minus 2pt}
+\setlength{\dbltextfloatsep}{14pt plus 3pt minus 2pt}
+\setlength{\dblfloatsep}{12pt plus 3pt minus 2pt}
+
+\begin{document}
+
+\title{BrainNet: Biophysically Detailed Spiking Neurons\\
+and a Calibrated Account of Local Learning}
+
+\author{
+\IEEEauthorblockN{Jugal Kishore Nagulapalli}
+\IEEEauthorblockA{Independent Researcher\\
+Email: jugalkishore.nagulapalli.2005@gmail.com}
+\and
+\IEEEauthorblockN{Joy Mustafi}
+\IEEEauthorblockA{\AFFILJOY\\
+Email: \EMAILJOY}
+}
+
+\maketitle
+
+\begin{abstract}
+BrainNet is a spiking neural network in which every unit is a biophysically
+detailed neuron and every weight change is local. The neuron is leaky
+integrate-and-fire extended to the adaptive exponential form with
+spike-frequency adaptation; synapses carry fast and NMDA components with a
+magnesium block, optional reversal potentials, axonal delays and electrical gap
+junctions; cells come in regular-spiking, fast-spiking and low-threshold-spiking
+types wired by the canonical cortical microcircuit; short-term plasticity holds
+memory in the synapses; and a neurochemical layer gates plasticity through five
+modulatory axes. Connectivity is itself an output of activity: a growth cone
+forms synapses between correlated neurons and prunes weak ones. We evaluate that
+component rather than only describing it, and it does not survive the test: with
+the growth cone on, held-out accuracy falls from $0.73\pm0.06$ to
+$0.56\pm0.12$ while synapses rise from ${\sim}2660$ to ${\sim}7700$, and two of
+eight seeds lose most of their connectivity to a late pruning collapse, which
+disabling homeostatic scaling makes more frequent rather than less. No mechanism in
+this system is new to neuroscience; what the package contributes is that they
+run together, in one small dependency-light implementation, with structure and
+chemistry in the loop, and that nothing anywhere is trained by backpropagation.
+The second half of this paper asks what such a substrate actually learns, and
+answers it with a protocol rather than a demonstration. We give an operational
+criterion for when a classification task is solvable by \emph{routing} --- every
+class owning a pixel no other class uses, so that a no-learning voter over
+private pixels already succeeds --- and measure that baseline for every task.
+Two tasks we had built believing them to be recognition tests fail it: a
+$6\times6$ four-class set with bounded overlap yields a routing baseline of
+$0.79$, above the $0.52$ the trained network reaches. We then construct the task
+the comparison needs, three classes defined by \emph{how many} active pixels
+fall in a row rather than which, so no class owns a private pixel (routing
+baseline $0.32$ against chance $1/3$) yet a linear readout solves every
+exemplar. Here the network recognises: across eight paired seeds it reaches
+$0.73\pm0.06$ on held-out exemplars it never trained on, against $0.29$ for
+reward-shuffled and $0.40$ for frozen controls, every seed favouring the learner
+($p=0.016$, Holm). Learning is reward-dependent by the same test on the routing
+task ($0.88$ against $0.26$ and $0.24$, $p=0.023$). On a task requiring a
+nonlinearity it stays at chance in both architectures, even though a frozen
+nearest-class-mean readout of the reservoir separates the classes at $0.687$
+against exactly $0.507$ for any linear map of the pixels. The boundary is
+therefore linear separability rather than recognition as such. Along the way we
+correct three claims of our own: that bounded overlap makes a recognition task,
+that the published consolidation rate is too large (mostly an artefact of our
+own presentation window), and that credit mis-assignment explains the nonlinear
+failure (it does not). We close with a neurosymbolic procedure in which one
+substrate serves several agents defined by declarative specifications, each
+answering in its own vocabulary, with the calibration steps run automatically as
+preflight.
+\end{abstract}
+
+\begin{IEEEkeywords}
+spiking neural networks, biophysical neuron models, local learning,
+spike-timing-dependent plasticity, structural plasticity, credit assignment,
+neurosymbolic agents
+\end{IEEEkeywords}
+
+% =====================================================================
+\section{Introduction}
+Deep networks learn by propagating a global error signal backwards through a
+fixed graph. Brains do not appear to do this, and the two departures are
+usually studied separately: detailed single-neuron models on one side,
+abstracted learning rules on the other. BrainNet is an attempt to drop both
+assumptions at once. Every unit is a spiking neuron with biophysical dynamics,
+every weight change is driven by local spike timing and broadcast chemical
+signals, and the connectivity itself is grown and pruned by activity rather than
+fixed in advance. That last component is the one most easily asserted and least
+often measured, so Section~\ref{sec:growth} measures it, against a control that
+holds the synapse count fixed.
+
+The architecture is the substance of the contribution, and
+Section~\ref{sec:architecture} sets it out in full. We want to be exact about
+what is and is not new in it. Every individual mechanism is taken from the
+experimental literature and has been modelled before, in most cases for
+decades: the adaptive exponential neuron~\cite{brette2005,naud2008}, the
+magnesium-gated NMDA conductance~\cite{jahr1990}, short-term
+facilitation and depression~\cite{tsodyks1997}, inhibitory
+plasticity~\cite{vogels2011}, homeostatic scaling~\cite{turrigiano2004},
+electrical coupling between interneurons~\cite{galarreta1999}, and the
+two-compartment active dendrite~\cite{poirazi2003,larkum2013}. Detailed
+simulators have long offered such components individually. What this system puts
+together is the combination: these mechanisms running simultaneously in one
+compact implementation that depends only on PyTorch and NumPy, with two
+additions that are usually absent --- connectivity that is itself plastic, in a
+constructive reading of the cell-assembly hypothesis~\cite{hebb1949}, and a
+neurochemical layer that gates plasticity rather than merely scaling it --- and
+with no backpropagation anywhere in the system.
+
+An earlier preliminary report~\cite{bioneuron2025} described the system and
+demonstrated named phenomena from single runs. This paper supersedes those
+demonstrations. Once we tried to state precisely what one of them had shown, the
+harder problem turned out to be deciding what would count as success at all ---
+and, three times, a claim we had already written down did not survive that
+standard. The evaluation half of the paper is therefore organised around a
+protocol, not a scoreboard:
+
+\emph{What must a task have before success on it counts as recognition?}
+Section~\ref{sec:routing} answers with a measurable criterion and shows that two
+tasks we built, believing them to be recognition tasks, are not.
+
+\emph{Does the substrate learn?} Sections~\ref{sec:results-routing},
+\ref{sec:rowcount} and~\ref{sec:posinv} answer: yes, reward-dependently, and
+genuinely so on a task no router can solve --- but not on one that requires a
+nonlinearity.
+
+\emph{Why does it fail where it fails?} Section~\ref{sec:diagnosis} localises
+the instability at the published consolidation rate to credit assignment rather
+than to step size, using an experiment that holds consolidation magnitude fixed,
+and Section~\ref{sec:posinv} shows that the same intervention does \emph{not}
+recover the nonlinear task, so the two failures are distinct.
+
+Section~\ref{sec:agents} turns the calibration steps into a reusable procedure
+in which one substrate serves many declaratively specified agents.
+
+% =====================================================================
+\section{The BrainNet Architecture}
+\label{sec:architecture}
+Spikes propagate through synapses into a structured network; local plasticity
+rules read that activity and edit the synapses; a neurochemical layer modulates
+both; and a read-out layer measures the result without perturbing it.
+
+\subsection{Neuron model}
+Each neuron holds a membrane potential $V$ (mV) governed by
+\begin{equation}
+\frac{dV}{dt}=\frac{V_{\text{rest}}-V}{\tau_m}+\frac{I_{\text{syn}}}{C_m}
+-\frac{w}{C_m}+I_{\text{ext}}+\xi ,
+\label{eq:lif}
+\end{equation}
+where $w$ is an adaptation current and $\xi$ background noise. A spike is
+emitted when $V\ge V_{\text{th}}$; $V$ then resets and the neuron is refractory.
+Defaults are cortical ($V_{\text{rest}}=-70$, $V_{\text{th}}=-55$,
+$V_{\text{reset}}=-75$~mV, $\tau_m=20$~ms, $t_{\text{ref}}=2$~ms).
+Spike-frequency adaptation follows the adaptive exponential
+formulation~\cite{brette2005}, $\tau_w\dot w=a(V-V_{\text{rest}})-w$ with
+$w\leftarrow w+b$ on each spike; an optional exponential term
+$(\Delta_T/\tau_m)\exp((V-V_T)/\Delta_T)$ completes the AdEx model and
+reproduces the standard cortical firing patterns~\cite{naud2008}.
+
+\subsection{Synapses and receptors}
+Transmission is signed by Dale's law~\cite{dale1935}. Excitation carries a fast
+component and a slow NMDA component gated by the magnesium
+block~\cite{jahr1990},
+\begin{equation}
+B(V)=\frac{1}{1+[\mathrm{Mg}]\exp(-0.062V)/3.57},
+\label{eq:nmda}
+\end{equation}
+so NMDA opens only on depolarisation and acts as a coincidence detector.
+Conductance-based synapses use reversal potentials, which makes inhibition
+divisive. Axonal conduction delays and electrical gap
+junctions~\cite{galarreta1999} are available, and an optional two-compartment
+mode gives each neuron a dendrite that integrates excitation and fires
+regenerative dendritic spikes~\cite{poirazi2003,larkum2013}.
+
+\subsection{Cell types and structural plasticity}
+Neuron parameters are per-neuron, giving regular-spiking excitatory cells and
+fast-spiking and low-threshold-spiking inhibitory interneurons; the canonical
+excitatory/inhibitory microcircuit uses distinct probabilities and strengths for
+the four pathways and can be partitioned into columns. Connectivity is not
+fixed: a growth cone periodically correlates recent spike trains and forms
+synapses between correlated neurons~\cite{hebb1949}, while weak synapses are
+pruned. Sections~\ref{sec:results-routing}--\ref{sec:diagnosis} freeze that
+structural plasticity, so the learning results there are attributable to weights
+alone; Section~\ref{sec:growth} switches it on and reports what happens, which
+is not what we expected.
+
+\subsection{Plasticity and neurochemistry}
+Weight change is local throughout. Spike-timing-dependent
+plasticity~\cite{bipoo1998,morrison2008} supplies the pair rule; inhibitory
+STDP~\cite{vogels2011} and homeostatic scaling~\cite{turrigiano2004} supply
+stabilisers; short-term facilitation and depression~\cite{tsodyks1997} hold
+memory in the synapse itself, the mechanism proposed for working memory by
+Mongillo \emph{et al.}~\cite{mongillo2008}. Reward learning is three-factor:
+STDP lays down a decaying eligibility trace and a later dopamine or cortisol
+signal converts those tags into potentiation or
+depression~\cite{fremaux2016,izhikevich2007,legenstein2008}, with dopamine
+driven by a reward-prediction error~\cite{schultz1997}. The neurochemical layer
+is extensible: each species has its own release and clearance kinetics and acts
+by pushing five control axes, so a new chemical changes the dynamics without
+changing the core.
+
+\subsection{Implementation}
+Two interchangeable backends are provided, a dense $N\times N$ weight matrix and
+a sparse edge list whose cost scales with the number of synapses. The package
+depends only on PyTorch and NumPy. Integration is explicit Euler; the
+experiments below use $dt=0.5$~ms for reasons given in
+Section~\ref{sec:method}, and that choice turns out to matter for one of our
+own corrections (Section~\ref{sec:diagnosis}).
+
+
+\section{Routing, Recognition, and the Baseline a Claim Must Beat}
+\label{sec:routing}
+The companion task presented stimulus $0$ on input neurons $0$--$19$ and
+stimulus $1$ on neurons $20$--$39$. The two share no afferent, so the task is
+solvable by strengthening whichever pathway leads from the active group to the
+rewarded motor group. The network never has to represent what the stimulus
+\emph{is}, only which wire carried it.
+
+Our first correction is that making classes \emph{overlap} does not remove this
+shortcut. What matters is not whether two classes share pixels but whether each
+class owns a pixel that no other class uses. If it does, then the following
+router --- which contains no learning at all --- suffices:
+
+\begin{quote}
+each pixel private to one class casts a vote for that class; pixels shared
+between classes are ignored; ties are broken at random.
+\end{quote}
+
+We report this \emph{routing baseline} for every task
+(Table~\ref{tab:tasks}). It is the number an accuracy claim must beat before it
+says anything beyond ``which wire fired''. Three facts follow.
+
+First, our $6\times6$ task --- four templates of 12 active pixels, pairwise
+overlap constrained to 3--6 of 12 --- leaves each class 3 or 4 private pixels.
+The router scores $1.00, 0.98, 0.92, 0.69, 0.38$ across the five corruption
+levels, pooled $0.79$. The trained network reaches $0.52$. The task is a routing
+task, and on it the network does not reach the routing baseline.
+
+Second, the $3\times3$ oriented-line set of Section~\ref{sec:method} is worse in
+this respect, not better. Its four classes overlap in exactly one pixel, but
+that pixel is the centre, which is on for every class and carries no
+information; each class owns two private pixels. The router scores
+$1.00, 0.66, 0.17$, which equals the logistic ceiling of $1.00, 0.65, 0.20$: on
+this task, ``which wire fired'' \emph{is} the optimal linear solution. An
+earlier version of our code asserted the opposite in a comment.
+
+Third, a task with no private pixels is available, and we use it as the
+recognition test (Section~\ref{sec:posinv}).
+
+% =====================================================================
+\section{Tasks and Method}
+\label{sec:method}
+
+\subsection{Three stimulus sets}
+\textbf{overlap-36.} Four classes on a $6\times6$ sheet, each a template of
+exactly 12 active pixels, pairwise overlap bounded to $[3,6]$ by rejection
+sampling. Corruption at level $\nu$ swaps $m=\mathrm{round}(\nu k)$ active
+pixels for the same number of inactive ones, so total sensory drive is identical
+at every noise level and class identity can never be read off gross spike count.
+Trained at $\nu=0.25$; tested at $\nu\in\{0,0.15,0.25,0.40,0.55\}$.
+
+\textbf{orientation-4.} Four oriented lines on a $3\times3$ sheet --- horizontal,
+vertical and the two diagonals --- all drawn through the centre pixel, three
+active pixels each (Fig.~\ref{fig:tasks}, and Table~\ref{tab:templates}). With
+$k=3$ the corruption ladder admits only 0, 1 or 2 swapped pixels. Trained at
+$m=1$.
+
+\textbf{position-invariant orientation.} Two classes on the same $3\times3$
+sheet: class 0 is a horizontal line in \emph{any} row, class 1 a vertical line
+in \emph{any} column, three exemplars each. Every pixel lies in exactly one
+horizontal and exactly one vertical exemplar, so no class owns a private pixel
+and the routing baseline is at chance. The six exemplars are not linearly
+separable: a linear score ranking every row above a threshold $t$ and every
+column below it would need the row sums to exceed $3t$ and the column sums to
+fall below $3t$, yet both sums equal the total weight. A linear readout can
+nonetheless classify five of the six --- weight only the right-hand column ---
+and we verified by linear programming over all exemplar subsets that five is
+exactly the maximum. \emph{The signature of nonlinear computation is therefore
+classifying all six, not scoring above chance.}
+
+\subsection{Network and trial}
+A sensory sheet projects to $n$ motor groups of 20 neurons and to a recurrent
+reservoir; the reservoir also projects to the motor groups. Sensory and motor
+units are excitatory, Dale's law applies inside the reservoir, and reservoir
+projections are specified as an expected \emph{fan-in} rather than a
+probability, because at fixed probability the inhibition the reservoir delivers
+grows with its size while sensory drive does not (measured: $98$ motor spikes
+per trial at $N=200$ against $18$ at $N=240$).
+
+A trial drives the exemplar's pixels for 60 steps, runs 60 further steps with
+the stimulus off, decodes the motor group with the most spikes, scores the
+choice, sets dopamine from the reward-prediction error~\cite{schultz1997}, and
+consolidates over 120 settle steps. We use $dt=0.5$\,ms rather than the library
+default of $0.1$\,ms: at $0.1$\,ms a 60-step presentation is 6\,ms of simulated
+time, and with a 2\,ms refractory period each pixel emits at most about three
+spikes, so the motor groups collect $\sim\!16$ spikes in total and the argmax
+decode reads noise. This change matters again in Section~\ref{sec:diagnosis}.
+
+Lateral inhibition between motor groups is positive feedback on a group activity
+trace, so its timing decides what the network computes. Applied from step 0 and
+strongly, whichever group fluctuates first suppresses the rest and the same
+group wins for every pattern (winner share $0.99$, one distinct winner across
+four classes); applied weakly, the choice is noise (winner share $0.27$, choice
+consistency $0.56$ across repeats of one pattern). We hold competition off for
+25 steps and ignore that window when counting spikes.
+
+\subsection{Conditions}
+\textsc{learn} scores dopamine against the true class. \textsc{shuffled} scores
+it against a random class, preserving dopamine statistics while destroying the
+information they carry. \textsc{frozen} disables plasticity, giving the
+architectural floor.
+
+\begin{table}[!t]
+\caption{The four orientation-4 templates on the $3\times3$ sheet ($\#$ =
+active). Each pair overlaps only in the centre pixel, which is on for every
+class; the two private pixels per class are what a router reads.}
+\label{tab:templates}
+\centering\footnotesize
+\begin{tabular}{@{}cccc@{}}
+\toprule
+horizontal & vertical & diagonal-$\backslash$ & diagonal-$/$\\
+\midrule
+\begin{tabular}{@{}l@{}}
+\texttt{.\,.\,.}\\ \texttt{\#\,\#\,\#}\\ \texttt{.\,.\,.}
+\end{tabular}
+&
+\begin{tabular}{@{}l@{}}
+\texttt{.\,\#\,.}\\ \texttt{.\,\#\,.}\\ \texttt{.\,\#\,.}
+\end{tabular}
+&
+\begin{tabular}{@{}l@{}}
+\texttt{\#\,.\,.}\\ \texttt{.\,\#\,.}\\ \texttt{.\,.\,\#}
+\end{tabular}
+&
+\begin{tabular}{@{}l@{}}
+\texttt{.\,.\,\#}\\ \texttt{.\,\#\,.}\\ \texttt{\#\,.\,.}
+\end{tabular}\\
+\midrule
+\multicolumn{4}{@{}l}{\emph{private pixels:}}\\
+(1,0) (1,2) & (0,1) (2,1) & (0,0) (2,2) & (0,2) (2,0)\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table*}[!t]
+\caption{What each task affords, and what the network reached. The routing
+baseline contains no learning. ``Linear bound'' is the exact maximum number of
+clean exemplars a linear readout can classify, found by LP over exemplar
+subsets. Pooled accuracy averages all corruption levels.}
+\label{tab:tasks}
+\centering\footnotesize
+\begin{tabular}{@{}lccccccc@{}}
+\toprule
+Task & Classes & Chance & Private px/class & Routing baseline & Best readout &
+Linear bound & BrainNet (\textsc{learn})\\
+\midrule
+overlap-36 ($6\times6$) & 4 & $0.25$ & 3--4 & $\mathbf{0.79}$ & $0.87$ (linear) &
+separable & $0.52$\\
+orientation-4 ($3\times3$) & 4 & $0.25$ & 2 & $0.61$ & $0.62$ (linear) &
+separable & $0.56 \pm 0.09$\\
+row-count ($3\times3$) & 3 & $0.33$ & $\mathbf{0}$ & $0.32$ & $1.00$ (linear) &
+separable & $\mathbf{0.73 \pm 0.06}$\\
+position-invariant (full) & 2 & $0.50$ & $\mathbf{0}$ & $0.50$ &
+$0.83$ (quadratic) & $5/6$ & $0.58 \pm 0.05$\\
+position-invariant (reservoir-only) & 2 & $0.50$ & $\mathbf{0}$ & $0.50$ &
+$0.83$ (quadratic) & $5/6$ & $0.58 \pm 0.06$\\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\columnwidth]{pfig6_tasks.png}
+\caption{On both tasks a no-learning router already solves, the network does not
+beat the router. On the task routing cannot solve, it stays at chance while a
+quadratic readout reaches $0.83$.}
+\label{fig:tasks}
+\end{figure}
+
+% =====================================================================
+\section{Calibrating the Measurement}
+\label{sec:calib}
+Before asking whether the rule learns, we establish that a success would be
+visible and that a failure would be informative.
+
+\textbf{Readout gain.} Install a multiplicative bias on the pathway from each
+class's pixels to its motor group, freeze plasticity, and decode. On
+overlap-36, biases of $1.00/1.15/1.35/1.80$ give $0.25/0.62/0.79/0.92$ with all
+four groups used; on orientation-4, $0.17/0.42/0.55/0.70$ against an $m=1$
+information ceiling of $0.65$. The decode can therefore express a solution, and
+a null result is a statement about credit assignment rather than about an
+inexpressive readout. This calibration is measured on an untrained network; see
+Limitations.
+
+\textbf{Reference ceilings.} A multinomial logistic readout trained on the same
+corrupted-exemplar stream gives the linear ceiling; pixels plus all pairwise
+products give a quadratic ceiling. On the position-invariant task the logistic
+fit is degenerate by symmetry --- transposition swaps the classes and row and
+column permutations preserve them, so the maximum-likelihood solution is
+constant and sits at chance --- which is why we report the LP-verified linear
+bound of $5/6$ there instead.
+
+\textbf{Does the reservoir supply a nonlinearity?} Because every pixel lies in
+exactly one horizontal and one vertical exemplar, \emph{any} linear function of
+the pixels has identical class-conditional means. A nearest-class-mean (NCM)
+classifier on raw pixels is therefore exactly at chance, and any NCM accuracy
+above chance on reservoir activity is attributable to nonlinearity alone. With
+plasticity frozen and 50 presentations per exemplar, NCM on reservoir spike
+counts reaches $0.687$ against $0.507$ on pixels, and a cross-validated linear
+readout of the reservoir classifies all six exemplars above $0.5$. The margin is
+thin --- per-exemplar accuracy $0.62$--$0.74$, with between-exemplar variance
+below within-exemplar variance --- but the representation is usable. Sweeping
+the sensory$\rightarrow$reservoir projection shows why the setting matters: at
+probability $1.0$ and weight $0.25$ the exemplar signal-to-noise ratio collapses
+to $0.04$ and only 2 of 6 exemplars are decodable, while probability $0.5$ and
+weight $0.4$ --- which puts reservoir neurons near threshold for two-pixel
+conjunctions --- gives the best separation.
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\columnwidth]{pfig2_gain.png}
+\caption{Readout-gain calibration on overlap-36 (left) and the lateral-inhibition
+regimes (right). Weak inhibition leaves the choice noise-dominated; strong
+inhibition makes it perfectly consistent but collapses it onto a single winner
+for all four classes.}
+\label{fig:gain}
+\end{figure}
+
+% =====================================================================
+\section{The Rule Learns Routing Tasks, and Reward Drives It}
+\label{sec:results-routing}
+\textbf{Question.} On a task the substrate can express, does learning depend on
+the reward carrying information?
+\textbf{Method.} orientation-4, $N=150$, consolidation rate $\eta=0.005$, 500
+trials, \emph{eight} seeds per condition, 20 held-out probes per corruption
+level. The three conditions are a paired design --- within a seed they share
+initial weights, the noise stream and the probe sets, and we verified that their
+untrained block-0 accuracies are identical --- so the seed is the unit of
+analysis. Pre-specified before these data existed: a two-sided exact sign-flip
+permutation test on paired per-seed differences, primary endpoint \textsc{learn}
+versus \textsc{shuffled} on clean ($m=0$) accuracy, family of three comparisons,
+Holm-corrected. $m=1$ is the training distribution (Limitations) and is reported
+but not tested.
+\textbf{Result.} Table~\ref{tab:controls}. \textsc{learn} reaches
+$0.88\pm0.06$ on clean prototypes against $0.26\pm0.13$ for \textsc{shuffled}
+and $0.24\pm0.12$ for \textsc{frozen}; retained class-specific structure is
+$+0.28\pm0.04$ against $+0.00$ and $-0.00$. Every one of the eight seeds is
+positive in all three comparisons: clean accuracy $+0.63$ (95\% CI $+0.53$ to
+$+0.72$, $d_z=4.1$), $+0.64$ versus \textsc{frozen} ($d_z=4.9$), and selectivity
+$+0.28$ ($d_z=5.1$), each $p=0.0078$ exact and $p=0.023$ after Holm. With eight
+paired seeds $0.0078$ is the smallest attainable $p$, so all three sit at the
+floor of what this design can show. (At the four seeds of our earlier draft the
+floor was $0.125$: no result could have been significant, whatever its size.)
+\textbf{Interpretation.} The gain is reward-dependent: identical plasticity with
+uninformative reward produces nothing. This is the control the companion paper
+lacked, and it is the one claim in this paper supported by a significance test.
+It does not show recognition --- the task's routing baseline is $1.00$ on clean
+prototypes, above the $0.88$ the network reaches, and $0.61$ pooled against its
+$0.56$.
+
+\begin{table*}[!t]
+\caption{orientation-4, eight paired seeds, $\eta=0.005$. $m$ is pixels
+swapped; $\pm$ is the sample SD over seeds. ``Solved'' counts classes whose
+clean accuracy exceeds chance over 20 looks. $m=1$ is the training distribution
+(see Limitations); $m=0$ is the unseen prototype and the pre-specified endpoint.}
+\label{tab:controls}
+\centering\footnotesize
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+Condition & $m{=}0$ (unseen) & $m{=}1$ (trained) & $m{=}2$ & Selectivity & Solved/4\\
+\midrule
+\textsc{learn}    & $\mathbf{0.88 \pm 0.06}$ & $0.54 \pm 0.10$ & $0.28 \pm 0.11$ & $\mathbf{+0.28 \pm 0.04}$ & $3$--$4$\\
+\textsc{shuffled} & $0.26 \pm 0.13$ & $0.21 \pm 0.10$ & $0.27 \pm 0.11$ & $+0.00 \pm 0.03$ & $0$--$1$\\
+\textsc{frozen}   & $0.24 \pm 0.12$ & $0.12 \pm 0.08$ & $0.24 \pm 0.11$ & $-0.00 \pm 0.01$ & $0$--$1$\\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+% =====================================================================
+\section{Recognition Without Nonlinearity}
+\label{sec:rowcount}
+The tasks so far sit at two extremes: either a router already solves them, or no
+linear readout can. The gap between those is where recognition proper lives, and
+we built a task to occupy it.
+
+\textbf{The task.} Three classes on the $3\times3$ sheet, three active pixels
+each: class $R$ is ``two of the three active pixels lie in row $R$, the third
+lies anywhere else''. Because the free pixel roams over the whole sheet, each
+class's union covers all nine pixels, so \emph{no class owns a private pixel}
+and the routing baseline measures $0.323$ against a chance level of $1/3$. Yet
+scoring ``how many active pixels fall in row $R$'' separates all 54 exemplars
+perfectly: the one-vs-rest LP is feasible for every class and that hand-built
+readout scores $1.000$. Solving this therefore requires combining pixels that
+are individually uninformative --- recognition --- and requires no nonlinearity.
+
+Corruption is deliberately not used: swapping a pixel changes the row counts and
+can flip the true label. The generalisation axis is instead a held-out third of
+the exemplars: 12 train and 6 unseen per class, disjoint by construction. This
+is the only genuinely unseen test set in this battery, and it repairs the defect
+in Section~\ref{sec:results-routing}, where the $m=1$ probes were training
+stimuli. The specificity control is also clean here --- patterns with one active
+pixel in each row belong to no class at all.
+
+\textbf{Question.} On a task routing cannot solve but a linear readout can, does
+the rule learn, and does it generalise to exemplars it never saw?
+\textbf{Method.} $N=150$, $\eta=0.005$, 600 trials, eight paired seeds per
+condition, the same pre-specified paired test as
+Section~\ref{sec:results-routing}. All accuracies below are on the 18 held-out
+exemplars, probed 10 times each with plasticity frozen.
+\textbf{Result.} Table~\ref{tab:rowcount}. \textsc{learn} reaches
+$0.729\pm0.055$ against $0.285\pm0.096$ for \textsc{shuffled} and
+$0.396\pm0.109$ for \textsc{frozen}. Every one of the eight seeds favours
+\textsc{learn} in both comparisons: $+0.444$ (95\% CI $+0.368$ to $+0.528$,
+$d_z=3.6$) and $+0.333$ ($+0.243$ to $+0.431$, $d_z=2.3$), each $p=0.0078$
+exact, $p=0.016$ after Holm. Of the 18 unseen exemplars, \textsc{learn} solves
+8--18 per seed (median 12) against 1--5 for \textsc{shuffled} and 1--6 for
+\textsc{frozen}.
+\textbf{Interpretation.} This is the first result in this paper that accuracy
+alone cannot explain away. The routing baseline is $0.323$ and the network
+reaches $0.729$ on exemplars it never trained on, so the performance cannot come
+from ``which wire fired''; and the controls show it does not come from
+plasticity dynamics either. A purely local three-factor rule does perform
+genuine recognition --- combining individually uninformative pixels, and
+generalising to unseen members of the class --- when the mapping is linearly
+separable. It remains well short of the $1.00$ a linear readout achieves, so
+what it finds is a partial solution, not the optimal one.
+
+\begin{table}[!t]
+\caption{row-count, eight paired seeds, $\eta=0.005$. All numbers are on the 18
+\emph{held-out} exemplars. The selectivity index is undefined here (no class
+owns exclusive pixels) and is omitted rather than reported as zero.}
+\label{tab:rowcount}
+\centering\footnotesize
+\begin{tabular}{@{}lccc@{}}
+\toprule
+Condition & Held-out accuracy & Solved / 18 & Training acc.\\
+\midrule
+\textsc{learn}    & $\mathbf{0.729 \pm 0.055}$ & $8$--$18$ (med.\ 12) & $0.77$\\
+\textsc{shuffled} & $0.285 \pm 0.096$ & $1$--$5$ & $0.30$\\
+\textsc{frozen}   & $0.396 \pm 0.109$ & $1$--$6$ & $0.35$\\
+\midrule
+routing baseline & $0.323$ & --- & ---\\
+linear ceiling & $1.000$ & $18$ & ---\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% =====================================================================
+\section{The Nonlinear Task Is Not Learned}
+\label{sec:posinv}
+\textbf{Question.} On the task routing cannot solve, and for which the reservoir
+supplies a usable nonlinear representation, does the rule learn?
+\textbf{Method.} Position-invariant orientation, $N=200$, $\eta=0.005$, 600
+trials, three \textsc{learn} seeds plus one \textsc{shuffled} and one
+\textsc{frozen} per arm. Two architectures: the \emph{full} network, and a
+\emph{reservoir-only} readout in which the direct pixel$\rightarrow$motor
+projection is removed so the decision must pass through the reservoir (motor
+drive recalibrated to $131$ spikes per trial, in the range where orientation-4
+learned). After training, every exemplar is presented 20 times with plasticity
+frozen.
+\textbf{Result.} Fig.~\ref{fig:posinv}. \textsc{learn} reaches $0.55 \pm 0.04$
+(full) and $0.60 \pm 0.07$ (reservoir-only) on clean exemplars against chance
+$0.50$, solving 2--3 of the 6 exemplars in every seed. For reference, a linear
+readout solves 5 and the quadratic ceiling is all 6. The untrained
+\textsc{frozen} network answers one class for everything --- ``vertical'' in the
+full arm ($1.00/0.95/0.95$ on verticals against $0.00/0.05/0.15$ on
+horizontals), ``horizontal'' in the reservoir-only arm --- which by itself
+``solves'' 3 of 6. One \textsc{shuffled} seed reached 5 of 6, the exact
+signature of the lopsided linear solution, with random reward.
+\textbf{Interpretation.} The rule does not learn the task, in either
+architecture. The \textsc{shuffled} seed reaching 5 of 6 is a warning about the
+metric: with two classes and six exemplars, a biased network can score 5 by
+accident, so ``exemplars solved'' means something only against its own controls.
+
+\textbf{Is it the credit assignment?} Section~\ref{sec:diagnosis} shows that
+mis-assigned credit is what breaks learning at the published rate on the routing
+task, and Section~\ref{sec:calib} shows that a frozen readout of this reservoir
+decodes all six exemplars. The obvious hypothesis is that the same
+credit-assignment failure blocks this task. It does not. Re-running both arms
+with credit isolated (three seeds each, at $\eta=0.005$ and $\eta=0.02$) leaves
+the result where it was: clean accuracy $0.497\to0.519$ in the full arm with
+exemplars solved unchanged at $2.7$ on average, and $0.500\to0.581$ with $2.7
+\to 3.7$ solved in the reservoir-only arm --- the latter inside the noise floor
+this metric already demonstrated, since an uninformative-reward \textsc{shuffled}
+seed scored $0.600$ and 5 solved. At $\eta=0.02$ isolation is clearly worse
+($0.375$ and $0.444$). Whatever prevents this task from being learned is
+therefore \emph{not} the credit-assignment error that dominates
+Section~\ref{sec:diagnosis}.
+
+The remaining suspect is the representational margin, and our earlier standard
+for ``the representation is adequate'' was too generous. The readout that
+decodes all six exemplars is a cross-validated logistic regression over 150
+reservoir dimensions, with per-exemplar accuracy only $0.62$--$0.74$ and
+between-exemplar variance below within-exemplar variance. A reward-driven
+spiking winner-take-all readout is a far weaker learner than that. ``An offline
+linear readout can decode it'' bounds the representation from below; it does not
+establish that a local rule can find the same solution.
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\columnwidth]{pfig7_posinv.png}
+\caption{Per-exemplar clean accuracy on the position-invariant task. No
+condition solves the six exemplars; the untrained network answers a single class
+for everything.}
+\label{fig:posinv}
+\end{figure}
+
+% =====================================================================
+\section{Diagnosis: Mis-assigned Credit, Not Step Size}
+\label{sec:diagnosis}
+
+\subsection{What the rate sweep shows, and what it confounds}
+At the published consolidation rate $\eta=0.08$ a 700-trial session stays at
+chance while the mean readout weight traverses $0.06$ to $0.59$ within 25-trial
+windows and the population rate excurses from $1.5$ to $146$\,Hz. Sweeping
+$\eta$ over $\{0.08, 0.02, 0.005, 0.001, 0.0002\}$ removes the instability: the
+peak rate falls monotonically from $124$ to $3$\,Hz and pooled accuracy rises
+from $0.27$ to $0.52$, with selectivity an inverted-U that collapses again to
+$+0.08$ at $\eta=2\times10^{-4}$.
+
+Two corrections to how we first read this. First, the readout weight itself is
+set mostly by homeostatic scaling, not by consolidation: it falls by 60--70\% at
+\emph{every} rate, including $2\times10^{-4}$, so the ``weight range narrows''
+marker partly measures homeostasis. Second, and more seriously, the comparison
+against the published default is confounded by our own time step. Eligibility
+accumulates per spike pairing, not per millisecond, so a presentation five times
+longer in simulated time deposits roughly five times the eligibility. Our
+$dt=0.5$\,ms gives a 30\,ms presentation where the library's default gives
+6\,ms. On that arithmetic $\eta=0.08$ in the original regime consolidates about
+as much per trial as $\eta\approx0.016$ in ours --- inside the working range we
+identified. The library default is not wrong in the regime it was written for;
+what is true is that $\eta$ must be rescaled when the presentation window
+changes, and our earlier claim that the default ``sat outside the working
+window'' overstated a discrepancy we had largely created.
+
+\subsection{The experiment that separates the hypotheses}
+Step size and credit mis-assignment both predict that lowering $\eta$ helps, so
+the sweep cannot distinguish them. With $\tau_{\text{elig}}=300$\,ms against a
+120\,ms trial, the eligibility a trial deposits survives into the next reward at
+$e^{-120/300}=0.67$; summing the geometric series, only about $1/3$ of each
+reward lands on the synapses its own trial tagged, and the remainder
+consolidates earlier trials' residual traces. The reward's own dopamine, decaying
+with $\tau=200$\,ms, likewise keeps acting through the following presentation.
+Our earlier draft called this ``a second, smaller contributor''. It is the
+majority of the consolidation.
+
+\textbf{Method.} Add a diagnostic mode in which every trial begins with the
+eligibility trace cleared and dopamine at baseline, so a reward can only reach
+what its own trial tagged. Run orientation-4 at $\eta\in\{0.08,0.02,0.005\}$ with
+and without it, two seeds, 500 trials. Isolation also reduces per-trial
+consolidation --- a reward is cut off at the end of its own settle window, giving
+about $62\%$ of the unisolated own-trial integral --- so we add a
+magnitude-matched arm at $\eta=0.13\approx0.08/0.62$, which restores the original
+own-credit magnitude while keeping credit clean.
+\textbf{Result.} Table~\ref{tab:isolation} and Fig.~\ref{fig:isolation}. At
+$\eta=0.08$, isolating credit raises pooled accuracy from $0.29$ to $0.40$ and
+retained selectivity from $+0.08$ to $+0.27$. At matched magnitude
+($\eta=0.13$, isolated) accuracy reaches $0.49$ and selectivity $+0.30$ --- so
+the gain is not an artefact of a smaller effective step. At the working rates,
+isolation changes nothing ($0.54\to0.56$ at $\eta=0.02$).
+\textbf{Interpretation.} At the published rate, most of the damage is
+mis-assigned credit. Step size still governs stability --- selectivity churn
+rises with $\eta$ even when credit is isolated ($0.03$ at $\eta=0.02$ against
+$0.20$ at $\eta=0.13$) --- but the accuracy deficit is mostly a credit-assignment
+failure, and the eligibility time constant relative to the trial period is the
+parameter that matters. This also reframes the untested corrective in our
+earlier draft: shortening $\tau_{\text{elig}}$ addresses the right variable.
+
+\begin{table}[!t]
+\caption{Credit isolation on orientation-4 (two seeds, 500 trials). The matched
+row restores the unisolated own-credit magnitude, so its comparison with the
+first row isolates the effect of credit assignment alone.}
+\label{tab:isolation}
+\centering\footnotesize
+\begin{tabular}{@{}llccc@{}}
+\toprule
+$\eta$ & Credit & Pooled accuracy & Selectivity & Training acc.\\
+\midrule
+$0.08$ & as implemented & $0.29$ & $+0.08$ & $0.28$\\
+$0.08$ & isolated & $0.40$ & $+0.27$ & $0.44$\\
+$0.13$ & isolated (matched) & $\mathbf{0.49}$ & $\mathbf{+0.30}$ & $0.35$\\
+\midrule
+$0.02$ & as implemented & $0.54$ & $+0.47$ & $0.49$\\
+$0.02$ & isolated & $0.56$ & $+0.35$ & $0.55$\\
+$0.005$ & as implemented & $0.57$ & $+0.21$ & $0.48$\\
+$0.005$ & isolated & $0.53$ & $+0.14$ & $0.41$\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\columnwidth]{pfig8_isolation.png}
+\caption{Credit isolation at the published rate. The magnitude-matched arm
+(diamond) restores the original consolidation magnitude, so the recovery is
+attributable to credit assignment rather than to a smaller step.}
+\label{fig:isolation}
+\end{figure}
+
+% =====================================================================
+% =====================================================================
+\section{Turning the Growth Cone On}
+\label{sec:growth}
+Structural plasticity is the component that most distinguishes this system from
+a conventional spiking network, and every result above was produced with it
+switched off. A contribution one disables in all of one's own experiments is not
+a contribution that has been shown to work, so this section switches it on.
+
+The question has to be posed carefully. Growth adds synapses, and a network with
+more synapses may classify better for reasons that have nothing to do with where
+the growth cone put them. The claim belonging to the architecture is not
+\emph{growth helps} but \emph{activity-dependent placement helps}, and only a
+control that holds the synapse count fixed can separate the two.
+
+\subsection{Design}
+Four arms, all on the row-count task of Section~\ref{sec:rowcount}, all with
+identical reward-modulated weight learning ($\eta=0.005$, 600 trials), differing
+only in how connectivity is determined, and paired across eight seeds so that a
+seed fixes the initial network, the training stream and the probe stream:
+
+\begin{itemize}\itemsep2pt
+\item \textsc{frozen-structure} --- the arm used everywhere else in this paper;
+      2596--2701 synapses depending on seed (mean 2663), fixed.
+\item \textsc{grown} --- the growth cone forms a synapse between any pair whose
+      z-scored spike trains correlate above $0.35$, at $w=0.1\,\mathrm{corr}$,
+      swept every 50 steps (25\,ms); synapses below $w=0.005$ are pruned every
+      200 steps.
+\item \textsc{random-plateau} --- $5023$ extra synapses placed uniformly at
+      random \emph{before} training, weights drawn from $[0.035,0.1]$, the range
+      the growth cone itself produces, under the same per-neuron degree caps.
+\item \textsc{random-mean} --- the same construction with $3868$ extra synapses,
+      giving a second point on the density axis.
+\end{itemize}
+
+The random arms hold their full budget from trial 1 whereas \textsc{grown}
+accumulates it, which favours the controls; we prefer a conservative control to
+a flattering one.
+
+\subsection{Growth makes the network worse}
+It is not close, and it is unanimous. \textsc{grown} reaches
+$0.562\pm0.124$ on held-out exemplars against $0.729\pm0.055$ for
+\textsc{frozen-structure}: a paired difference of $-0.167$
+(bootstrap 95\% CI $[-0.271,-0.076]$), with \emph{all eight} seeds favouring the
+frozen network, $p=0.0078$ by the exact sign-flip test --- the smallest value
+attainable at eight paired seeds --- and $d_z=-1.10$. Breadth falls with it:
+$10.1\pm3.1$ of 18 held-out exemplars solved against $13.0\pm3.1$. The
+between-seed SD more than doubles, so the growth cone also makes outcomes less
+reliable, not merely worse on average.
+
+The deficit is late. At every intermediate test block, trials 120 to 480, the
+grown and frozen networks are within $0.07$ of each other with no consistent
+direction (two to four of eight seeds favour growth at each block); the whole
+gap opens in the final 120 trials. A run stopped at trial 480 would have found
+no effect. A single-seed probe we ran before the study, at 100 trials, had
+suggested the opposite ($0.67$ with growth against $0.33$ without); across eight
+seeds at trial 120 it does not replicate ($0.49$ against $0.51$). The 600-trial
+endpoint was fixed in advance to match Section~\ref{sec:rowcount}, but the result
+depends on it, and we do not know whether a longer run would widen the gap or
+close it.
+
+\subsection{Placement neither rescues it nor explains it}
+Table~\ref{tab:growth} gives all four arms. The decisive contrast holds synapse
+count fixed: at matched density \textsc{random-plateau} reaches
+$0.639\pm0.084$ against $0.562\pm0.124$ for \textsc{grown}, a difference of
+$-0.076$ (95\% CI $[-0.160,+0.014]$, $p_{\text{Holm}}=0.19$). Five seeds favour
+the random wiring, one favours the grown, two tie. We cannot distinguish the two,
+and in particular find no evidence that choosing synapses by correlated activity
+is better than choosing them by chance.
+
+Density alone has a cost, but a small one that this sample cannot pin down.
+\textsc{random-plateau} sits $0.090$ below \textsc{frozen-structure} (six seeds
+lower, one tied, one higher; $p_{\text{Holm}}=0.19$), while \textsc{random-mean},
+with $6531$ synapses, is indistinguishable from it ($-0.014$, $p=0.81$). If there
+is a threshold, it lies between roughly $6500$ and $7700$ synapses, and eight
+seeds do not establish that it exists.
+
+What remains is the collapse. Setting aside the two seeds that lost their
+connectivity --- a restriction chosen after seeing the data, so descriptive only
+--- the six stable grown networks reach $0.620$ against $0.648$ for random wiring
+on the same seeds at essentially the same density ($7717$ against $7666$
+synapses): a difference of $-0.028$, $p=0.75$, with per-seed differences on both
+sides of zero. On those seeds the grown network behaves like a random one of the
+same size. The growth cone's deficit against frozen structure is therefore
+better described as \emph{added density plus an instability}, not as poor
+placement, and not as good placement either.
+
+\begin{table}[!t]
+\caption{Structure condition vs held-out accuracy on row-count. Eight paired
+seeds per arm, identical weight learning ($\eta=0.005$, 600 trials). Synapse
+counts are final. ``Collapse'' counts seeds whose final synapse count fell below
+60\% of their own peak; only structural plasticity can produce one.}
+\label{tab:growth}
+\centering\footnotesize
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+Arm & Held-out acc. & Exemplars/18 & Synapses & Collapse\\
+\midrule
+\textsc{frozen-structure} & $0.729\pm0.055$ & $13.0\pm3.1$ & 2663 & 0/8\\
+\textsc{random-mean}      & $0.715\pm0.096$ & $12.5\pm1.8$ & 6531 & 0/8\\
+\textsc{random-plateau}   & $0.639\pm0.084$ & $11.6\pm2.0$ & 7660 & 0/8\\
+\textsc{grown}            & $0.562\pm0.124$ & $10.1\pm3.1$ & 6547$^{\dagger}$ & 2/8\\
+\multicolumn{5}{@{}l@{}}{\emph{Mechanism probe (post hoc, descriptive)}}\\
+\textsc{grown}, no homeo. & $0.375\pm0.180$ & $5.9\pm3.8$ & 5124 & 4/8\\
+\midrule
+\multicolumn{5}{@{}l@{}}{\emph{Pre-specified contrasts (exact sign-flip, Holm, $n=8$)}}\\
+\multicolumn{2}{@{}l}{\textsc{grown} $-$ \textsc{frozen}} & $-0.167$ & \multicolumn{2}{c}{$p_{\text{Holm}}=0.023$}\\
+\multicolumn{2}{@{}l}{\textsc{grown} $-$ \textsc{random-plateau}} & $-0.076$ & \multicolumn{2}{c}{$p_{\text{Holm}}=0.19$}\\
+\multicolumn{2}{@{}l}{\textsc{random-plateau} $-$ \textsc{frozen}} & $-0.090$ & \multicolumn{2}{c}{$p_{\text{Holm}}=0.19$}\\
+\bottomrule
+\multicolumn{5}{@{}p{0.95\columnwidth}@{}}{\scriptsize $^{\dagger}$Mean of a
+bimodal distribution: six seeds end near 7700, the two collapsed seeds at 3471
+and 2602. Chance $0.333$; routing baseline $0.32$; logistic ceiling $1.00$.}
+\end{tabular}
+\end{table}
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=\textwidth]{figS1_synapses.png}
+\caption{Synapse count over training for every seed of the two
+structural-plasticity arms on row-count. Trial 0 is the initial wiring, which a
+seed fixes identically in every arm; later points are sampled every 50 trials.
+(a)~With homeostatic scaling, growth plateaus at the density of the
+plateau-matched random control, and two seeds (vermilion) collapse in the final
+batch. (b)~Without it the collapse is not removed but multiplied: counts fall and
+recover throughout, with 16 drops of more than 1000 synapses between samples
+against 2, and four seeds ending below 60\% of their own peak. Dashed lines give
+the fixed densities of the frozen and plateau-matched random arms.}
+\label{fig:synapses}
+\end{figure*}
+
+\subsection{A pruning collapse, and the hypothesis it refuted}
+The synapse trajectories (Fig.~\ref{fig:synapses}a) explain part of the
+variance. All eight seeds plateau
+near $7700$ synapses by trial 300, but two lose most of that in the final batch:
+seed~1 falls $7693\to2714$ and seed~7 $7647\to2351$. These are exactly the two
+worst seeds, both at $0.389$ --- and at trial 480 they had been at $0.67$ and
+$0.89$, the latter tied for the best grown network. The collapse does not
+finish off networks that were failing; it destroys networks that had learned. They share a signature the six stable seeds do not:
+mean synaptic weight $0.074$ and $0.088$ against $0.17$--$0.22$, and in seed~7 a
+population rate of $10.7$\,Hz against the $5$\,Hz homeostatic target.
+
+That signature suggested an interaction. Growth raises the population rate
+above the homeostatic target; homeostatic scaling shrinks weights
+multiplicatively; the newly grown synapses, initialised near $0.035$--$0.1$
+against a mean of $0.20$, reach the $0.005$ pruning threshold first; mass
+pruning follows. We wrote that explanation down, then tested it by rerunning
+\textsc{grown} with homeostatic scaling disabled on the same eight seeds.
+
+It is wrong. Without homeostasis the collapse is not removed but multiplied
+(Fig.~\ref{fig:synapses}b).
+Losses of more than 1000 synapses between consecutive 50-trial samples rise from
+2 across all eight homeostatic runs to 16, with every seed showing at least one;
+synapse counts fall and recover repeatedly instead of plateauing; four of eight
+seeds end below 60\% of their own peak; the population rate reaches $61.7$ and
+$65.1$\,Hz in two seeds; and held-out accuracy falls to $0.375\pm0.180$ with
+$5.9\pm3.8$ of 18 exemplars solved --- near chance, and $0.188$ below
+\textsc{grown}, seven of eight seeds lower. (This probe was designed after seeing
+the data and sits outside the pre-specified family; we report it
+descriptively.) Homeostatic scaling was containing the instability, not causing
+it.
+
+What does cause it we have not established. With homeostasis gone, growth,
+pruning and STDP remain, and the STDP rule depresses more than it potentiates
+($A_-=0.012$ against $A_+=0.010$). The traces are consistent with grown synapses
+being depressed below the pruning threshold and then re-formed, cycle after
+cycle, but we have not isolated that and state it as the next hypothesis, not as
+a finding. We record the refuted one because the earlier draft of this section
+stated it as the mechanism.
+
+\subsection{What this costs the paper}
+We introduced this system as an architecture whose distinguishing features
+include connectivity grown from activity. On the one task where we have a
+recognition result to compare against, that feature is a liability: it lowers
+accuracy on every seed, widens the spread, and in a quarter of runs collapses
+its own connectivity; without the homeostatic scaling that turns out to be
+holding it together, in half. We report it because the alternative is to keep
+claiming a component we had never switched on.
+
+This is a result about \emph{these defaults on this task}, not a refutation of
+structural plasticity. The correlation threshold, the sweep cadence, the pruning
+threshold and the homeostatic target were all taken as shipped. The probe above
+shows the growth--pruning cycle is unstable in its own right and that
+homeostatic scaling only partly contains it, which points at the structural
+parameters rather than at the idea --- but we have not found a setting that
+works, and until we do that is a conjecture.
+What the experiment does establish is that the growth cone cannot be advertised
+as a contribution until a setting is found in which it earns one.
+
+\section{One Substrate, Many Agents: A Neurosymbolic Procedure}
+\label{sec:agents}
+Everything above is a procedure applied by hand to three tasks. We close by
+making it the interface.
+
+A BrainNet \emph{agent} is a declarative specification --- the symbolic half ---
+executed by one fixed spiking substrate --- the neural half. The substrate never
+changes between agents: the same neuron model, the same three-factor rule, the
+same winner-take-all readout. The specification carries only what makes a use
+case distinct: the \emph{input grammar} (which patterns exist, grouped into named
+classes), the \emph{output vocabulary} (the symbol each motor group stands for),
+the \emph{reward contract} (what counts as correct), and the small
+\emph{operating point} that must be measured per use case --- consolidation rate
+and sensory drive --- each stored with the measurement that justified it. In the
+taxonomy of Kautz~\cite{kautz2022} this is the symbolic-in, neural-processing,
+symbolic-out arrangement; the symbolic layer here is declarative and is not
+itself learned or reasoned over~\cite{garcez2023}.
+
+Admitting an agent runs the paper's own protocol automatically:
+
+\begin{enumerate}
+\item \textbf{Validate} the specification alone: unique labels, exemplars on the
+grid, equal active-pixel count across exemplars (otherwise total drive carries
+class information), no pattern claimed by two classes, and a warning when every
+class owns private pixels.
+\item \textbf{Preflight}, analytically and without simulation: pairwise overlap,
+the routing baseline, the exact linear bound, logistic and quadratic ceilings,
+and a verdict --- \textsf{routing-solvable}, \textsf{linear},
+\textsf{requires-nonlinear} or \textsf{shortcut-solvable}. On our three agents
+the verdicts are the ones Section~\ref{sec:routing} arrived at by hand.
+\item \textbf{Calibrate} the readout gain in simulation, skipped with a recorded
+reason when the verdict is \textsf{requires-nonlinear}, because a linear bias
+cannot express a mapping no linear readout can compute.
+\item \textbf{Train} through the shared loop, then \textbf{respond} in the
+agent's vocabulary.
+\end{enumerate}
+
+Table~\ref{tab:agents} shows two agents over the \emph{same} input grammar with
+different output vocabularies: \textsf{orientation-4} names all four lines,
+while \textsf{axis-2} is asked only whether the axis is cardinal or oblique.
+Presented with the same clean horizontal bar, the trained \textsf{axis-2} agent
+answers \textsf{cardinal} (confidence $0.58$) and \textsf{orientation-4} answers
+\textsf{vertical} (confidence $0.40$) --- the coarser agent is right and the
+finer one, on that query, is wrong. Both were admitted through the identical
+procedure on the identical substrate; only their specifications differ.
+
+A practical detail worth recording: a single presentation is too noisy to be an
+answer. The wrong answer above is a near-tie, and the same agent classifies that
+exemplar correctly on a majority of looks. \texttt{respond} therefore integrates
+spike counts over several presentations, reports the winner's share and the
+fraction of individual looks that agreed, and abstains explicitly on silence or
+an exact tie --- an argmax alone would break ties toward the lowest-numbered
+group.
+
+\textbf{Scope.} Each agent is a separate \emph{instance} with its own weights.
+Agents share architecture, mechanisms, procedure and most of the operating point
+--- not weights. A single network serving several agents at once, switched by a
+context signal in the manner of context-dependent gating~\cite{masse2018}, is
+the natural next step and is not demonstrated here.
+
+\begin{table}[!t]
+\caption{Two agents, one substrate, one input grammar. Both are admitted by the
+same procedure; only the specification differs.}
+\label{tab:agents}
+\centering\footnotesize
+\begin{tabular}{@{}lcc@{}}
+\toprule
+ & \textsf{orientation-4} & \textsf{axis-2}\\
+\midrule
+Output vocabulary & 4 line names & cardinal / oblique\\
+Chance & $0.25$ & $0.50$\\
+Preflight verdict & routing-solvable & routing-solvable\\
+Routing baseline ($m{=}0/1$) & $1.00 / 0.66$ & $1.00 / 0.78$\\
+Gain calibration ($1.35\times$) & $0.55$ & $0.80$\\
+Clean accuracy after training & $0.92$ & $1.00$\\
+Answer to a horizontal bar & \textsf{vertical} ($0.40$) & \textsf{cardinal} ($0.58$)\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% =====================================================================
+\section{Every Experiment, and What It Established}
+\label{sec:inventory}
+Table~\ref{tab:inventory} lists every simulation run for this paper, including
+those whose result was to overturn something we had already written. Three
+entries carry significance tests; the rest are descriptive and are labelled as
+such. A machine-readable version, with each number carrying the result file it
+was read from, ships as \texttt{docs/paper\_summary.json}.
+
+\begin{table*}[!t]
+\caption{Complete experiment inventory. ``Tested'' marks the three studies with
+a pre-specified, Holm-corrected paired test; everything else is descriptive at
+the stated $n$.}
+\label{tab:inventory}
+\centering\footnotesize
+\begin{tabular}{@{}llll@{}}
+\toprule
+Experiment & Scale & Outcome & Status\\
+\midrule
+700-trial pilot, overlap-36, $\eta=0.08$ & 1 seed & at chance; weights and rate swing wildly & descriptive\\
+Operating point: fixed fan-in vs probability & --- & regime made $N$-independent (98 vs 18 spikes/trial) & method\\
+Lateral-inhibition regime sweep & 5 strengths & weak = noise, strong = one winner for all classes & method\\
+Readout-gain calibration (2 tasks) & 4 biases & a solution would be visible ($1.35\times \to 0.79$, $0.55$) & method\\
+Consolidation-rate sweep, overlap-36 & 5 rates $\times$ 2 & pooled $0.27\to0.52$; rate excursion $124\to3$\,Hz & descriptive\\
+Consolidation-rate sweep, orientation-4 & 5 rates $\times$ 2 & optimum again near $\eta=0.005$ & descriptive\\
+Credit isolation + magnitude-matched arm & 4 rates $\times$ 2 & credit, not step size, dominates at $\eta=0.08$ & descriptive\\
+Reward-dependence controls, orientation-4 & 3 $\times$ 8 paired & $0.88$ vs $0.26$/$0.24$; every seed & \textbf{tested} ($p=0.023$)\\
+Recognition controls, row-count & 3 $\times$ 8 paired & $0.73$ held-out vs router $0.32$; every seed & \textbf{tested} ($p=0.016$)\\
+Structural plasticity, row-count & 4 $\times$ 8 paired & growth $-0.17$ vs frozen, every seed; placement null & \textbf{tested} ($p=0.023$)\\
+Growth without homeostasis & 8 paired & collapses $2\to4$ of 8; near chance; refutes our mechanism & descriptive\\
+Reservoir feasibility (frozen, NCM) & 6 configs & nonlinearity present but thin (SNR $<1$) & descriptive\\
+Position-invariant, two architectures & 3 seeds $\times$ 2 & not learned; 2--3 of 6 exemplars & descriptive\\
+Position-invariant, credit isolated & 2 rates $\times$ 3 $\times$ 2 & no rescue; refutes our own hypothesis & descriptive\\
+Agent demonstration & 2 agents & same input, different vocabulary, tailored output & method\\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+% =====================================================================
+\section{Limitations}
+\label{sec:limits}
+\textbf{Only three studies are tested.} The control studies of
+Sections~\ref{sec:results-routing}, \ref{sec:rowcount} and~\ref{sec:growth} are
+eight paired seeds per arm with a pre-specified, Holm-corrected exact test;
+\emph{nothing else in this paper is}. In the third, only one of the three
+pre-specified contrasts survives correction. The sweeps are
+two to three seeds with 10--20 probes, accuracy there moves in steps of
+$0.05$--$0.1$, and the $\pm$ values are sample SDs over seeds. None of the
+rankings between neighbouring rates, arms or conditions elsewhere should be read
+as established --- in particular the inverted-U in $\eta$, the ordering of
+$\eta=0.02$ against $\eta=0.005$, and every position-invariant comparison are
+descriptive only. Even where we do test, $p=0.0078$ is the floor at eight paired
+seeds, so the test certifies direction and consistency rather than a small
+$p$.
+
+\textbf{The placement null is weak evidence.} Section~\ref{sec:growth} finds no
+detectable difference between grown and density-matched random wiring
+($d_z=-0.58$). At eight seeds the exact test has power of about $0.28$ against an
+effect that size, and roughly 26 seeds would be needed for $0.8$. ``Placement
+made no detectable difference'' is the claim; ``placement does not matter'' is
+not. The random control also differs from growth in \emph{which} pairs it can
+reach --- uniformly over all pairs, where the growth cone is restricted to
+correlated ones --- which is the manipulation rather than a confound, but it
+means the comparison speaks to activity-chosen versus unbiased wiring, not to
+every alternative placement rule. Finally, every structural parameter was taken
+at its library default; a different correlation threshold, sweep cadence or
+pruning threshold could change the result.
+
+\textbf{The orientation-4 test set is not held out.} On a $3\times3$ sheet with
+$k=3$ there are only 72 (class, mask) pairs at $m=1$, and in 500 trials the
+probability that a given pair is never trained on is $0.0009$. The $m=1$ column
+is therefore training-set accuracy. The $m=0$ column is genuinely unseen ---
+training always corrupts one pixel --- but it is the easier, prototype
+condition. Our earlier figure title, ``generalisation to unseen corruptions'',
+was wrong for this task.
+
+\textbf{The specificity control is contaminated.} Two of the four ``novel''
+non-line patterns on the $3\times3$ sheet are themselves $m=1$ corruptions of
+trained classes. We do not use that metric in any claim here.
+
+\textbf{The gain calibration is measured at the wrong operating point.} It runs
+on an untrained network, where homeostasis has not yet scaled the readout down
+by 60--70\%. It bounds what the decode could express at initialisation, not at
+the point learning actually reaches.
+
+\textbf{A reported anomaly was an artefact.} An earlier draft noted
+\textsc{frozen} and \textsc{shuffled} scoring below chance at $m=1$ and offered
+a mechanism. Pooling all test blocks rather than the final one gives $0.21$ and
+$0.24$ against a chance level of $0.25$. There is nothing to explain.
+
+\textbf{Credit isolation is a diagnostic, not a biological claim.} Clearing the
+eligibility trace between trials is not something a synapse does. It is an
+intervention that identifies which variable matters.
+
+\textbf{Review findings not yet addressed.} An independent review raised further
+issues we have not resolved: the decode breaks exact ties toward the lowest
+group; probes run back-to-back without the inter-trial interval training has, so
+their dynamics differ; the reward-prediction-error baseline is initialised at
+$0.5$ while chance on the four-class tasks is $0.25$, making the early learning
+signal systematically negative; dopamine is clipped at zero, so the mean
+learning signal is not exactly zero once accuracy exceeds one half; and the
+$\eta$ we selected was evaluated on the same seeds it was selected from.
+
+\textbf{What is not shown.} We do not show that a local three-factor rule cannot
+solve position-invariant orientation --- only that this implementation, at these
+parameters, within 600 trials, does not. We do not show recognition on any task.
+
+% =====================================================================
+\section{What This Changes}
+Three things carry beyond this model.
+
+\emph{Overlap is not the right criterion.} The distinction between routing and
+recognition is about private pixels, not shared ones, and it is cheap to
+measure. A no-learning router is a better null than chance, and on both of our
+routing tasks it beats or matches the trained network. We would suggest
+reporting it beside any accuracy claim on a synthetic classification task.
+
+\emph{Calibrate the readout before believing a null.} Installing a known weight
+bias and checking that the decode reports it costs one frozen run and converts
+an uninterpretable null into a statement about credit assignment. The same logic
+extends to representations: because any linear map has identical class means on
+the position-invariant task, a nearest-class-mean test isolates the substrate's
+nonlinearity from its wiring.
+
+\emph{Time constants relative to the trial, not learning rates, are the thing to
+tune.} Our first diagnosis named the step size. Holding consolidation magnitude
+fixed and isolating credit recovered most of the deficit, which points instead
+at the eligibility trace's length relative to the trial period. A learning rate
+that has to absorb a credit-assignment error is a learning rate tuned for the
+wrong reason.
+
+% =====================================================================
+\section{Future Directions}
+\label{sec:future}
+\textbf{Raise the representational margin.} Since isolating credit does not
+recover the recognition task, the next variable is the reservoir's exemplar
+signal-to-noise, which our sweep left below one. Larger reservoirs, longer
+presentations, or an explicitly nonlinear dendrite~\cite{bioneuron2025} all
+raise it, and the nearest-class-mean statistic measures the effect in one frozen
+run without any training.
+
+\textbf{Shorten the eligibility trace.} On the routing task, $\tau_{\text{elig}}$
+near the trial period should recover much of what credit isolation recovers,
+without an unbiological intervention. This is now a question about the
+\emph{instability} at high rates rather than about recognition.
+
+\textbf{A stronger readout, or a weaker claim.} The gap between what an offline
+regression extracts from the reservoir and what a reward-driven
+winner-take-all readout learns is itself a result worth quantifying: it bounds
+how much of a usable representation this class of rule can exploit.
+
+\textbf{Harder separable tasks.} Row-count establishes that recognition happens
+when the mapping is linearly separable, but at $0.73$ against a ceiling of
+$1.00$ the solution is partial. More classes, larger sheets and longer runs
+would show whether that gap closes or is a property of the rule.
+
+\textbf{Shared-weight agents.} One substrate serving several agents at once,
+selected by a context signal, would turn Section~\ref{sec:agents} from a
+procedure into a claim about capacity.
+
+% =====================================================================
+\section{Resources}
+Released as part of \texttt{bioneuron} (v1.8), MIT-licensed, requiring only
+PyTorch and NumPy. The task definitions, network, trial loop, routing baseline,
+ceilings, linear bound and credit-isolation mode are in
+\texttt{src/pattern\_battery.py}; the agent layer is \texttt{src/agents.py};
+the multi-seed study runner is \texttt{src/run\_pattern\_study.py}, the
+consolidation-rate and isolation sweeps are \texttt{src/run\_lr\_sweep.py}, and
+the agent demonstration is \texttt{src/run\_agent\_demo.py}. Results quoted here
+are \texttt{docs/pattern\_study8.json} and \texttt{docs/rowcount\_study.json},
+with the paired tests in \texttt{docs/analyze\_controls.py} and
+\texttt{docs/rowcount\_stats.json} (controls), \texttt{docs/paper\_summary.json} (a typed node/edge summary of every
+concept, task, experiment, claim and correction, each number carrying the result
+file it was read from, generated by \texttt{docs/make\_paper\_summary.py}),
+\texttt{docs/lr\_sweep*.json} (rate and isolation sweeps),
+\texttt{docs/posinv\_full.json} and \texttt{docs/posinv\_resonly.json}
+(recognition task), \texttt{docs/agent\_demo.json} and
+\texttt{docs/task\_comparison.json}. Figures are regenerated by the
+\texttt{docs/make\_*.py} scripts.
+
+% =====================================================================
+\section{Closing}
+The companion paper asked whether a network built entirely from local rules
+could learn. This one asks whether it can learn something that deserves to be
+called recognition. The answer is yes, within a boundary we can now draw: on a
+task where no class owns a private pixel, the rule generalises to unseen
+exemplars at $0.73$ against a routing baseline of $0.32$, so it genuinely
+combines individually uninformative inputs. Push one step further, to a mapping
+no linear readout can compute, and it fails ---
+and the reason is only partly identified. On the routing task the damage at
+the published rate is mis-assigned credit rather than step size, shown by a
+magnitude-matched control. On the nonlinear task that explanation fails:
+isolating credit changes nothing, and what is left is the gap between a
+representation an offline regression can decode and one a local reward-driven
+readout can exploit. The boundary, then, is linear separability rather than
+recognition as such --- which is a sharper statement than we could make before
+the middle task existed, and a more falsifiable one.
+
+The more useful outcome is the set of checks that produced that answer, because
+each of them overturned something we had already written down. A routing
+baseline showed that two tasks we called recognition were not. A magnitude-matched
+control showed that a diagnosis we had published named the wrong variable. An
+arithmetic check showed that a discrepancy we attributed to the library was
+mostly our own change of time step. None of these was expensive. All of them
+came from asking what a number would have to beat before it meant anything.
+
+% =====================================================================
+\section*{Code and Data Availability}
+All code, raw per-session results and figure scripts are released with the
+\texttt{bioneuron} package under the MIT licence. Every number in this paper is
+reproducible from the released result files; \texttt{docs/paper\_summary.json}
+gives a machine-readable index in which each value carries the file it was read
+from. The exact commands that produced each study are recorded in the headers of
+\texttt{src/run\_pattern\_study.py} and \texttt{src/run\_lr\_sweep.py}.
+
+\section*{Author Contributions}
+J.K.N. designed and implemented the battery, the agent layer and the analyses,
+ran the experiments, and wrote the manuscript. \CONTRIBJOY
+
+\section*{Declarations}
+The authors declare no competing interests. No external funding supported this
+work. No human or animal subjects were involved. Simulations were run on a
+single consumer CPU; total compute for all experiments reported here is under
+30 core-hours.
+
+% =====================================================================
+\begin{thebibliography}{00}
+\bibitem{bioneuron2025} J.~K.~Nagulapalli, ``Building BrainNet: exploring local
+learning in a brain-inspired spiking neural network,'' preprint, 2025.
+Software: \texttt{bioneuron} v1.8.
+\bibitem{bipoo1998} G.~Q.~Bi and M.~M.~Poo, ``Synaptic modifications in cultured
+hippocampal neurons: dependence on spike timing, synaptic strength, and
+postsynaptic cell type,'' \emph{J. Neurosci.}, vol.~18, no.~24,
+pp.~10464--10472, 1998.
+\bibitem{morrison2008} A.~Morrison, M.~Diesmann, and W.~Gerstner,
+``Phenomenological models of synaptic plasticity based on spike timing,''
+\emph{Biol. Cybern.}, vol.~98, no.~6, pp.~459--478, 2008.
+\bibitem{vogels2011} T.~P.~Vogels, H.~Sprekeler, F.~Zenke, C.~Clopath, and
+W.~Gerstner, ``Inhibitory plasticity balances excitation and inhibition in
+sensory pathways and memory networks,'' \emph{Science}, vol.~334, no.~6062,
+pp.~1569--1573, 2011.
+\bibitem{turrigiano2004} G.~G.~Turrigiano and S.~B.~Nelson, ``Homeostatic
+plasticity in the developing nervous system,'' \emph{Nat. Rev. Neurosci.},
+vol.~5, no.~2, pp.~97--107, 2004.
+\bibitem{fremaux2016} N.~Fr\'emaux and W.~Gerstner, ``Neuromodulated
+spike-timing-dependent plasticity, and theory of three-factor learning rules,''
+\emph{Front. Neural Circuits}, vol.~9, art.~85, 2016.
+\bibitem{izhikevich2007} E.~M.~Izhikevich, ``Solving the distal reward problem
+through linkage of STDP and dopamine signaling,'' \emph{Cereb. Cortex},
+vol.~17, no.~10, pp.~2443--2452, 2007.
+\bibitem{legenstein2008} R.~Legenstein, D.~Pecevski, and W.~Maass, ``A learning
+theory for reward-modulated spike-timing-dependent plasticity with application
+to biofeedback,'' \emph{PLoS Comput. Biol.}, vol.~4, no.~10, e1000180, 2008.
+\bibitem{schultz1997} W.~Schultz, P.~Dayan, and P.~R.~Montague, ``A neural
+substrate of prediction and reward,'' \emph{Science}, vol.~275, no.~5306,
+pp.~1593--1599, 1997.
+\bibitem{zenke2017} F.~Zenke and W.~Gerstner, ``Hebbian plasticity requires
+compensatory processes on multiple timescales,'' \emph{Phil. Trans. R. Soc. B},
+vol.~372, no.~1715, art.~20160259, 2017.
+\bibitem{minsky1969} M.~Minsky and S.~Papert, \emph{Perceptrons: An Introduction
+to Computational Geometry}. Cambridge, MA: MIT Press, 1969.
+\bibitem{hubel1962} D.~H.~Hubel and T.~N.~Wiesel, ``Receptive fields, binocular
+interaction and functional architecture in the cat's visual cortex,''
+\emph{J. Physiol.}, vol.~160, no.~1, pp.~106--154, 1962.
+\bibitem{maass2002} W.~Maass, T.~Natschl\"ager, and H.~Markram, ``Real-time
+computing without stable states: a new framework for neural computation based on
+perturbations,'' \emph{Neural Comput.}, vol.~14, no.~11, pp.~2531--2560, 2002.
+\bibitem{diehl2015} P.~U.~Diehl and M.~Cook, ``Unsupervised learning of digit
+recognition using spike-timing-dependent plasticity,'' \emph{Front. Comput.
+Neurosci.}, vol.~9, art.~99, 2015.
+\bibitem{kautz2022} H.~Kautz, ``The third AI summer: AAAI Robert S. Engelmore
+Memorial Lecture,'' \emph{AI Magazine}, vol.~43, no.~1, pp.~105--125, 2022.
+\bibitem{garcez2023} A.~d'Avila Garcez and L.~C.~Lamb, ``Neurosymbolic AI: the
+3rd wave,'' \emph{Artif. Intell. Rev.}, vol.~56, pp.~12387--12406, 2023.
+\bibitem{masse2018} N.~Y.~Masse, G.~D.~Grant, and D.~J.~Freedman, ``Alleviating
+catastrophic forgetting using context-dependent gating and synaptic
+stabilization,'' \emph{PNAS}, vol.~115, no.~44, pp.~E10467--E10475, 2018.
+\bibitem{brette2005} R.~Brette and W.~Gerstner, ``Adaptive exponential
+integrate-and-fire model as an effective description of neuronal activity,''
+\emph{J. Neurophysiol.}, vol.~94, no.~5, pp.~3637--3642, 2005.
+\bibitem{naud2008} R.~Naud, N.~Marcille, C.~Clopath, and W.~Gerstner, ``Firing
+patterns in the adaptive exponential integrate-and-fire model,'' \emph{Biol.
+Cybern.}, vol.~99, no.~4--5, pp.~335--347, 2008.
+\bibitem{jahr1990} C.~E.~Jahr and C.~F.~Stevens, ``Voltage dependence of
+NMDA-activated macroscopic conductances predicted by single-channel kinetics,''
+\emph{J. Neurosci.}, vol.~10, no.~9, pp.~3178--3182, 1990.
+\bibitem{tsodyks1997} M.~V.~Tsodyks and H.~Markram, ``The neural code between
+neocortical pyramidal neurons depends on neurotransmitter release
+probability,'' \emph{PNAS}, vol.~94, no.~2, pp.~719--723, 1997.
+\bibitem{mongillo2008} G.~Mongillo, O.~Barak, and M.~Tsodyks, ``Synaptic theory
+of working memory,'' \emph{Science}, vol.~319, no.~5869, pp.~1543--1546, 2008.
+\bibitem{dale1935} H.~Dale, ``Pharmacology and nerve-endings,'' \emph{Proc. R.
+Soc. Med.}, vol.~28, no.~3, pp.~319--332, 1935.
+\bibitem{galarreta1999} M.~Galarreta and S.~Hestrin, ``A network of fast-spiking
+cells in the neocortex connected by electrical synapses,'' \emph{Nature},
+vol.~402, pp.~72--75, 1999.
+\bibitem{poirazi2003} P.~Poirazi and B.~W.~Mel, ``Pyramidal neuron as two-layer
+neural network,'' \emph{Neuron}, vol.~37, no.~6, pp.~989--999, 2003.
+\bibitem{larkum2013} M.~Larkum, ``A cellular mechanism for cortical
+associations,'' \emph{Trends Neurosci.}, vol.~36, no.~3, pp.~141--151, 2013.
+\bibitem{hebb1949} D.~O.~Hebb, \emph{The Organization of Behavior}. New York:
+Wiley, 1949.
+\end{thebibliography}
+
+\end{document}

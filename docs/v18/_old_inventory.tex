@@ -1,0 +1,38 @@
+\section{Every Experiment, and What It Established}
+\label{sec:inventory}
+Table~\ref{tab:inventory} lists every simulation run for this paper, including
+those whose result was to overturn something we had already written. Three
+entries carry significance tests; the rest are descriptive and are labelled as
+such. A machine-readable version, with each number carrying the result file it
+was read from, ships as \texttt{docs/paper\_summary.json}.
+
+\begin{table*}[!t]
+\caption{Complete experiment inventory. ``Tested'' marks the three studies with
+a pre-specified, Holm-corrected paired test; everything else is descriptive at
+the stated $n$.}
+\label{tab:inventory}
+\centering\footnotesize
+\begin{tabular}{@{}llll@{}}
+\toprule
+Experiment & Scale & Outcome & Status\\
+\midrule
+700-trial pilot, overlap-36, $\eta=0.08$ & 1 seed & at chance; weights and rate swing wildly & descriptive\\
+Operating point: fixed fan-in vs probability & --- & regime made $N$-independent (98 vs 18 spikes/trial) & method\\
+Lateral-inhibition regime sweep & 5 strengths & weak = noise, strong = one winner for all classes & method\\
+Readout-gain calibration (2 tasks) & 4 biases & a solution would be visible ($1.35\times \to 0.79$, $0.55$) & method\\
+Consolidation-rate sweep, overlap-36 & 5 rates $\times$ 2 & pooled $0.27\to0.52$; rate excursion $124\to3$\,Hz & descriptive\\
+Consolidation-rate sweep, orientation-4 & 5 rates $\times$ 2 & optimum again near $\eta=0.005$ & descriptive\\
+Credit isolation + magnitude-matched arm & 4 rates $\times$ 2 & credit, not step size, dominates at $\eta=0.08$ & descriptive\\
+Reward-dependence controls, orientation-4 & 3 $\times$ 8 paired & $0.88$ vs $0.26$/$0.24$; every seed & \textbf{tested} ($p=0.023$)\\
+Recognition controls, row-count & 3 $\times$ 8 paired & $0.73$ held-out vs router $0.32$; every seed & \textbf{tested} ($p=0.016$)\\
+Structural plasticity, row-count & 4 $\times$ 8 paired & growth $-0.17$ vs frozen, every seed; placement null & \textbf{tested} ($p=0.023$)\\
+Growth without homeostasis & 8 paired & collapses $2\to4$ of 8; near chance; refutes our mechanism & descriptive\\
+Reservoir feasibility (frozen, NCM) & 6 configs & nonlinearity present but thin (SNR $<1$) & descriptive\\
+Position-invariant, two architectures & 3 seeds $\times$ 2 & not learned; 2--3 of 6 exemplars & descriptive\\
+Position-invariant, credit isolated & 2 rates $\times$ 3 $\times$ 2 & no rescue; refutes our own hypothesis & descriptive\\
+Agent demonstration & 2 agents & same input, different vocabulary, tailored output & method\\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+% =====================================================================

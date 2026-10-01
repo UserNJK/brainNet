@@ -1,0 +1,805 @@
+\documentclass[conference]{IEEEtran}
+% ---------------------------------------------------------------------------
+% BrainNet / BioNeuron - PRELIMINARY DRAFT for arXiv (IEEE conference format).
+% Self-contained: embedded bibliography, no external .bib required.
+% Figures live in ../figures/ (see \graphicspath below). For an arXiv upload,
+% place the PNGs alongside this .tex or keep the figures/ subdirectory.
+% NOTE: preliminary. Several results are single-run; multi-seed statistics with
+% confidence intervals are planned (Section IX).
+% ---------------------------------------------------------------------------
+\IEEEoverridecommandlockouts
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{url}
+\usepackage{booktabs}
+\graphicspath{{../figures/}{figures/}{./}}
+
+% Breathing room: IEEEtran two-column is dense by default. These only affect
+% float separation and caption spacing, not the IEEE text block geometry.
+\setlength{\textfloatsep}{12pt plus 3pt minus 2pt}
+\setlength{\floatsep}{11pt plus 3pt minus 2pt}
+\setlength{\intextsep}{11pt plus 3pt minus 2pt}
+\setlength{\dbltextfloatsep}{14pt plus 3pt minus 2pt}
+\setlength{\dblfloatsep}{12pt plus 3pt minus 2pt}
+
+\begin{document}
+
+\title{Building BrainNet: Exploring Local Learning in a\\
+Brain-Inspired Spiking Neural Network}
+
+\author{\IEEEauthorblockN{Jugal Kishore Nagulapalli}
+\IEEEauthorblockA{Independent Researcher\\
+Software: \texttt{bioneuron} v1.8 (MIT-licensed)\\
+Email: n.jugalkishore05@gmail.com}}
+
+\maketitle
+
+\begin{abstract}
+Deep networks learn by propagating a global error signal backwards through a
+fixed graph. Brains do not appear to do this. BrainNet is an exploration of what
+a network looks like when that assumption is dropped: every unit is a spiking
+neuron with biophysical dynamics, every weight change is driven by local spike
+timing and broadcast chemical signals, and the connectivity itself is grown and
+pruned by activity rather than fixed in advance. The single-neuron model is
+leaky integrate-and-fire, optionally extended to the adaptive exponential (AdEx)
+model, with spike-frequency adaptation, voltage-gated NMDA conductances, gap
+junctions, and a two-compartment active dendrite. Plasticity comprises
+spike-timing-dependent plasticity (STDP), inhibitory STDP, short-term
+plasticity, homeostatic scaling, and a three-factor rule in which dopamine and
+cortisol gate eligibility traces. We report a controlled test battery: the STDP
+window has the correct causal shape ($+0.0095$ potentiation, $-0.0114$
+depression at 1~ms); reward strengthens an active pathway ($0.054\to0.291$)
+while cortisol abolishes it ($\to 0.000$), leaving idle pathways untouched; a
+structured excitatory/inhibitory microcircuit produces a beta--gamma population
+rhythm (peak $24$~Hz, largest in-band power share in gamma) with fast-spiking
+interneurons at $161$~Hz versus $54$~Hz for pyramidal cells; an active dendrite
+sums supralinearly ($4+4\to10$ spikes, against a linear prediction of 8) where a
+point neuron is silent; and the network learns an operant-conditioning task from
+self-generated feedback ($0.58\to1.00$ response rate). Measured on the network
+itself, the driven cortex approaches criticality (branching ratio
+$\sigma=0.815$, interval CV $=0.76$) while sparse spontaneous activity is
+strongly subcritical ($\sigma=0.054$). A sparse backend reproduces the dense one
+exactly, and the plasticity rule is invariant to the integration step over a
+20-fold range. This is an exploratory, preliminary report, not a replacement for
+gradient-based learning; we state its limits explicitly and invite critique.
+\end{abstract}
+
+\begin{IEEEkeywords}
+spiking neural networks, STDP, local learning, synaptic plasticity,
+neuromodulation, gamma oscillations, dendritic computation, computational
+neuroscience.
+\end{IEEEkeywords}
+
+% =====================================================================
+\section{Introduction}
+The question that started this project was narrow: \emph{how much of a network's
+behaviour can be recovered without a global error signal?} Backpropagation works
+extremely well, but it requires each weight to be told how it contributed to a
+loss computed elsewhere in the graph. No mechanism of that kind is known in
+cortex. Synapses in a brain change on the basis of what happens at that synapse,
+plus a handful of chemicals broadcast to large populations. That gap between the
+two is what left me curious.
+
+BrainNet is an attempt to build the second kind of system and to measure it
+honestly. It is an exploration, not a replacement for deep learning: it does not
+compete on any benchmark, and no claim is made that it is a better way to fit
+functions. Its purpose is to be a system in which every observed behaviour can
+be traced to a named biological mechanism.
+
+What was built is a cortical spiking network in which each neuron integrates
+input and emits discrete spikes; weights are modified only by local spike timing
+and by dopamine, cortisol, and other modulators; and connectivity is grown from
+correlated activity and pruned when unused. On top of that sit the components
+that matter in real cortex: fast and slow (NMDA) excitation, inhibition,
+electrical gap junctions, active dendrites, and distinct excitatory and
+inhibitory cell types. The contributions are (i)~a composable, biologically
+grounded spiking model, (ii)~five interacting local plasticity mechanisms
+including a corrected STDP rule, (iii)~self-organising connectivity and a
+structured microcircuit that generates gamma, (iv)~a sparse backend proven
+exactly equivalent to the dense one with a measured scaling analysis, and (v)~a
+controlled test battery reproducing standard results, released as an
+MIT-licensed package.
+
+% =====================================================================
+\section{The Problem}
+Three things are absent from a conventional artificial network.
+
+\emph{Time is absent.} Units emit a real number once per forward pass. A cortical
+neuron emits events whose \emph{timing} carries information and determines
+whether a synapse strengthens or weakens.
+
+\emph{Locality is absent.} Backpropagation computes $\partial L/\partial w$ for
+each weight from quantities that are not available at that weight. It requires a
+backward pass over the same graph, weight transport, and a global loss.
+Biological synapses have access to their own pre- and post-synaptic activity and
+to diffuse neuromodulators, and nothing else. STDP~\cite{bipoo1998} is the
+canonical local alternative: the sign of the change depends on the order of
+firing, not on a distant error.
+
+\emph{Structure is fixed.} In a trained network the graph is chosen in advance.
+In cortex, synapses are formed and eliminated throughout life in an
+activity-dependent way, so structure is an output of the dynamics rather than an
+input to them.
+
+Why this matters is twofold. For neuroscience, a simulator built from local
+rules is a testbed for hypotheses that cannot be posed to a transformer: how
+assemblies form, how reward reshapes a circuit, which dynamical signatures
+separate an awake network from an anaesthetised one. For engineering, local
+rules are the substrate that neuromorphic hardware actually implements, so
+understanding what they can and cannot do has practical consequences.
+
+% =====================================================================
+\section{Design Philosophy}
+The goal was a model assembled from biological parts in which behaviour is
+attributable to mechanism. Four principles followed.
+
+\textbf{Fidelity before performance.} Where a biologically accurate choice and a
+convenient one conflicted, the accurate one was taken. Speed was treated as an
+engineering problem to be solved later, not a reason to simplify the model.
+
+\textbf{Correctness is checked, not assumed.} Every mechanism is verified against
+a known result from the literature before being kept. This caught a substantive
+error: an early version had the STDP rule sign-inverted, making learning
+anti-Hebbian. It was found by a direct two-neuron test, not by inspection.
+
+\textbf{Changes that alter dynamics are opt-in.} A correctness fix is applied
+unconditionally, but any mechanism that would change the behaviour of existing
+experiments is disabled by default and enabled by a single flag, so earlier
+results remain reproducible.
+
+\textbf{Deliberate exclusions.} There is no backpropagation, no global loss, no
+optimiser, and no gradient of any kind. Full Hodgkin--Huxley channel kinetics
+were also excluded as unnecessarily expensive for network-scale questions; the
+reduced LIF/AdEx family is used instead~\cite{brette2005,naud2008}.
+
+\textbf{Deliberate inclusions.} Spike timing, Dale's law, distinct cell types,
+separate excitatory and inhibitory receptor kinetics, dendritic nonlinearity,
+neuromodulation on realistic timescales, and activity-dependent rewiring.
+
+% =====================================================================
+\section{Architecture}
+Fig.~\ref{fig:arch} shows the organisation. Spikes propagate through synapses
+into a structured network; local plasticity rules read that activity and edit
+the synapses; a neurochemical layer modulates both; and a read-out layer
+measures the result without perturbing it.
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.92\textwidth]{fig1_architecture.png}
+\caption{Organisation of BrainNet. Spikes propagate left to right through
+neurons, synapses, and network structure. Local plasticity rules observe that
+activity and write back to the synapses (dashed arrow); the neurochemical layer
+gates plasticity and modulates excitability. The read-out layer is passive.}
+\label{fig:arch}
+\end{figure*}
+
+\subsection{Neuron model}
+Each neuron holds a membrane potential $V$ (mV) governed by
+\begin{equation}
+\frac{dV}{dt}=\frac{V_{\text{rest}}-V}{\tau_m}+\frac{I_{\text{syn}}}{C_m}
+-\frac{w}{C_m}+I_{\text{ext}}+\xi ,
+\end{equation}
+where $w$ is an adaptation current and $\xi$ is background noise. A spike is
+emitted when $V\ge V_{\text{th}}$; $V$ then resets and the neuron is refractory.
+Defaults are cortical ($V_{\text{rest}}=-70$, $V_{\text{th}}=-55$,
+$V_{\text{reset}}=-75$~mV, $\tau_m=20$~ms, $t_{\text{ref}}=2$~ms), integrated
+explicitly at $dt=0.1$~ms. Spike-frequency adaptation follows the AdEx
+formulation~\cite{brette2005}, $\tau_w \dot w = a(V-V_{\text{rest}})-w$ with
+$w\!\leftarrow\!w+b$ on each spike; an optional exponential term
+$(\Delta_T/\tau_m)\exp((V-V_T)/\Delta_T)$ completes the AdEx model and
+reproduces the standard cortical firing patterns~\cite{naud2008}.
+
+\subsection{Synapses and receptors}
+Transmission is signed by Dale's law~\cite{dale1935}. Excitation has a fast
+component and a slow
+NMDA component gated by the magnesium block~\cite{jahr1990},
+\begin{equation}
+B(V)=\frac{1}{1+[\mathrm{Mg}]\exp(-0.062V)/3.57},
+\end{equation}
+so NMDA opens only on depolarisation and acts as a coincidence detector.
+Conductance-based synapses use reversal potentials, making inhibition divisive.
+Axonal conduction delays and electrical gap junctions~\cite{galarreta1999} are
+available. An optional two-compartment mode gives each neuron a dendrite that
+integrates excitation and fires regenerative dendritic
+spikes~\cite{poirazi2003,larkum2013}.
+
+\subsection{Cell types, topology, and structural plasticity}
+Neuron parameters are per-neuron, giving regular-spiking (RS) excitatory cells
+and fast-spiking (FS) and low-threshold-spiking (LTS) inhibitory interneurons
+(Table~\ref{tab:cells}). The canonical excitatory/inhibitory microcircuit uses
+distinct probabilities and strengths for the four pathways and can be
+partitioned into columns. Connectivity is not fixed: a growth cone periodically
+correlates recent spike trains and forms synapses between correlated neurons ---
+a constructive reading of the cell-assembly hypothesis~\cite{hebb1949} --- while
+weak synapses are pruned.
+
+\begin{table}[!t]
+\caption{Cortical cell types}
+\label{tab:cells}
+\centering\footnotesize
+\begin{tabular}{@{}lllll@{}}
+\toprule
+Type & Class & $\tau_m$ (ms) & $t_{\text{ref}}$ (ms) & Adaptation\\
+\midrule
+RS  & excitatory & 20 & 2.0 & strong\\
+FS  & inhibitory & 10 & 1.0 & none\\
+LTS & inhibitory & 15 & 2.0 & weak\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Memory and neuromodulators}
+Short-term memory is held in synapses rather than in persistent firing: per
+axon, a utilisation variable facilitates and a resource variable depletes, so
+transmitted efficacy is their product~\cite{tsodyks1997}; facilitation is the
+mechanism proposed for working memory by Mongillo \emph{et al.}~\cite{mongillo2008}.
+Neuromodulation is provided by an extensible chemical layer in which each
+species has its own release and clearance kinetics and acts by pushing five
+control axes (dopamine, serotonin, noradrenaline, acetylcholine, cortisol), so
+new chemicals influence the dynamics without changing the core.
+
+\subsection{Implementation}
+Two interchangeable backends are provided: a dense $N\times N$ weight matrix and
+a sparse edge list whose cost scales with the number of synapses. The sparse
+backend is exact with respect to the dense one (Section~VI-H). Default
+parameters are listed in Table~\ref{tab:params}.
+
+Integration is explicit Euler at $dt=0.1$~ms. The plasticity rule is invariant
+to this choice: repeating the measurement of Section~VI-A at $dt=0.05$, $0.1$,
+$0.5$ and $1.0$~ms returns identical weight changes ($+0.00951$ potentiation,
+$-0.01141$ depression), because the eligibility traces decay analytically
+between events rather than by Euler steps. Membrane integration is not step-size
+invariant in the same way and $dt$ should stay well below $\tau_m$.
+
+\textbf{Relation to existing simulators.} Mature packages --- NEST, Brian2 and
+NEURON --- are faster, far better validated, and scale to network sizes this
+work does not approach; nothing here competes with them as a simulator.
+BrainNet differs in scope rather than in performance: plasticity,
+neuromodulation, structural rewiring and the read-out layer are bundled into one
+small self-contained codebase in which each mechanism is separable and
+independently testable, which is what makes the controlled ablations of
+Section~VI inexpensive to run. For large-scale or previously published models,
+the established simulators remain the correct tool.
+
+% =====================================================================
+\begin{table*}[!t]
+\caption{Default model parameters. Mechanisms marked opt-in are disabled unless
+enabled by flag, so that results predating them remain reproducible.}
+\label{tab:params}
+\centering\footnotesize
+\begin{tabular}{@{}llll@{}}
+\toprule
+Parameter & Value & Parameter & Value\\
+\midrule
+\multicolumn{4}{@{}l}{\emph{Membrane and spiking}}\\
+Resting potential $V_{\text{rest}}$ & $-70$~mV &
+  Membrane time constant $\tau_m$ & 20~ms\\
+Threshold $V_{\text{th}}$ & $-55$~mV &
+  Capacitance $C_m$ & 1.0 (normalised)\\
+Reset $V_{\text{reset}}$ & $-75$~mV &
+  Refractory period $t_{\text{ref}}$ & 2.0~ms\\
+Peak $V_{\text{peak}}$ & $+30$~mV &
+  Integration step $dt$ & 0.1~ms (explicit Euler)\\
+Background noise $\sigma_{\text{noise}}$ & 0.5 (1.5--2.0 in experiments) &
+  Inhibitory fraction (Dale) & 0.20\\
+\midrule
+\multicolumn{4}{@{}l}{\emph{Synaptic transmission}}\\
+Excitatory decay $\tau_{\text{syn},e}$ & 5~ms &
+  Inhibitory decay $\tau_{\text{syn},i}$ & 10~ms (4.5~ms in cortex model)\\
+Excitatory reversal $E_{\text{exc}}$ & 0~mV &
+  Inhibitory reversal $E_{\text{inh}}$ & $-80$~mV\\
+Conduction delay (opt-in) & 1--5~ms &
+  Gap-junction conductance (opt-in) & 0.02\\
+\midrule
+\multicolumn{4}{@{}l}{\emph{STDP and structural plasticity}}\\
+LTP amplitude $A_+$ & 0.01 & LTD amplitude $A_-$ & 0.012\\
+LTP window $\tau_+$ & 20~ms & LTD window $\tau_-$ & 20~ms\\
+Weight bounds $[w_{\min},w_{\max}]$ & $[0,\,1]$ &
+  Growth-cone correlation threshold & 0.35\\
+Growth sweep interval & 50 steps &
+  Prune threshold & 0.005\\
+Max outgoing / incoming synapses & 50 / 100 & &\\
+\midrule
+\multicolumn{4}{@{}l}{\emph{Adaptation, AdEx, NMDA, dendrite (adaptation on by default; others opt-in)}}\\
+Spike-triggered increment $b$ & 0.04 &
+  Adaptation constant $\tau_w$ & 120~ms\\
+Subthreshold coupling $a$ & 0 & Slope factor $\Delta_T$ & 2.0~mV\\
+NMDA decay $\tau_{\text{NMDA}}$ & 100~ms & NMDA:AMPA ratio & 0.5\\
+$[\mathrm{Mg}^{2+}]$ & 1.0~mM & Dendritic constant $\tau_d$ & 25~ms\\
+Soma--dendrite coupling $g_c$ & 1.0 & Dendritic spike threshold & $-40$~mV\\
+\midrule
+\multicolumn{4}{@{}l}{\emph{Short-term plasticity, inhibitory STDP, reward (opt-in)}}\\
+$U$ / $\tau_{\text{rec}}$ / $\tau_{\text{facil}}$ & 0.2 / 200~ms / 1500~ms &
+  iSTDP $\eta_{\text{i}}$ / $\tau$ / $\rho_0$ & 0.001 / 20~ms / 5~Hz\\
+Eligibility trace $\tau_e$ & 1000~ms &
+  Dopamine / cortisol decay & 200~ms / 3000~ms\\
+\midrule
+\multicolumn{4}{@{}l}{\emph{Cortical microcircuit connection probabilities (structured model)}}\\
+$p_{EE}$ / $p_{EI}$ & 0.10 / 0.25 & $p_{IE}$ / $p_{II}$ & 0.30 / 0.20\\
+$w_{EE}$ / $w_{EI}$ & 0.10 / 0.30 & $w_{IE}$ / $w_{II}$ & 0.50 / 0.30\\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\section{Learning Mechanisms}
+Nothing in BrainNet is trained by gradient descent. Four local rules operate
+concurrently, and a fifth gates them.
+
+\textbf{STDP.} Implemented as an online pair rule~\cite{morrison2008}, each
+neuron keeps a decaying trace of its own spikes. When the post-synaptic neuron
+fires and the pre-synaptic neuron fired shortly before, the synapse potentiates;
+the reverse order depresses it:
+\begin{align}
+\text{post fires:}\quad & W_{ij}\mathrel{+}=A_+\,x^{\text{pre}}_i,\\
+\text{pre fires:}\quad  & W_{ij}\mathrel{-}=A_-\,x^{\text{post}}_j .
+\end{align}
+Only quantities available at the synapse appear on the right-hand side, which is
+the point.
+
+\textbf{Inhibitory STDP.} Inhibitory synapses follow the rate-targeting rule
+of~\cite{vogels2011}. A symmetric trace $y$ is kept on both sides and the
+depression offset $\alpha=2\rho_{0}\tau_{\text{iSTDP}}$ encodes the target
+post-synaptic rate $\rho_{0}$:
+\begin{align}
+\text{pre fires:}\quad  & W_{ij}\mathrel{+}=\eta_{\text{i}}\,(y_j-\alpha),\\
+\text{post fires:}\quad & W_{ij}\mathrel{+}=\eta_{\text{i}}\,y_i .
+\end{align}
+Inhibition therefore grows onto over-active targets and decays onto quiet ones,
+producing detailed excitatory/inhibitory balance.
+
+\textbf{Short-term plasticity.} Per axon, a utilisation variable $u$ and a
+resource variable $x$ follow the Tsodyks--Markram model~\cite{tsodyks1997}.
+Between spikes $u$ relaxes toward $U$ with $\tau_{\text{facil}}$ and $x$
+recovers toward 1 with $\tau_{\text{rec}}$; each transmitted spike applies
+\begin{equation}
+u \leftarrow u+U(1-u),\qquad \text{release}=u\,x,\qquad x \leftarrow x-u\,x,
+\end{equation}
+so trains depress, facilitate, or both, depending on the two time constants.
+Homeostatic scaling then slowly rescales a neuron's incoming weights toward a
+target rate~\cite{turrigiano2004}. Together these prevent STDP from collapsing
+the network into silence or saturation.
+
+\textbf{Reward: three-factor learning.} A local rule alone cannot express
+``that was correct''. Instead, STDP coincidences are deposited into a slow
+eligibility trace that tags recently active synapses, and a neuromodulator
+converts the tag into a lasting change~\cite{fremaux2016,izhikevich2007}:
+\begin{equation}
+\Delta W=\eta\,M\,e,\qquad
+M=g_{\text{DA}}(\mathrm{DA}-1)-g_{\text{cort}}\,\mathrm{cort}.
+\label{eq:three}
+\end{equation}
+Dopamine potentiates the tagged pathway; cortisol, modelled as a slow hormone,
+depresses it and, when sustained, impairs further plasticity~\cite{joels2007}.
+The eligibility tag must be the causal (potentiating) component: because
+$A_->A_+$, the \emph{net} STDP tag is negative under synchronous activity, which
+would invert the meaning of reward and punishment. This was found empirically
+and is a design constraint, not a detail.
+
+\textbf{Why these choices.} Each rule is included because it is required for the
+system to behave: STDP alone is unstable, so homeostasis and inhibitory
+plasticity are needed; a single global reward cannot assign credit in time, so
+eligibility traces are needed; and reward alone saturates weights, which is
+visible in the discrimination result below.
+
+% =====================================================================
+\section{Experimental Results}
+Each experiment is stated as a question, a method, a result, and an
+interpretation. Fast checks form an automated suite (9 of 9 passing); longer
+runs are reproduced by demonstration functions. Unless stated otherwise,
+$dt=0.1$~ms.
+
+\subsection{STDP verification}
+\textbf{Question.} Does the implemented rule have the causal shape reported by
+Bi and Poo~\cite{bipoo1998}?
+\textbf{Method.} A single synapse between two neurons; one spike is delivered to
+each, with the interval swept from $-40$ to $+40$~ms in both orders, and the
+weight change measured.
+\textbf{Result.} Fig.~\ref{fig:stdp}. Pre-before-post potentiates
+($+0.0095$ at 1~ms) and post-before-pre depresses ($-0.0114$), both decaying
+with the interval.
+\textbf{Interpretation.} The window is the expected asymmetric Hebbian shape,
+with depression slightly stronger than potentiation, which is the standard
+choice for stability. An earlier version produced the mirror image of this
+figure; the test is therefore also the regression guard.
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\columnwidth]{fig2_stdp_window.png}
+\caption{Measured STDP window. Weight change against the interval between the
+pre- and post-synaptic spike. Potentiation for pre-before-post, depression for
+the reverse order.}
+\label{fig:stdp}
+\end{figure}
+
+\subsection{Spontaneous activity and structural plasticity}
+\textbf{Question.} With no input, does the network sustain activity, and does
+the growth cone rewire it?
+\textbf{Method.} $N=300$, no external drive, background noise only, 3000 steps,
+growth-cone sweeps every 30 steps.
+\textbf{Result.} Fig.~\ref{fig:baseline}. Sparse irregular firing at a mean rate
+of $1.76$~Hz (158 spikes across 300 neurons over 300~ms of simulated time), with
+the synapse count rising from 4369 to 4374 in discrete steps as correlated pairs
+are connected.
+\textbf{Interpretation.} Structure is an output of the dynamics. The staircase
+shape reflects the periodic sweep; the small magnitude reflects how few pairs
+exceed the correlation threshold at this low firing rate.
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.86\textwidth]{fig3_baseline.png}
+\caption{Spontaneous activity ($N=300$, no external input). Top: spike raster.
+Bottom: synapses formed by the activity-dependent growth cone.}
+\label{fig:baseline}
+\end{figure*}
+
+\subsection{Reward and stress learning}
+\textbf{Question.} Does a global chemical signal change exactly the synapses
+that were recently active, and do reward and stress act in opposite directions?
+\textbf{Method.} A group of 30 neurons is stimulated, then either dopamine or
+cortisol is released; the mean weight within that group is tracked over eight
+trials. An unstimulated group is monitored as a control.
+\textbf{Result.} Fig.~\ref{fig:reward}. Reward raises the pathway from $0.054$
+to $0.291$; cortisol drives it to $0.000$. The unstimulated control does not
+move, and with no chemical signal at all the weights do not drift.
+\textbf{Interpretation.} Credit assignment is specific: the eligibility trace,
+not the broadcast signal, selects which synapses change. This is the behaviour
+Eq.~\ref{eq:three} was designed to produce, and it is identical on both
+backends.
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\columnwidth]{fig5_reward.png}
+\caption{Three-factor learning. Mean weight of the stimulated pathway across
+trials under dopamine (reward) and cortisol (punishment).}
+\label{fig:reward}
+\end{figure}
+
+\subsection{Oscillations}
+\textbf{Question.} Does a structured excitatory/inhibitory circuit generate a
+gamma rhythm by the pyramidal--interneuron (PING)
+mechanism~\cite{cardin2009,buzsaki2012}?
+\textbf{Method.} A structured cortex of $N=800$ with RS, FS, and LTS cells and
+the canonical E/I motif; excitatory cells driven constantly for 4000 steps; the
+population rate analysed spectrally as a local-field-potential
+proxy~\cite{buzsaki2004}.
+\textbf{Result.} Fig.~\ref{fig:gamma}. Of the power within the analysed
+$0.5$--$100$~Hz range, the largest share falls in the gamma band ($0.53$) with
+beta close behind ($0.47$); the single spectral peak lies at $24$~Hz, that is,
+in high beta. Fast-spiking interneurons fire at $161$~Hz against $54$~Hz for
+pyramidal cells.
+\textbf{Interpretation.} The oscillation is more accurately described as a broad
+beta--gamma rhythm than as narrowband gamma, and we report it that way. Its
+timescale is set by the E--FS feedback loop: with the inhibitory synaptic time
+constant ($\tau_{\text{syn},i}=4.5$~ms) and conduction delays ($1$--$3$~ms) used
+here, the loop period falls at the beta/gamma border, and shortening either
+raises the peak frequency. What matters for the claim is the mechanism rather
+than the exact band: the rhythm requires the distinct fast, non-adapting
+interneuron class, and a homogeneous network does not produce it. The
+interneuron rate of $161$~Hz is the characteristic PV$^{+}$ fast-spiking
+signature and is roughly three times the pyramidal rate.
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.86\textwidth]{fig4_gamma.png}
+\caption{Structured cortex. Left: relative power by band, gamma dominant.
+Right: fast-spiking interneurons fire far faster than pyramidal cells.}
+\label{fig:gamma}
+\end{figure*}
+
+\subsection{Dendritic integration}
+\textbf{Question.} Does the two-compartment neuron reproduce the supralinear
+summation that is the signature of a dendritic spike~\cite{polsky2004}?
+\textbf{Method.} Two disjoint groups of eight weak synapses target one neuron.
+The somatic response is measured for each group alone and for both together,
+with the dendrite enabled and disabled.
+\textbf{Result.} Fig.~\ref{fig:dend}. With an active dendrite, groups A and B
+evoke 4 spikes each but together evoke 10, against a linear prediction of 8. The
+point neuron produces no spikes at all for the same input.
+\textbf{Interpretation.} The dendrite is a separate nonlinear stage: it detects
+clustered input that is individually sub-threshold at the soma and amplifies it
+regeneratively. This is the concrete sense in which one neuron performs a
+two-stage computation~\cite{poirazi2003}.
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\columnwidth]{fig6_dendrite.png}
+\caption{Dendritic summation. With an active dendrite the combined input evokes
+more spikes than the sum of its parts; a point neuron is silent to the same
+distributed input.}
+\label{fig:dend}
+\end{figure}
+
+\subsection{Criticality and firing statistics}
+\textbf{Question.} Is the network in the near-critical,
+asynchronous--irregular regime characteristic of
+cortex~\cite{beggs2003,softky1993,brunel2000}?
+\textbf{Method.} The branching ratio $\sigma$ (the mean number of descendant
+spikes evoked per spike; $\sigma=1$ at criticality) is estimated as the
+least-squares slope of $n_{t+1}$ against $n_t$ on the population spike count.
+It is first validated on controlled inputs, then applied to two network states:
+the sparse spontaneous regime of Fig.~\ref{fig:baseline} and a driven structured
+cortex ($N=400$). Neuronal avalanches are defined as runs of consecutive active
+bins; the inter-spike-interval coefficient of variation (CV) and Fano factor are
+computed per neuron.
+\textbf{Result.} Validation: the estimator returns $\sigma=1.000$ for constant
+activity and $\sigma=0.798$ for input decaying at $0.8$ per step, and CV is
+$0.00$ for clockwork and $0.88$ for Poisson spike trains. Network measurements
+are given in Table~\ref{tab:crit}.
+\textbf{Interpretation.} The two states bracket the critical point. Spontaneous
+activity is strongly subcritical ($\sigma=0.054$): activity does not propagate,
+and essentially every avalanche is a single isolated spike, so the network
+behaves as a population of nearly independent noise-driven units. Under drive
+the structured cortex approaches criticality ($\sigma=0.815$), with avalanches
+spanning up to 394 spikes and CV $=0.76$, i.e.\ firing that is irregular and
+approaching the asynchronous--irregular state. Criticality is therefore a
+regime the model can be tuned into, not a property it possesses by default ---
+a distinction we consider important to state, since near-critical dynamics are
+often reported as though they were intrinsic.
+
+\begin{table}[!t]
+\caption{Dynamical regime, measured on the network itself}
+\label{tab:crit}
+\centering\footnotesize
+\begin{tabular}{@{}lrr@{}}
+\toprule
+Measure & Spontaneous & Driven cortex\\
+        & ($N{=}300$) & ($N{=}400$)\\
+\midrule
+Mean firing rate (Hz)       & 1.76 & see Sec.~VI-D\\
+Branching ratio $\sigma$    & 0.054 & 0.815\\
+Avalanches (count)          & 144 & 275\\
+Mean avalanche size         & 1.10 & 17.21\\
+Largest avalanche           & 4 & 394\\
+ISI CV                      & n/a$^{\dagger}$ & 0.76\\
+Fano factor                 & 0.90 & 0.86\\
+\bottomrule
+\end{tabular}
+\\[2pt]
+\footnotesize{$^{\dagger}$Fewer than three spikes per neuron in the analysis
+window, so the interval CV is undefined.}
+\end{table}
+
+\subsection{Operant conditioning}
+\textbf{Question.} Can the network learn a task from feedback it generates
+itself, with no external teacher?
+\textbf{Method.} Following Fetz~\cite{fetz1969}, a stimulus is presented and the
+network is rewarded whenever its own target output group crosses an activity
+threshold calibrated from its initial behaviour. Reward-only positive
+reinforcement, 150 trials.
+\textbf{Result.} Fig.~\ref{fig:cond}. The response rate rises from $0.58$ in the
+first third to $1.00$ in the last third, saturating after roughly 60 trials.
+\textbf{Interpretation.} Reward-gated plasticity ratchets the rewarded pathway
+until the network reliably produces the response on cue. A harder two-choice
+discrimination also learns, reaching about $0.85$ accuracy, but only when
+winner-take-all competition, a reward-prediction-error
+baseline~\cite{schultz1997}, and a dedicated plastic read-out are combined; it
+then destabilises, which we attribute to unregulated reward-modulated STDP
+saturating weights~\cite{legenstein2008}.
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\columnwidth]{fig7_conditioning.png}
+\caption{Operant conditioning. Response rate in a 20-trial sliding window; the
+network is rewarded only when its own output crosses threshold.}
+\label{fig:cond}
+\end{figure}
+
+\subsection{Backend equivalence and scaling}
+\textbf{Question.} Is the sparse backend a faithful replacement, and what does
+the model cost?
+\textbf{Method.} Identical connectivity is built in both backends and compared
+operation by operation; throughput is then measured on CPU and on an NVIDIA
+RTX~3070 Laptop GPU (8.6~GB).
+\textbf{Result.} Propagation matches to $5\times10^{-7}$ (floating-point
+reduction order), per-edge STDP updates are exact, and spike trains are
+identical over 150 steps; memory at $N=3000$ is 7~MB against 72~MB dense.
+Throughput is in Table~\ref{tab:perf}.
+\textbf{Interpretation.} Sparsity is free in accuracy terms. The limit is speed,
+not memory: the per-step Python loop and two $O(N^2)$ analysers leave the GPU
+largely idle, so the usable range is currently $N\approx10^3$--$10^4$.
+
+\begin{table}[!t]
+\caption{Measured throughput (sparse backend, $dt=0.1$~ms; real time is
+$10^4$~steps/s)}
+\label{tab:perf}
+\centering\footnotesize
+\begin{tabular}{@{}llrrr@{}}
+\toprule
+Device & $N$ & Synapses & Steps/s & \% real time\\
+\midrule
+CPU & 1{,}000 & 49k & 261 & 2.6\\
+CPU & 3{,}000 & 439k & 29 & 0.29\\
+CPU & 8{,}000 & 3.1M & 5.7 & 0.06\\
+RTX 3070 & 3{,}000 & 439k & 73 & 0.73\\
+RTX 3070 & 10{,}000 & 4.9M & 7.5 & 0.08\\
+RTX 3070 & 30{,}000 & 43.9M & 0.7 & 0.01\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% =====================================================================
+\section{Limitations}
+\textbf{It is slow.} At $N=3000$ the model runs at under one percent of real
+time even on a GPU. The bottleneck is the implementation, not the hardware.
+
+\textbf{The networks are small.} All results are at $N\le10^4$. Many phenomena
+of interest, including avalanche statistics and stable attractors, are known to
+depend on scale.
+
+\textbf{The experiments are preliminary.} Most results here are single runs at
+one seed. They are reproducible via the released tests, but they are not yet
+accompanied by multi-seed statistics or confidence intervals, and no formal
+significance testing has been done.
+
+\textbf{No claim of biological equivalence.} Parameters are taken from the
+literature, but the model is a reduced abstraction. It reproduces named
+phenomena; it is not a simulation of any specific circuit, and agreement with a
+biological measurement is not evidence that the underlying mechanism matches.
+
+\textbf{Learning is fragile at the task level.} Simple conditioning is robust;
+two-choice discrimination requires three mechanisms working together and still
+destabilises. The regulators expected to fix this exist in the code but are not
+yet part of the demonstration.
+
+\textbf{Open questions.} Whether the growth cone produces useful topology at
+scale; whether reward learning remains stable once regulated; what the
+correlation-based rewiring converges to; and how much of any of this survives
+the transition to a fused GPU implementation.
+
+% =====================================================================
+\section{Why It Matters}
+\textbf{Interpretability by construction.} Every behaviour has a named cause. If
+the network oscillates, one can point to the interneuron class and the
+inhibitory time constant; if a pathway strengthens, one can point to the
+eligibility trace and the chemical that gated it. This is a different kind of
+interpretability from post-hoc analysis of a trained weight matrix.
+
+\textbf{A testbed for computational neuroscience.} The model makes it cheap to
+ask what a mechanism contributes: remove the fast-spiking interneurons and gamma
+disappears; remove the dendrite and the neuron becomes blind to clustered input.
+These are controlled ablations of the kind that are difficult in vivo.
+
+\textbf{Relevance to neuromorphic computing.} Local rules and event-driven
+communication are what neuromorphic hardware implements natively. A software
+model that is honest about local learning is a reasonable place to work out what
+such hardware could be asked to do.
+
+\textbf{An educational artifact.} The code is small, documented, and each
+mechanism is separable and independently testable, which makes it usable for
+teaching how these mechanisms interact.
+
+% =====================================================================
+\section{Future Directions}
+\textbf{Multi-seed validation.} Repeat every result across seeds and report
+distributions rather than point values. This is the immediate priority.
+
+\textbf{Compute core.} Fuse the per-step loop into GPU kernels and sparsify the
+two $O(N^2)$ analysers. Two safe optimisations are already identified: an
+active-set restriction of the co-firing computation that is bit-exact, and
+deferral of per-step device-to-host synchronisation that is bit-identical. Both
+were suggested by the execution model of the Dragon Hatchling
+architecture~\cite{bdh2025}, whose low-rank factorisation of the synaptic
+operator does \emph{not} transfer to structured-sparse spiking synapses but
+whose batched, synchronisation-free stepping does. Together these are the
+precondition for $N\gg10^4$.
+
+\textbf{Regulated reward learning.} Enable inhibitory STDP and homeostatic
+scaling in the closed-loop tasks to remove the discrimination instability.
+
+\textbf{Richer structure.} Spatially embedded growth with distance-dependent
+connectivity and delays, and layered cortical columns.
+
+\textbf{Benchmarks and further mechanisms.} Standard spiking benchmarks for
+comparability, additional interneuron classes, and systematic perturbation
+studies of the network's dynamical regime across states.
+
+% =====================================================================
+\section{Resources}
+The implementation is released as \texttt{bioneuron} (v1.8), an MIT-licensed
+Python package requiring only PyTorch and NumPy. It installs with
+\texttt{pip install -e .} and exposes a console entry point. The distribution
+includes the simulator core, the sparse backend, the neurochemistry layer, the
+structured-cortex builder, the closed-loop task harness, a regression suite
+covering each result in Section~VI, and a longer technical report containing the
+full parameter tables, the complete result set, and the hardware analysis
+summarised here. The figure set in this paper is regenerated from the current
+code by a single script, so figures and reported numbers cannot drift apart.
+Repository and archival links will accompany the released version of this
+preprint.
+
+% =====================================================================
+\section{Closing}
+This is an exploration, and it is at an early stage. The mechanisms work
+individually and several of them produce the phenomena they should, but the
+networks are small, the runs are single-seed, and the task learning is not yet
+stable. I am publishing it in that state deliberately, because the useful
+feedback arrives earlier that way.
+
+I would particularly value critique on three points: whether the local rules as
+implemented are faithful enough to their sources to support the conclusions
+drawn; whether the correlation-based growth cone is a defensible model of
+activity-dependent rewiring or should be replaced with a spatial one; and which
+experiments would most sharply test the claims made here. Suggestions of related
+work, disagreements, and proposals for collaboration are all welcome.
+
+\begin{thebibliography}{00}
+\bibitem{bipoo1998} G.~Q.~Bi and M.~M.~Poo, ``Synaptic modifications in cultured
+hippocampal neurons: dependence on spike timing, synaptic strength, and
+postsynaptic cell type,'' \emph{J. Neurosci.}, vol.~18, no.~24,
+pp.~10464--10472, 1998.
+\bibitem{brette2005} R.~Brette and W.~Gerstner, ``Adaptive exponential
+integrate-and-fire model as an effective description of neuronal activity,''
+\emph{J. Neurophysiol.}, vol.~94, no.~5, pp.~3637--3642, 2005.
+\bibitem{naud2008} R.~Naud, N.~Marcille, C.~Clopath, and W.~Gerstner, ``Firing
+patterns in the adaptive exponential integrate-and-fire model,'' \emph{Biol.
+Cybern.}, vol.~99, no.~4--5, pp.~335--347, 2008.
+\bibitem{morrison2008} A.~Morrison, M.~Diesmann, and W.~Gerstner,
+``Phenomenological models of synaptic plasticity based on spike timing,''
+\emph{Biol. Cybern.}, vol.~98, no.~6, pp.~459--478, 2008.
+\bibitem{vogels2011} T.~P.~Vogels, H.~Sprekeler, F.~Zenke, C.~Clopath, and
+W.~Gerstner, ``Inhibitory plasticity balances excitation and inhibition in
+sensory pathways and memory networks,'' \emph{Science}, vol.~334, no.~6062,
+pp.~1569--1573, 2011.
+\bibitem{tsodyks1997} M.~V.~Tsodyks and H.~Markram, ``The neural code between
+neocortical pyramidal neurons depends on neurotransmitter release
+probability,'' \emph{PNAS}, vol.~94, no.~2, pp.~719--723, 1997.
+\bibitem{mongillo2008} G.~Mongillo, O.~Barak, and M.~Tsodyks, ``Synaptic theory
+of working memory,'' \emph{Science}, vol.~319, no.~5869, pp.~1543--1546, 2008.
+\bibitem{turrigiano2004} G.~G.~Turrigiano and S.~B.~Nelson, ``Homeostatic
+plasticity in the developing nervous system,'' \emph{Nat. Rev. Neurosci.},
+vol.~5, no.~2, pp.~97--107, 2004.
+\bibitem{fremaux2016} N.~Fr\'emaux and W.~Gerstner, ``Neuromodulated
+spike-timing-dependent plasticity, and theory of three-factor learning rules,''
+\emph{Front. Neural Circuits}, vol.~9, art.~85, 2016.
+\bibitem{izhikevich2007} E.~M.~Izhikevich, ``Solving the distal reward problem
+through linkage of STDP and dopamine signaling,'' \emph{Cereb. Cortex},
+vol.~17, no.~10, pp.~2443--2452, 2007.
+\bibitem{schultz1997} W.~Schultz, P.~Dayan, and P.~R.~Montague, ``A neural
+substrate of prediction and reward,'' \emph{Science}, vol.~275, no.~5306,
+pp.~1593--1599, 1997.
+\bibitem{joels2007} M.~Jo\"els and H.~J.~Krugers, ``LTP after stress: up or
+down?'' \emph{Neural Plast.}, vol.~2007, art.~93202, 2007.
+\bibitem{fetz1969} E.~E.~Fetz, ``Operant conditioning of cortical unit
+activity,'' \emph{Science}, vol.~163, no.~3870, pp.~955--958, 1969.
+\bibitem{legenstein2008} R.~Legenstein, D.~Pecevski, and W.~Maass, ``A learning
+theory for reward-modulated STDP with application to biofeedback,'' \emph{PLoS
+Comput. Biol.}, vol.~4, no.~10, e1000180, 2008.
+\bibitem{jahr1990} C.~E.~Jahr and C.~F.~Stevens, ``Voltage dependence of
+NMDA-activated macroscopic conductances predicted by single-channel kinetics,''
+\emph{J. Neurosci.}, vol.~10, no.~9, pp.~3178--3182, 1990.
+\bibitem{galarreta1999} M.~Galarreta and S.~Hestrin, ``A network of fast-spiking
+cells in the neocortex connected by electrical synapses,'' \emph{Nature},
+vol.~402, pp.~72--75, 1999.
+\bibitem{poirazi2003} P.~Poirazi and B.~W.~Mel, ``Pyramidal neuron as two-layer
+neural network,'' \emph{Neuron}, vol.~37, no.~6, pp.~989--999, 2003.
+\bibitem{polsky2004} A.~Polsky, B.~W.~Mel, and J.~Schiller, ``Computational
+subunits in thin dendrites of pyramidal cells,'' \emph{Nat. Neurosci.}, vol.~7,
+pp.~621--627, 2004.
+\bibitem{larkum2013} M.~Larkum, ``A cellular mechanism for cortical
+associations,'' \emph{Trends Neurosci.}, vol.~36, no.~3, pp.~141--151, 2013.
+\bibitem{cardin2009} J.~A.~Cardin \emph{et al.}, ``Driving fast-spiking cells
+induces gamma rhythm and controls sensory responses,'' \emph{Nature}, vol.~459,
+pp.~663--667, 2009.
+\bibitem{buzsaki2012} G.~Buzs\'aki and X.~J.~Wang, ``Mechanisms of gamma
+oscillations,'' \emph{Annu. Rev. Neurosci.}, vol.~35, pp.~203--225, 2012.
+\bibitem{buzsaki2004} G.~Buzs\'aki and A.~Draguhn, ``Neuronal oscillations in
+cortical networks,'' \emph{Science}, vol.~304, no.~5679, pp.~1926--1929, 2004.
+\bibitem{beggs2003} J.~M.~Beggs and D.~Plenz, ``Neuronal avalanches in
+neocortical circuits,'' \emph{J. Neurosci.}, vol.~23, no.~35, pp.~11167--11177,
+2003.
+\bibitem{softky1993} W.~R.~Softky and C.~Koch, ``The highly irregular firing of
+cortical cells is inconsistent with temporal integration of random EPSPs,''
+\emph{J. Neurosci.}, vol.~13, no.~1, pp.~334--350, 1993.
+\bibitem{brunel2000} N.~Brunel, ``Dynamics of sparsely connected networks of
+excitatory and inhibitory spiking neurons,'' \emph{J. Comput. Neurosci.},
+vol.~8, no.~3, pp.~183--208, 2000.
+\bibitem{hebb1949} D.~O.~Hebb, \emph{The Organization of Behavior}. New York:
+Wiley, 1949.
+\bibitem{dale1935} H.~Dale, ``Pharmacology and nerve-endings,'' \emph{Proc. R.
+Soc. Med.}, vol.~28, no.~3, pp.~319--332, 1935.
+\bibitem{bdh2025} A.~Kosowski, P.~Uzna\'nski, J.~Chorowski, Z.~Stamirowska, and
+M.~Bartoszkiewicz, ``The Dragon Hatchling: the missing link between the
+Transformer and models of the brain,'' arXiv:2509.26507, 2025.
+\end{thebibliography}
+
+\end{document}

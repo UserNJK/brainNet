@@ -1,0 +1,69 @@
+\section{Limitations}
+\label{sec:limits}
+\textbf{Only three studies are tested.} The control studies of
+Sections~\ref{sec:results-routing}, \ref{sec:rowcount} and~\ref{sec:growth} are
+eight paired seeds per arm with a pre-specified, Holm-corrected exact test;
+\emph{nothing else in this paper is}. In the third, only one of the three
+pre-specified contrasts survives correction. The sweeps are
+two to three seeds with 10--20 probes, accuracy there moves in steps of
+$0.05$--$0.1$, and the $\pm$ values are sample SDs over seeds. None of the
+rankings between neighbouring rates, arms or conditions elsewhere should be read
+as established --- in particular the inverted-U in $\eta$, the ordering of
+$\eta=0.02$ against $\eta=0.005$, and every position-invariant comparison are
+descriptive only. Even where we do test, $p=0.0078$ is the floor at eight paired
+seeds, so the test certifies direction and consistency rather than a small
+$p$.
+
+\textbf{The placement null is weak evidence.} Section~\ref{sec:growth} finds no
+detectable difference between grown and density-matched random wiring
+($d_z=-0.58$). At eight seeds the exact test has power of about $0.28$ against an
+effect that size, and roughly 26 seeds would be needed for $0.8$. ``Placement
+made no detectable difference'' is the claim; ``placement does not matter'' is
+not. The random control also differs from growth in \emph{which} pairs it can
+reach --- uniformly over all pairs, where the growth cone is restricted to
+correlated ones --- which is the manipulation rather than a confound, but it
+means the comparison speaks to activity-chosen versus unbiased wiring, not to
+every alternative placement rule. Finally, every structural parameter was taken
+at its library default; a different correlation threshold, sweep cadence or
+pruning threshold could change the result.
+
+\textbf{The orientation-4 test set is not held out.} On a $3\times3$ sheet with
+$k=3$ there are only 72 (class, mask) pairs at $m=1$, and in 500 trials the
+probability that a given pair is never trained on is $0.0009$. The $m=1$ column
+is therefore training-set accuracy. The $m=0$ column is genuinely unseen ---
+training always corrupts one pixel --- but it is the easier, prototype
+condition. Our earlier figure title, ``generalisation to unseen corruptions'',
+was wrong for this task.
+
+\textbf{The specificity control is contaminated.} Two of the four ``novel''
+non-line patterns on the $3\times3$ sheet are themselves $m=1$ corruptions of
+trained classes. We do not use that metric in any claim here.
+
+\textbf{The gain calibration is measured at the wrong operating point.} It runs
+on an untrained network, where homeostasis has not yet scaled the readout down
+by 60--70\%. It bounds what the decode could express at initialisation, not at
+the point learning actually reaches.
+
+\textbf{A reported anomaly was an artefact.} An earlier draft noted
+\textsc{frozen} and \textsc{shuffled} scoring below chance at $m=1$ and offered
+a mechanism. Pooling all test blocks rather than the final one gives $0.21$ and
+$0.24$ against a chance level of $0.25$. There is nothing to explain.
+
+\textbf{Credit isolation is a diagnostic, not a biological claim.} Clearing the
+eligibility trace between trials is not something a synapse does. It is an
+intervention that identifies which variable matters.
+
+\textbf{Review findings not yet addressed.} An independent review raised further
+issues we have not resolved: the decode breaks exact ties toward the lowest
+group; probes run back-to-back without the inter-trial interval training has, so
+their dynamics differ; the reward-prediction-error baseline is initialised at
+$0.5$ while chance on the four-class tasks is $0.25$, making the early learning
+signal systematically negative; dopamine is clipped at zero, so the mean
+learning signal is not exactly zero once accuracy exceeds one half; and the
+$\eta$ we selected was evaluated on the same seeds it was selected from.
+
+\textbf{What is not shown.} We do not show that a local three-factor rule cannot
+solve position-invariant orientation --- only that this implementation, at these
+parameters, within 600 trials, does not. We do not show recognition on any task.
+
+% =====================================================================
