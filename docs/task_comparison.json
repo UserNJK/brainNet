@@ -1,0 +1,47 @@
+[
+ {
+  "name": "overlap-36\n(4 classes)",
+  "chance": 0.25,
+  "routing": 0.7904500000000001,
+  "ceiling": 0.873,
+  "learner": 0.52,
+  "err": 1.1102230246251565e-16,
+  "kind": "routing"
+ },
+ {
+  "name": "orientation-4\n(4 classes)",
+  "chance": 0.25,
+  "routing": 0.6118333333333333,
+  "ceiling": 0.6166666666666667,
+  "learner": 0.5625,
+  "err": 0.09070942326953196,
+  "kind": "routing"
+ },
+ {
+  "name": "row-count\n(3 classes)",
+  "chance": 0.3333333333333333,
+  "routing": 0.32325,
+  "ceiling": 1.0,
+  "learner": 0.7291666666666666,
+  "err": 0.05505728938695085,
+  "kind": "linear"
+ },
+ {
+  "name": "position-invariant\n(full)",
+  "chance": 0.5,
+  "routing": 0.499375,
+  "ceiling": 0.834375,
+  "learner": 0.5833333333333333,
+  "err": 0.05159289274630931,
+  "kind": "nonlinear"
+ },
+ {
+  "name": "position-invariant\n(reservoir\u2011only)",
+  "chance": 0.5,
+  "routing": 0.499375,
+  "ceiling": 0.834375,
+  "learner": 0.575,
+  "err": 0.05576775358252053,
+  "kind": "nonlinear"
+ }
+]

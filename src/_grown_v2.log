@@ -1,0 +1,61 @@
+[BrainNet] Initializing 150 neurons on cpu
+[BrainNet] Initial synapses: 1087
+[BrainNet] Inhibitory neurons: 30
+[BrainNet] Ready.
+
+  done LEARN     seed 0 in 7.5 min nu0.00=0.67 | sel +nan->+nan
+[BrainNet] Initializing 150 neurons on cpu
+[BrainNet] Initial synapses: 1088
+[BrainNet] Inhibitory neurons: 30
+[BrainNet] Ready.
+
+  done LEARN     seed 1 in 7.6 min nu0.00=0.44 | sel +nan->+nan
+[BrainNet] Initializing 150 neurons on cpu
+[BrainNet] Initial synapses: 1083
+[BrainNet] Inhibitory neurons: 30
+[BrainNet] Ready.
+
+  done LEARN     seed 2 in 7.6 min nu0.00=0.83 | sel +nan->+nan
+[BrainNet] Initializing 150 neurons on cpu
+[BrainNet] Initial synapses: 1096
+[BrainNet] Inhibitory neurons: 30
+[BrainNet] Ready.
+
+  done LEARN     seed 5 in 7.6 min nu0.00=0.67 | sel +nan->+nan
+[BrainNet] Initializing 150 neurons on cpu
+[BrainNet] Initial synapses: 1091
+[BrainNet] Inhibitory neurons: 30
+[BrainNet] Ready.
+
+  done LEARN     seed 4 in 7.6 min nu0.00=0.44 | sel +nan->+nan
+[BrainNet] Initializing 150 neurons on cpu
+[BrainNet] Initial synapses: 1088
+[BrainNet] Inhibitory neurons: 30
+[BrainNet] Ready.
+
+  done LEARN     seed 3 in 7.7 min nu0.00=0.56 | sel +nan->+nan
+[BrainNet] Initializing 150 neurons on cpu
+[BrainNet] Initial synapses: 1087
+[BrainNet] Inhibitory neurons: 30
+[BrainNet] Ready.
+
+  done LEARN     seed 6 in 5.6 min nu0.00=0.61 | sel +nan->+nan
+[BrainNet] Initializing 150 neurons on cpu
+[BrainNet] Initial synapses: 1096
+[BrainNet] Inhibitory neurons: 30
+[BrainNet] Ready.
+
+  done LEARN     seed 7 in 5.6 min nu0.00=0.50 | sel +nan->+nan
+8 sessions (LEARNx8), 6 workers, 600 trials each
+TOTAL 13.2 min
+wrote docs/rowcount_grown_v2.json
+wrote 4 figures to D:\Projects\itsAlive\ohToBeAlive\docs\pattern_figs
+
+condition  train end       nu0.00   selectivity  rate Hz
+LEARN           0.70   0.59+-0.12     nan+-nan      4.3
+
+condition  exemplars solved (clean, per seed)   per-exemplar clean accuracy
+LEARN      [14, 9, 12, 11, 12, 13, 12, 9] of 18      0:0=0.50 0:1=0.76 0:2=0.80 0:3=0.65 0:4=0.54 0:5=0.76 1:0=0.74 1:1=0.85 1:2=0.80 1:3=0.66 1:4=0.73 1:5=0.61 2:0=0.31 2:1=0.56 2:2=0.47 2:3=0.46 2:4=0.29 2:5=0.64
+
+chance = 0.33
+logistic ceiling: {'0.00': 1.0}

@@ -1,0 +1,953 @@
+{
+ "schema": {
+  "node_types": [
+   "concept",
+   "task",
+   "experiment"
+  ],
+  "edge_relations": [
+   "bounds",
+   "bounds_from_below",
+   "cannot_separate",
+   "confounds",
+   "demonstrates",
+   "enables",
+   "guards",
+   "is_baseline_for",
+   "is_solvable_by",
+   "isolates",
+   "motivates",
+   "operationalises",
+   "packages",
+   "refutes",
+   "rejected_because_of",
+   "requires",
+   "separates",
+   "supersedes",
+   "supports",
+   "uses"
+  ],
+  "claim_status": [
+   "TESTED",
+   "SUPPORTED (descriptive)",
+   "OPEN"
+  ],
+  "note": "Every numeric field carries a `provenance` naming the result file it was read from. Nothing numeric in this file was typed by hand."
+ },
+ "paper": {
+  "title": "Routing or Recognition? Calibrated Tests of Reward-Modulated Learning in a Spiking Network",
+  "format": "IEEE conference (IEEEtran)",
+  "authors": [
+   {
+    "name": "Jugal Kishore Nagulapalli",
+    "affiliation": "Independent Researcher",
+    "email": "n.jugalkishore05@gmail.com",
+    "contribution": "Designed and implemented the battery, the agent layer and the analyses; ran the experiments; wrote the manuscript."
+   },
+   {
+    "name": "Joy Mustafi",
+    "affiliation": "TO CONFIRM",
+    "email": "TO CONFIRM",
+    "contribution": "Proposed evaluating the spiking system through a neurosymbolic approach, which motivated the agent-specification procedure (Section IX)."
+   }
+  ],
+  "software": "bioneuron v1.8 (MIT)",
+  "file": "docs/bioneuron_pattern_arxiv.pdf"
+ },
+ "headline": {
+  "statement": "The limit is linear separability, not recognition as such.",
+  "ladder": [
+   {
+    "task": "overlap-36",
+    "routing_solves": true,
+    "linear_solves": true,
+    "network": 0.52,
+    "beats_router": false
+   },
+   {
+    "task": "orientation-4",
+    "routing_solves": true,
+    "linear_solves": true,
+    "network": 0.562,
+    "beats_router": false
+   },
+   {
+    "task": "row-count",
+    "routing_solves": false,
+    "linear_solves": true,
+    "network": 0.729,
+    "beats_router": true
+   },
+   {
+    "task": "position-invariant",
+    "routing_solves": false,
+    "linear_solves": false,
+    "network": 0.583,
+    "beats_router": false,
+    "note": "at chance"
+   }
+  ]
+ },
+ "nodes": [
+  {
+   "id": "c.routing",
+   "type": "concept",
+   "label": "Routing (the shortcut)",
+   "meaning": "A class set is solvable by routing when every class owns a pixel no other class uses: a no-learning voter over those private pixels then classifies every clean prototype. Accuracy on such a task says nothing about whether the network represents what the stimulus IS."
+  },
+  {
+   "id": "c.recognition",
+   "type": "concept",
+   "label": "Recognition (the target)",
+   "meaning": "Classifying by combining pixels that are individually uninformative, and generalising to unseen members of the class. Requires that no class own a private pixel."
+  },
+  {
+   "id": "c.routing_baseline",
+   "type": "concept",
+   "label": "Routing baseline",
+   "meaning": "The measured accuracy of the no-learning private-pixel voter. The number an accuracy claim must beat before it means more than \"which wire fired\". It is at chance exactly when no class owns a private pixel."
+  },
+  {
+   "id": "c.linear_bound",
+   "type": "concept",
+   "label": "Linear bound (LP-verified)",
+   "meaning": "The exact maximum number of clean exemplars a linear readout can classify, found by linear-programming feasibility over exemplar subsets. Distinguishes \"not linearly separable\" from \"a linear readout is at chance\" \u2014 on the position-invariant task no linear readout gets all six, but one gets five."
+  },
+  {
+   "id": "c.gain_calibration",
+   "type": "concept",
+   "label": "Readout-gain calibration",
+   "meaning": "Install a known multiplicative weight bias on each class pathway, freeze plasticity, and check the decode reports it. Establishes that a success would be visible, so a null result indicts credit assignment rather than an inexpressive readout."
+  },
+  {
+   "id": "c.ncm",
+   "type": "concept",
+   "label": "Nearest-class-mean nonlinearity test",
+   "meaning": "On the position-invariant task every pixel lies in exactly one horizontal and one vertical exemplar, so ANY linear map of the pixels gives identical class means. Nearest-class-mean accuracy above chance on reservoir activity is therefore attributable to the reservoir nonlinearity alone."
+  },
+  {
+   "id": "c.credit_bleed",
+   "type": "concept",
+   "label": "Credit mis-assignment (bleed)",
+   "meaning": "With a 300 ms eligibility trace against a 120 ms trial, a trial's tagged synapses survive into the next reward at exp(-120/300)=0.67; summing the geometric series, only about one third of each reward reaches the synapses its own trial tagged."
+  },
+  {
+   "id": "c.credit_isolation",
+   "type": "concept",
+   "label": "Credit isolation (diagnostic)",
+   "meaning": "Clear the eligibility trace and reset dopamine at every trial boundary so a reward can only reach what its own trial tagged. Not biological; an intervention that identifies which variable matters."
+  },
+  {
+   "id": "c.step_size",
+   "type": "concept",
+   "label": "Consolidation step size (eta)",
+   "meaning": "The three-factor consolidation rate. Governs stability: selectivity churn rises with eta even when credit is isolated."
+  },
+  {
+   "id": "c.dt_confound",
+   "type": "concept",
+   "label": "Presentation-length confound",
+   "meaning": "Eligibility accumulates per spike pairing, not per millisecond, so a presentation five times longer in simulated time deposits roughly five times the eligibility. Our dt change from 0.1 to 0.5 ms makes the library default eta=0.08 behave like eta~0.016 in our regime."
+  },
+  {
+   "id": "c.exemplars_solved",
+   "type": "concept",
+   "label": "Exemplars solved",
+   "meaning": "Count of individual exemplars whose clean accuracy exceeds chance over repeated frozen looks. Needed because pooled accuracy hides the difference between a class-specific solution and a constant response."
+  },
+  {
+   "id": "c.paired_design",
+   "type": "concept",
+   "label": "Paired seed design",
+   "meaning": "Within a seed the three conditions share initial weights, the noise stream and the probe sets, verified by identical untrained block-0 accuracy. The seed is therefore the unit of analysis and the test is paired."
+  },
+  {
+   "id": "c.agent_spec",
+   "type": "concept",
+   "label": "Agent specification (symbolic half)",
+   "meaning": "A declarative use case: input grammar, output vocabulary, reward contract and the measured operating point. One fixed spiking substrate executes it; defining a new use case means writing a spec, not changing model code."
+  },
+  {
+   "id": "t.overlap36",
+   "type": "task",
+   "label": "overlap-36 (6x6, 4 classes)",
+   "meaning": "Four 12-pixel templates on a 6x6 sheet, pairwise overlap bounded to 3-6. Intended as a recognition task; it is not \u2014 each class keeps 3-4 private pixels.",
+   "chance": 0.25,
+   "private_pixels": [
+    3,
+    3,
+    3,
+    4
+   ],
+   "routing_baseline": 0.79,
+   "best_readout": 0.873,
+   "verdict": "routing-solvable",
+   "provenance": "task_comparison.json"
+  },
+  {
+   "id": "t.orientation4",
+   "type": "task",
+   "label": "orientation-4 (3x3, 4 classes)",
+   "meaning": "Horizontal, vertical and both diagonals through the centre pixel. The only shared pixel is the centre, which is on for every class and carries no information, so each class owns two private pixels.",
+   "chance": 0.25,
+   "private_pixels": [
+    2,
+    2,
+    2,
+    2
+   ],
+   "routing_baseline": 0.612,
+   "best_readout": 0.617,
+   "verdict": "routing-solvable",
+   "provenance": "task_comparison.json"
+  },
+  {
+   "id": "t.rowcount",
+   "type": "task",
+   "label": "row-count (3x3, 3 classes) \u2014 the middle rung",
+   "meaning": "Class R is \"two of three active pixels lie in row R, the third anywhere else\". The free pixel roams, so every class union covers all nine pixels: no private pixels, yet counting pixels per row separates all 54 exemplars. Recognition without nonlinearity, with a held-out third of the exemplars.",
+   "chance": 0.333,
+   "private_pixels": [
+    0,
+    0,
+    0
+   ],
+   "routing_baseline": 0.323,
+   "best_readout": 1.0,
+   "verdict": "linear (not routing-solvable)",
+   "provenance": "task_comparison.json",
+   "exemplars": {
+    "train_per_class": 12,
+    "heldout_per_class": 6,
+    "total": 54
+   }
+  },
+  {
+   "id": "t.posinv",
+   "type": "task",
+   "label": "position-invariant orientation (3x3, 2 classes)",
+   "meaning": "Horizontal in ANY row vs vertical in ANY column. No private pixels and not linearly separable, though a linear readout still classifies five of six exemplars, so the signature of nonlinear computation is all six.",
+   "chance": 0.5,
+   "private_pixels": [
+    0,
+    0
+   ],
+   "routing_baseline": 0.499,
+   "best_readout": 0.834,
+   "linear_bound": "5/6",
+   "verdict": "requires-nonlinear",
+   "provenance": "task_comparison.json"
+  },
+  {
+   "id": "t.line8",
+   "type": "task",
+   "label": "line8 (rejected)",
+   "meaning": "All eight 3-in-a-row lines. Rejected as a recognition test before use: the three horizontals are mutually disjoint, as are the verticals, giving six pixel-disjoint class pairs.",
+   "verdict": "shortcut-solvable",
+   "used": false
+  },
+  {
+   "id": "e.pilot",
+   "type": "experiment",
+   "label": "700-trial pilot at the published rate",
+   "meaning": "The original failing run on overlap-36 at eta=0.08 that started the investigation.",
+   "n_seeds": 1,
+   "n_trials": 700,
+   "result": {
+    "chance": 0.25,
+    "train_accuracy_range": [
+     0.14,
+     0.4
+    ],
+    "selectivity_range": [
+     -0.272,
+     0.541
+    ],
+    "population_rate_range_hz": [
+     1.5,
+     146.2
+    ],
+    "note": "training accuracy never departs from chance while selectivity and population rate swing wildly"
+   },
+   "provenance": "pattern_pilot.json"
+  },
+  {
+   "id": "e.sweep_random",
+   "type": "experiment",
+   "label": "Consolidation-rate sweep (overlap-36)",
+   "meaning": "Five rates x 2 seeds, LEARN only. Established that lowering eta removes the instability.",
+   "n_seeds": 2,
+   "result": {
+    "eta=0.08": {
+     "pooled_accuracy": 0.27,
+     "selectivity": 0.105
+    },
+    "eta=0.02": {
+     "pooled_accuracy": 0.45,
+     "selectivity": 0.43
+    },
+    "eta=0.005": {
+     "pooled_accuracy": 0.52,
+     "selectivity": 0.435
+    },
+    "eta=0.001": {
+     "pooled_accuracy": 0.49,
+     "selectivity": 0.187
+    },
+    "eta=0.0002": {
+     "pooled_accuracy": 0.35,
+     "selectivity": 0.078
+    }
+   },
+   "provenance": "lr_sweep.json"
+  },
+  {
+   "id": "e.sweep_shapes",
+   "type": "experiment",
+   "label": "Consolidation-rate sweep (orientation-4)",
+   "meaning": "The same sweep on the 9-pixel task; the optimum is again near eta=0.005, so the setting transfers between these two tasks.",
+   "n_seeds": 2,
+   "result": {
+    "eta=0.08": {
+     "pooled_accuracy": 0.292,
+     "selectivity": 0.081
+    },
+    "eta=0.02": {
+     "pooled_accuracy": 0.542,
+     "selectivity": 0.469
+    },
+    "eta=0.005": {
+     "pooled_accuracy": 0.569,
+     "selectivity": 0.205
+    },
+    "eta=0.001": {
+     "pooled_accuracy": 0.278,
+     "selectivity": 0.033
+    },
+    "eta=0.0002": {
+     "pooled_accuracy": 0.139,
+     "selectivity": -0.0
+    }
+   },
+   "provenance": "lr_sweep_shapes.json"
+  },
+  {
+   "id": "e.isolation",
+   "type": "experiment",
+   "label": "Credit isolation on orientation-4",
+   "meaning": "Same sweep with eligibility and dopamine cleared each trial, plus a magnitude-matched arm at eta=0.13 whose own-trial consolidation equals unisolated eta=0.08. The matched arm is what separates credit assignment from step size.",
+   "n_seeds": 2,
+   "result": {
+    "normal": {
+     "eta=0.08": 0.292,
+     "eta=0.02": 0.542,
+     "eta=0.005": 0.569
+    },
+    "isolated": {
+     "eta=0.08": 0.403,
+     "eta=0.02": 0.556,
+     "eta=0.005": 0.528
+    },
+    "matched_eta0p13": {
+     "pooled_accuracy": 0.486,
+     "selectivity": 0.295
+    },
+    "selectivity_normal_vs_isolated_at_0p08": [
+     0.081,
+     0.267
+    ]
+   },
+   "provenance": [
+    "lr_sweep_shapes.json",
+    "lr_sweep_shapes_isolated.json",
+    "lr_sweep_shapes_iso013.json"
+   ]
+  },
+  {
+   "id": "e.controls_orient4",
+   "type": "experiment",
+   "label": "Reward-dependence controls (orientation-4)",
+   "meaning": "LEARN / SHUFFLED / FROZEN, eight paired seeds, pre-specified Holm-corrected exact sign-flip test.",
+   "n_seeds": 8,
+   "result": {
+    "LEARN": {
+     "mean": 0.881,
+     "sd": 0.059,
+     "n_seeds": 8,
+     "per_seed": [
+      0.95,
+      0.8,
+      0.9,
+      0.9,
+      0.8,
+      0.95,
+      0.85,
+      0.9
+     ]
+    },
+    "SHUFFLED": {
+     "mean": 0.256,
+     "sd": 0.129,
+     "n_seeds": 8,
+     "per_seed": [
+      0.25,
+      0.35,
+      0.1,
+      0.5,
+      0.3,
+      0.25,
+      0.15,
+      0.15
+     ]
+    },
+    "FROZEN": {
+     "mean": 0.237,
+     "sd": 0.125,
+     "n_seeds": 8,
+     "per_seed": [
+      0.3,
+      0.05,
+      0.1,
+      0.4,
+      0.35,
+      0.15,
+      0.25,
+      0.3
+     ]
+    },
+    "tests": [
+     {
+      "test": "LEARN vs SHUFFLED, clean (m=0)",
+      "diff": 0.625,
+      "ci": [
+       0.525,
+       0.719
+      ],
+      "dz": 4.13,
+      "p_exact": 0.0078,
+      "p_holm": 0.0234
+     },
+     {
+      "test": "LEARN vs FROZEN, clean (m=0)",
+      "diff": 0.644,
+      "ci": [
+       0.556,
+       0.725
+      ],
+      "dz": 4.87,
+      "p_exact": 0.0078,
+      "p_holm": 0.0234
+     },
+     {
+      "test": "LEARN vs SHUFFLED, selectivity",
+      "diff": 0.279,
+      "ci": [
+       0.243,
+       0.313
+      ],
+      "dz": 5.09,
+      "p_exact": 0.0078,
+      "p_holm": 0.0234
+     }
+    ]
+   },
+   "provenance": [
+    "pattern_study8.json",
+    "orient4_stats.json"
+   ]
+  },
+  {
+   "id": "e.controls_rowcount",
+   "type": "experiment",
+   "label": "Recognition controls (row-count)",
+   "meaning": "The same design on the middle-rung task; all accuracies are on held-out exemplars never trained on.",
+   "n_seeds": 8,
+   "result": {
+    "LEARN": {
+     "mean": 0.729,
+     "sd": 0.055,
+     "n_seeds": 8,
+     "per_seed": [
+      0.722,
+      0.722,
+      0.722,
+      0.667,
+      0.778,
+      0.722,
+      0.667,
+      0.833
+     ]
+    },
+    "SHUFFLED": {
+     "mean": 0.285,
+     "sd": 0.096,
+     "n_seeds": 8,
+     "per_seed": [
+      0.444,
+      0.167,
+      0.278,
+      0.222,
+      0.333,
+      0.333,
+      0.333,
+      0.167
+     ]
+    },
+    "FROZEN": {
+     "mean": 0.396,
+     "sd": 0.109,
+     "n_seeds": 8,
+     "per_seed": [
+      0.444,
+      0.333,
+      0.556,
+      0.5,
+      0.222,
+      0.444,
+      0.333,
+      0.333
+     ]
+    },
+    "heldout_exemplars": 18,
+    "solved_LEARN": [
+     12,
+     13,
+     14,
+     8,
+     16,
+     18,
+     12,
+     11
+    ],
+    "solved_SHUFFLED": [
+     2,
+     3,
+     1,
+     3,
+     5,
+     4,
+     5,
+     4
+    ],
+    "tests": [
+     {
+      "test": "LEARN vs SHUFFLED, clean (m=0)",
+      "diff": 0.444,
+      "ci": [
+       0.368,
+       0.528
+      ],
+      "dz": 3.63,
+      "p_exact": 0.0078,
+      "p_holm": 0.0156
+     },
+     {
+      "test": "LEARN vs FROZEN, clean (m=0)",
+      "diff": 0.333,
+      "ci": [
+       0.243,
+       0.431
+      ],
+      "dz": 2.34,
+      "p_exact": 0.0078,
+      "p_holm": 0.0156
+     }
+    ]
+   },
+   "provenance": [
+    "rowcount_study.json",
+    "rowcount_stats.json"
+   ]
+  },
+  {
+   "id": "e.feasibility",
+   "type": "experiment",
+   "label": "Reservoir feasibility probe (frozen)",
+   "meaning": "Six sensory-to-reservoir configurations, 50 presentations per exemplar, plasticity frozen. Nearest-class-mean on reservoir activity against raw pixels, plus a cross-validated linear readout.",
+   "result": {
+    "best": {
+     "p_pix_res": 0.5,
+     "w_ff": 0.4,
+     "ncm_reservoir": 0.687,
+     "ncm_pixels": 0.507,
+     "exemplars_solved": 6,
+     "exemplar_snr": 0.45
+    },
+    "worst_snr": 0.04
+   },
+   "provenance": "posinv_feasibility.json"
+  },
+  {
+   "id": "e.posinv",
+   "type": "experiment",
+   "label": "Position-invariant task, both architectures",
+   "meaning": "Full network and reservoir-only readout, three LEARN seeds each plus controls.",
+   "result": {
+    "full": {
+     "clean_mean": 0.55,
+     "n_seeds": 3,
+     "solved": [
+      2,
+      3,
+      3
+     ],
+     "n_exemplars": 6
+    },
+    "reservoir_only": {
+     "clean_mean": 0.6,
+     "n_seeds": 3,
+     "solved": [
+      2,
+      3,
+      3
+     ],
+     "n_exemplars": 6
+    }
+   },
+   "provenance": [
+    "posinv_full.json",
+    "posinv_resonly.json"
+   ]
+  },
+  {
+   "id": "e.posinv_isolated",
+   "type": "experiment",
+   "label": "Position-invariant task with credit isolated",
+   "meaning": "The intervention that rescued learning at the published rate on the routing task, applied here at two rates and both architectures.",
+   "result": {
+    "full": [
+     {
+      "eta": 0.005,
+      "clean_mean": 0.483,
+      "n_seeds": 3,
+      "solved": [
+       1,
+       4,
+       3
+      ]
+     },
+     {
+      "eta": 0.02,
+      "clean_mean": 0.283,
+      "n_seeds": 3,
+      "solved": [
+       1,
+       1,
+       3
+      ]
+     }
+    ],
+    "reservoir_only": [
+     {
+      "eta": 0.005,
+      "clean_mean": 0.55,
+      "n_seeds": 3,
+      "solved": [
+       5,
+       3,
+       3
+      ]
+     },
+     {
+      "eta": 0.02,
+      "clean_mean": 0.4,
+      "n_seeds": 3,
+      "solved": [
+       2,
+       2,
+       2
+      ]
+     }
+    ]
+   },
+   "provenance": [
+    "posinv_iso_full.json",
+    "posinv_iso_resonly.json"
+   ]
+  },
+  {
+   "id": "e.agent_demo",
+   "type": "experiment",
+   "label": "Two agents, one substrate",
+   "meaning": "Two agents over the same input grammar with different output vocabularies, each admitted through the same validate/preflight/calibrate/train procedure.",
+   "result": {
+    "orientation-4": {
+     "labels": [
+      "horizontal",
+      "vertical",
+      "diagonal-\\",
+      "diagonal-/"
+     ],
+     "verdict": "routing-solvable",
+     "clean_accuracy": 0.917,
+     "answer_to_horizontal_bar": "vertical"
+    },
+    "axis-2": {
+     "labels": [
+      "cardinal",
+      "oblique"
+     ],
+     "verdict": "routing-solvable",
+     "clean_accuracy": 1.0,
+     "answer_to_horizontal_bar": "cardinal"
+    }
+   },
+   "provenance": "agent_demo.json"
+  }
+ ],
+ "edges": [
+  {
+   "source": "c.routing_baseline",
+   "relation": "operationalises",
+   "target": "c.routing",
+   "note": "makes the shortcut measurable instead of rhetorical"
+  },
+  {
+   "source": "c.routing_baseline",
+   "relation": "is_baseline_for",
+   "target": "c.recognition",
+   "note": "accuracy must exceed it before recognition can be claimed"
+  },
+  {
+   "source": "t.overlap36",
+   "relation": "is_solvable_by",
+   "target": "c.routing",
+   "note": "every class owns private pixels"
+  },
+  {
+   "source": "t.orientation4",
+   "relation": "is_solvable_by",
+   "target": "c.routing",
+   "note": "every class owns private pixels"
+  },
+  {
+   "source": "t.line8",
+   "relation": "rejected_because_of",
+   "target": "c.routing",
+   "note": "six pixel-disjoint class pairs"
+  },
+  {
+   "source": "t.rowcount",
+   "relation": "isolates",
+   "target": "c.recognition",
+   "note": "no private pixels, yet linearly separable \u2014 the only task that separates recognition from nonlinearity"
+  },
+  {
+   "source": "t.posinv",
+   "relation": "requires",
+   "target": "c.ncm",
+   "note": "the linear class-mean identity makes NCM a clean nonlinearity test on this task"
+  },
+  {
+   "source": "c.linear_bound",
+   "relation": "bounds",
+   "target": "t.posinv",
+   "note": "five of six exemplars; all six is the signature of nonlinear computation"
+  },
+  {
+   "source": "e.controls_rowcount",
+   "relation": "supports",
+   "target": "k.recognition",
+   "note": "all 8 paired seeds"
+  },
+  {
+   "source": "e.controls_orient4",
+   "relation": "supports",
+   "target": "k.reward_dependence",
+   "note": "all 8 paired seeds"
+  },
+  {
+   "source": "e.controls_rowcount",
+   "relation": "uses",
+   "target": "c.paired_design",
+   "note": ""
+  },
+  {
+   "source": "e.controls_orient4",
+   "relation": "uses",
+   "target": "c.paired_design",
+   "note": ""
+  },
+  {
+   "source": "e.pilot",
+   "relation": "motivates",
+   "target": "e.sweep_random",
+   "note": "instability at the published rate"
+  },
+  {
+   "source": "e.sweep_random",
+   "relation": "cannot_separate",
+   "target": "c.credit_bleed",
+   "note": "lowering eta helps under both hypotheses"
+  },
+  {
+   "source": "e.isolation",
+   "relation": "separates",
+   "target": "c.credit_bleed",
+   "note": "magnitude-matched arm holds consolidation constant"
+  },
+  {
+   "source": "e.isolation",
+   "relation": "supports",
+   "target": "k.credit_dominates",
+   "note": ""
+  },
+  {
+   "source": "c.dt_confound",
+   "relation": "confounds",
+   "target": "e.sweep_random",
+   "note": "the comparison against the library default"
+  },
+  {
+   "source": "e.feasibility",
+   "relation": "bounds_from_below",
+   "target": "k.representation_bound",
+   "note": ""
+  },
+  {
+   "source": "e.posinv_isolated",
+   "relation": "refutes",
+   "target": "k.credit_dominates",
+   "note": "the credit account does not transfer to the nonlinear task"
+  },
+  {
+   "source": "c.gain_calibration",
+   "relation": "enables",
+   "target": "k.reward_dependence",
+   "note": "a null becomes a statement about credit rather than about the decode"
+  },
+  {
+   "source": "c.exemplars_solved",
+   "relation": "guards",
+   "target": "k.nonlinear_fails",
+   "note": "pooled accuracy alone cannot distinguish a constant response from a solution"
+  },
+  {
+   "source": "c.agent_spec",
+   "relation": "packages",
+   "target": "c.routing_baseline",
+   "note": "preflight computes it automatically"
+  },
+  {
+   "source": "c.agent_spec",
+   "relation": "packages",
+   "target": "c.gain_calibration",
+   "note": ""
+  },
+  {
+   "source": "e.agent_demo",
+   "relation": "demonstrates",
+   "target": "c.agent_spec",
+   "note": "two vocabularies over one input grammar"
+  },
+  {
+   "source": "t.rowcount",
+   "relation": "supersedes",
+   "target": "t.orientation4",
+   "note": "as the evidence base for recognition claims"
+  }
+ ],
+ "claims": [
+  {
+   "id": "k.recognition",
+   "status": "TESTED",
+   "statement": "A purely local three-factor rule performs genuine recognition \u2014 combining individually uninformative pixels and generalising to unseen exemplars \u2014 when the mapping is linearly separable.",
+   "evidence": "row-count held-out accuracy 0.729 vs routing baseline 0.323 and controls 0.285 (SHUFFLED); all 8 paired seeds favour LEARN",
+   "test": "exact sign-flip, Holm p=0.0156",
+   "caveats": "Partial solution: 0.729 against a linear ceiling of 1.00. p=0.0078 is the floor at 8 paired seeds.",
+   "supported_by": [
+    "e.controls_rowcount"
+   ]
+  },
+  {
+   "id": "k.reward_dependence",
+   "status": "TESTED",
+   "statement": "Learning is reward-dependent: identical plasticity with uninformative reward produces nothing.",
+   "evidence": "orientation-4 clean 0.881 vs 0.256; all 8 seeds",
+   "test": "exact sign-flip, Holm p=0.0234",
+   "caveats": "Demonstrated on a routing-solvable task, so it shows reward dependence, not recognition.",
+   "supported_by": [
+    "e.controls_orient4"
+   ]
+  },
+  {
+   "id": "k.credit_dominates",
+   "status": "SUPPORTED (descriptive, n=2)",
+   "statement": "At the published consolidation rate the damage is mis-assigned credit rather than step size.",
+   "evidence": "magnitude-matched isolation at eta=0.13 recovers pooled accuracy 0.292 -> 0.486 and selectivity 0.081 -> 0.295",
+   "test": null,
+   "caveats": "Two seeds, no significance test.",
+   "supported_by": [
+    "e.isolation"
+   ]
+  },
+  {
+   "id": "k.nonlinear_fails",
+   "status": "SUPPORTED (descriptive, n=3 per arm)",
+   "statement": "The rule does not learn a task that requires nonlinear computation, in either architecture, and isolating credit does not rescue it.",
+   "evidence": "full 0.55 and reservoir-only 0.6 against chance 0.5; isolated 0.483 and 0.55",
+   "test": null,
+   "caveats": "A SHUFFLED seed scored 5 of 6 exemplars by accident, which sets this metric's noise floor. No significance test.",
+   "supported_by": [
+    "e.posinv",
+    "e.posinv_isolated"
+   ]
+  },
+  {
+   "id": "k.representation_bound",
+   "status": "OPEN",
+   "statement": "Whether the reservoir representation is rich enough for a local rule to exploit, as opposed to an offline regression.",
+   "evidence": "frozen NCM on reservoir 0.687 vs 0.507 for any linear map of pixels, but per-exemplar margin only 0.62-0.74 and exemplar SNR below 1",
+   "test": null,
+   "caveats": "An offline readout bounds the representation from below; it does not show a local rule can find it.",
+   "supported_by": [
+    "e.feasibility"
+   ]
+  }
+ ],
+ "corrections": [
+  {
+   "what_we_claimed": "Bounding pairwise overlap makes a task a recognition test.",
+   "what_is_true": "Both overlapping tasks were routing-solvable; the no-learning router scores 0.79 on overlap-36, above the 0.52 the trained network reaches.",
+   "how_found": "Independent review, then verified by computing the router baseline.",
+   "fixed_in": "Section II; routing_baseline() and agents.preflight()"
+  },
+  {
+   "what_we_claimed": "The published consolidation rate is 4-16x too large.",
+   "what_is_true": "Mostly an artefact of our own change of time step: eligibility accumulates per spike pairing, so eta=0.08 at dt=0.1 ms behaves like eta~0.016 at dt=0.5 ms, inside the working range.",
+   "how_found": "Arithmetic check prompted by review.",
+   "fixed_in": "Section VIII-A"
+  },
+  {
+   "what_we_claimed": "The diagnosis is step size.",
+   "what_is_true": "Credit mis-assignment dominates at the published rate; step size governs stability. Shown by a magnitude-matched isolation arm.",
+   "how_found": "Designed control after realising the sweep could not separate them.",
+   "fixed_in": "Section VIII-B"
+  },
+  {
+   "what_we_claimed": "Credit assignment is the bottleneck on the recognition task.",
+   "what_is_true": "Isolating credit does not rescue it; the remaining suspect is the representational margin. Our standard for \"representation is adequate\" (an offline regression can decode it) was too generous.",
+   "how_found": "Ran the isolation intervention on that task.",
+   "fixed_in": "Section VII"
+  },
+  {
+   "what_we_claimed": "m=1 probes on orientation-4 measure generalisation.",
+   "what_is_true": "Only 72 class/mask pairs exist at m=1 and 500 trials visit essentially all of them, so that column is training accuracy. The row-count task adds the first genuinely held-out test set.",
+   "how_found": "Counting the reachable stimulus space.",
+   "fixed_in": "Limitations; Section VI"
+  }
+ ],
+ "open_questions": [
+  "Does the row-count gap to the linear ceiling (0.73 vs 1.00) close with more classes, a larger sheet or longer runs, or is it a property of the rule?",
+  "Can the reservoir representation be made rich enough (exemplar SNR above 1) for a local rule to exploit on the nonlinear task?",
+  "Does shortening tau_elig toward the trial period reproduce the benefit of credit isolation without an unbiological intervention?",
+  "Can one set of weights serve several agents at once under a context signal?"
+ ],
+ "known_unaddressed": [
+  "The argmax decode breaks exact ties toward the lowest-numbered group.",
+  "Probes run back-to-back without the inter-trial interval training has.",
+  "The reward-prediction-error baseline starts at 0.5 while chance on the four-class tasks is 0.25.",
+  "Dopamine is clipped at zero, so the mean learning signal is not exactly zero once accuracy exceeds one half.",
+  "The consolidation rate was evaluated on the same seeds it was selected from."
+ ]
+}

@@ -1,0 +1,469 @@
+{
+ "trials": 500,
+ "seed": 0,
+ "agents": {
+  "orientation-4": {
+   "purpose": "horizontal / vertical / two diagonals, all through the centre pixel",
+   "labels": [
+    "horizontal",
+    "vertical",
+    "diagonal-\\",
+    "diagonal-/"
+   ],
+   "grid": [
+    3,
+    3
+   ],
+   "neuromod_lr": 0.005,
+   "N": 150,
+   "provenance": "eta re-swept on this task (0.005 again best, pooled 0.57); drive raised for 3 active pixels, verified by gain calibration",
+   "preflight": {
+    "agent": "orientation-4",
+    "n_classes": 4,
+    "n_exemplars": 4,
+    "chance": 0.25,
+    "overlap_min": 1,
+    "overlap_max": 1,
+    "disjoint_pairs": 0,
+    "private_pixels": [
+     2,
+     2,
+     2,
+     2
+    ],
+    "logreg_ceiling": {
+     "0.00": 1.0,
+     "0.33": 0.6475,
+     "0.67": 0.2025
+    },
+    "nonlinear_ceiling": {
+     "0.00": 1.0,
+     "0.33": 0.66875,
+     "0.67": 0.19875
+    },
+    "routing_baseline": {
+     "0.00": 1.0,
+     "0.33": 0.66225,
+     "0.67": 0.17325
+    },
+    "verdict": "routing-solvable"
+   },
+   "calibration": {
+    "skipped": false,
+    "gain": {
+     "1.00": {
+      "acc": 0.175,
+      "groups_used": 4
+     },
+     "1.15": {
+      "acc": 0.425,
+      "groups_used": 4
+     },
+     "1.35": {
+      "acc": 0.55,
+      "groups_used": 4
+     },
+     "1.80": {
+      "acc": 0.7,
+      "groups_used": 4
+     }
+    }
+   },
+   "final_test": {
+    "0.00": 0.9166666666666666,
+    "0.33": 0.5,
+    "0.67": 0.16666666666666666
+   },
+   "exemplar_acc": {
+    "0:0": 0.6,
+    "1:0": 1.0,
+    "2:0": 1.0,
+    "3:0": 1.0
+   },
+   "exemplars_solved": 4,
+   "n_exemplars": 4,
+   "answers": [
+    {
+     "kind": "clean",
+     "truth": "horizontal",
+     "agent": "orientation-4",
+     "reps": 7,
+     "counts": {
+      "horizontal": 94,
+      "vertical": 116,
+      "diagonal-\\": 57,
+      "diagonal-/": 24
+     },
+     "label": "vertical",
+     "abstained": false,
+     "reason": null,
+     "confidence": 0.399,
+     "agreement": 0.714,
+     "grid": [
+      "...",
+      "###",
+      "..."
+     ]
+    },
+    {
+     "kind": "clean",
+     "truth": "vertical",
+     "agent": "orientation-4",
+     "reps": 7,
+     "counts": {
+      "horizontal": 85,
+      "vertical": 148,
+      "diagonal-\\": 39,
+      "diagonal-/": 66
+     },
+     "label": "vertical",
+     "abstained": false,
+     "reason": null,
+     "confidence": 0.438,
+     "agreement": 1.0,
+     "grid": [
+      ".#.",
+      ".#.",
+      ".#."
+     ]
+    },
+    {
+     "kind": "clean",
+     "truth": "diagonal-\\",
+     "agent": "orientation-4",
+     "reps": 7,
+     "counts": {
+      "horizontal": 31,
+      "vertical": 61,
+      "diagonal-\\": 154,
+      "diagonal-/": 33
+     },
+     "label": "diagonal-\\",
+     "abstained": false,
+     "reason": null,
+     "confidence": 0.552,
+     "agreement": 1.0,
+     "grid": [
+      "#..",
+      ".#.",
+      "..#"
+     ]
+    },
+    {
+     "kind": "clean",
+     "truth": "diagonal-/",
+     "agent": "orientation-4",
+     "reps": 7,
+     "counts": {
+      "horizontal": 55,
+      "vertical": 60,
+      "diagonal-\\": 32,
+      "diagonal-/": 167
+     },
+     "label": "diagonal-/",
+     "abstained": false,
+     "reason": null,
+     "confidence": 0.532,
+     "agreement": 1.0,
+     "grid": [
+      "..#",
+      ".#.",
+      "#.."
+     ]
+    },
+    {
+     "kind": "1-swap",
+     "truth": "horizontal",
+     "agent": "orientation-4",
+     "reps": 7,
+     "counts": {
+      "horizontal": 48,
+      "vertical": 128,
+      "diagonal-\\": 71,
+      "diagonal-/": 28
+     },
+     "label": "vertical",
+     "abstained": false,
+     "reason": null,
+     "confidence": 0.465,
+     "agreement": 1.0,
+     "grid": [
+      "...",
+      ".##",
+      ".#."
+     ]
+    },
+    {
+     "kind": "1-swap",
+     "truth": "vertical",
+     "agent": "orientation-4",
+     "reps": 7,
+     "counts": {
+      "horizontal": 79,
+      "vertical": 138,
+      "diagonal-\\": 79,
+      "diagonal-/": 80
+     },
+     "label": "vertical",
+     "abstained": false,
+     "reason": null,
+     "confidence": 0.367,
+     "agreement": 1.0,
+     "grid": [
+      "##.",
+      "...",
+      ".#."
+     ]
+    },
+    {
+     "kind": "1-swap",
+     "truth": "diagonal-\\",
+     "agent": "orientation-4",
+     "reps": 7,
+     "counts": {
+      "horizontal": 61,
+      "vertical": 39,
+      "diagonal-\\": 85,
+      "diagonal-/": 125
+     },
+     "label": "diagonal-/",
+     "abstained": false,
+     "reason": null,
+     "confidence": 0.403,
+     "agreement": 0.857,
+     "grid": [
+      "#.#",
+      ".#.",
+      "..."
+     ]
+    },
+    {
+     "kind": "1-swap",
+     "truth": "diagonal-/",
+     "agent": "orientation-4",
+     "reps": 7,
+     "counts": {
+      "horizontal": 66,
+      "vertical": 110,
+      "diagonal-\\": 30,
+      "diagonal-/": 117
+     },
+     "label": "diagonal-/",
+     "abstained": false,
+     "reason": null,
+     "confidence": 0.362,
+     "agreement": 0.571,
+     "grid": [
+      ".#.",
+      ".#.",
+      "#.."
+     ]
+    },
+    {
+     "kind": "novel",
+     "truth": null,
+     "agent": "orientation-4",
+     "reps": 7,
+     "counts": {
+      "horizontal": 68,
+      "vertical": 85,
+      "diagonal-\\": 31,
+      "diagonal-/": 102
+     },
+     "label": "diagonal-/",
+     "abstained": false,
+     "reason": null,
+     "confidence": 0.357,
+     "agreement": 0.571,
+     "grid": [
+      "...",
+      "##.",
+      "#.."
+     ]
+    }
+   ],
+   "wall_min": 3.0
+  },
+  "axis-2": {
+   "purpose": "same four lines, asked only whether the axis is cardinal or oblique",
+   "labels": [
+    "cardinal",
+    "oblique"
+   ],
+   "grid": [
+    3,
+    3
+   ],
+   "neuromod_lr": 0.005,
+   "N": 150,
+   "provenance": "same substrate and operating point as orientation-4; only the output vocabulary and reward contract differ",
+   "preflight": {
+    "agent": "axis-2",
+    "n_classes": 2,
+    "n_exemplars": 4,
+    "chance": 0.5,
+    "overlap_min": 1,
+    "overlap_max": 1,
+    "disjoint_pairs": 0,
+    "private_pixels": [
+     4,
+     4
+    ],
+    "linear_bound": "4/4",
+    "logreg_ceiling": {
+     "0.00": 1.0,
+     "0.33": 0.7725,
+     "0.67": 0.5125
+    },
+    "nonlinear_ceiling": {
+     "0.00": 1.0,
+     "0.33": 0.78125,
+     "0.67": 0.5225
+    },
+    "routing_baseline": {
+     "0.00": 1.0,
+     "0.33": 0.78,
+     "0.67": 0.5185
+    },
+    "verdict": "routing-solvable"
+   },
+   "calibration": {
+    "skipped": false,
+    "gain": {
+     "1.00": {
+      "acc": 0.475,
+      "groups_used": 2
+     },
+     "1.15": {
+      "acc": 0.775,
+      "groups_used": 2
+     },
+     "1.35": {
+      "acc": 0.8,
+      "groups_used": 2
+     },
+     "1.80": {
+      "acc": 0.75,
+      "groups_used": 2
+     }
+    }
+   },
+   "final_test": {
+    "0.00": 1.0,
+    "0.33": 0.5,
+    "0.67": 0.3333333333333333
+   },
+   "exemplar_acc": {
+    "0:0": 0.8,
+    "0:1": 0.9,
+    "1:0": 0.9,
+    "1:1": 1.0
+   },
+   "exemplars_solved": 4,
+   "n_exemplars": 4,
+   "answers": [
+    {
+     "kind": "clean",
+     "truth": "cardinal",
+     "agent": "axis-2",
+     "reps": 7,
+     "counts": {
+      "cardinal": 145,
+      "oblique": 107
+     },
+     "label": "cardinal",
+     "abstained": false,
+     "reason": null,
+     "confidence": 0.575,
+     "agreement": 0.857,
+     "grid": [
+      "...",
+      "###",
+      "..."
+     ]
+    },
+    {
+     "kind": "clean",
+     "truth": "oblique",
+     "agent": "axis-2",
+     "reps": 7,
+     "counts": {
+      "cardinal": 95,
+      "oblique": 158
+     },
+     "label": "oblique",
+     "abstained": false,
+     "reason": null,
+     "confidence": 0.625,
+     "agreement": 0.857,
+     "grid": [
+      "#..",
+      ".#.",
+      "..#"
+     ]
+    },
+    {
+     "kind": "1-swap",
+     "truth": "cardinal",
+     "agent": "axis-2",
+     "reps": 7,
+     "counts": {
+      "cardinal": 138,
+      "oblique": 77
+     },
+     "label": "cardinal",
+     "abstained": false,
+     "reason": null,
+     "confidence": 0.642,
+     "agreement": 1.0,
+     "grid": [
+      ".#.",
+      "#.#",
+      "..."
+     ]
+    },
+    {
+     "kind": "1-swap",
+     "truth": "oblique",
+     "agent": "axis-2",
+     "reps": 7,
+     "counts": {
+      "cardinal": 30,
+      "oblique": 135
+     },
+     "label": "oblique",
+     "abstained": false,
+     "reason": null,
+     "confidence": 0.818,
+     "agreement": 1.0,
+     "grid": [
+      "#..",
+      "...",
+      "#.#"
+     ]
+    },
+    {
+     "kind": "novel",
+     "truth": null,
+     "agent": "axis-2",
+     "reps": 7,
+     "counts": {
+      "cardinal": 85,
+      "oblique": 117
+     },
+     "label": "oblique",
+     "abstained": false,
+     "reason": null,
+     "confidence": 0.579,
+     "agreement": 0.714,
+     "grid": [
+      "...",
+      "##.",
+      "#.."
+     ]
+    }
+   ],
+   "wall_min": 2.9
+  }
+ }
+}
