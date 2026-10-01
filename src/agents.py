@@ -26,15 +26,19 @@ The procedure every agent goes through (see `AgentRegistry.admit`):
                   by two classes, and a warning for disjoint class pairs (the
                   "route whichever wire fired" shortcut).
     2. PREFLIGHT  analytic, no simulation: overlap, the exact linear bound (for
-                  two classes), a logistic and a quadratic reference ceiling, and
-                  a routing baseline, and a verdict — 'routing-solvable',
-                  'linear', 'requires-nonlinear' or 'shortcut-solvable' — that
-                  predicts what the substrate must do, and what its accuracy
-                  would have to beat to mean more than "which wire fired".
+                  two classes), a logistic and a quadratic reference ceiling, a
+                  routing baseline, per-pixel information and association /
+                  naive-Bayes baselines, and a verdict — 'shortcut-solvable',
+                  'routing-solvable', 'association-solvable', 'linear' or
+                  'requires-nonlinear' — that predicts what the substrate must
+                  do, and what its accuracy would have to beat to mean more than
+                  "which wire fired" or "which pixels go with which class".
     3. CALIBRATE  simulation, plasticity frozen: install a weight bias on each
                   class's pathway and check the decode reports it. Skipped (with
                   the reason recorded) when the verdict is 'requires-nonlinear',
-                  because a linear bias cannot express the target mapping.
+                  because a linear bias cannot express the target mapping, and
+                  when every class's pathway spans the same pixels (row-count),
+                  because the bias is then a uniform gain favouring no class.
     4. TRAIN      the shared learning loop, driven by the spec.
     5. RESPOND    tailored outputs in the agent's vocabulary.
     Controls (SHUFFLED / FROZEN) are run by run_pattern_study.py, which accepts
@@ -95,6 +99,10 @@ class AgentSpec:
     net: Dict = field(default_factory=dict)            # build_pattern_net overrides
     stim_amp: float = 24.0
     provenance: str = ''                               # why the operating point is what it is
+    # Per-class exemplars the agent never trains on, in class order. Empty (the
+    # default) means test blocks reuse the training alphabet with fresh
+    # corruption, as for every agent defined before this field existed.
+    holdout: Tuple[Tuple[Pattern, ...], ...] = ()
 
     # ── derived views ──
     @property
@@ -132,7 +140,9 @@ class AgentSpec:
             noise_levels=[m / k for m in self.test_swaps],
             train_noise=self.train_swaps / k,
             novel=novel, net_kw=dict(self.net), stim_amp=self.stim_amp,
-            labels=list(self.labels), name=self.name)
+            labels=list(self.labels), name=self.name,
+            holdout=(pb.make_exemplar_sets(self.holdout, self.n_pixels)
+                     if self.holdout else None))
 
 
 # ═════════════════════════════════════════════════════════════════
@@ -150,11 +160,23 @@ def validate(spec: AgentSpec) -> Dict[str, List[str]]:
     if spec.reward_contract not in REWARD_CONTRACTS:
         errors.append(f"reward contract {spec.reward_contract!r} not implemented "
                       f"(available: {REWARD_CONTRACTS})")
-    sizes = {len(p) for _, ex in spec.classes for p in ex}
+    if spec.holdout and len(spec.holdout) != len(spec.classes):
+        errors.append(f"holdout lists {len(spec.holdout)} classes, spec has "
+                      f"{len(spec.classes)}")
+    # held-out exemplars obey every check training exemplars do, and may not
+    # repeat a training pattern (that would make "unseen" untrue)
+    held = [(lab, ex) for (lab, _), ex in zip(spec.classes, spec.holdout)]
+    seen_train = {frozenset(p) for _, ex in spec.classes for p in ex}
+    for lab, ex in held:
+        for p in ex:
+            if frozenset(p) in seen_train:
+                errors.append(f"class {lab!r}: held-out pattern {sorted(p)} is "
+                              f"also a training pattern")
+    sizes = {len(p) for _, ex in list(spec.classes) + held for p in ex}
     if len(sizes) != 1:
         errors.append(f"exemplars differ in active-pixel count {sorted(sizes)}: "
                       f"total drive would then carry class information")
-    for lab, ex in spec.classes:
+    for lab, ex in list(spec.classes) + held:
         if not ex:
             errors.append(f"class {lab!r} has no exemplars")
         for p in ex:
@@ -164,7 +186,7 @@ def validate(spec: AgentSpec) -> Dict[str, List[str]]:
             if len(set(p)) != len(p):
                 errors.append(f"class {lab!r}: repeated pixel in an exemplar")
     owner: Dict[frozenset, str] = {}
-    for lab, ex in spec.classes:
+    for lab, ex in list(spec.classes) + held:
         for p in ex:
             key = frozenset(p)
             if key in owner and owner[key] != lab:
@@ -197,15 +219,36 @@ def validate(spec: AgentSpec) -> Dict[str, List[str]]:
 def preflight(spec: AgentSpec) -> Dict:
     """
     Predict, before any simulation, what the substrate must do to serve this
-    agent. The verdict is the actionable part:
-      'shortcut-solvable'   some class pair is pixel-disjoint (see validate)
-      'routing-solvable'    every class owns a private pixel, so a no-learning
-                            router reading those pixels identifies every clean
-                            prototype; accuracy must beat `routing_baseline`
-                            before it means more than "which wire fired"
-      'linear'              linearly separable, but only by combining shared
-                            pixels — the first rung that is recognition
-      'requires-nonlinear'  no linear readout can classify every clean exemplar
+    agent. The verdict is the actionable part, checked in this order:
+      'shortcut-solvable'     some class pair is pixel-disjoint (see validate)
+      'routing-solvable'      every class owns a private pixel, so a no-learning
+                              router reading those pixels identifies every clean
+                              prototype; accuracy must beat `routing_baseline`
+                              before it means more than "which wire fired"
+      'association-solvable'  no router suffices, but a FIXED graded per-pixel
+                              vote (pb.association_baseline: each active pixel
+                              adds its train-split P(class | pixel on)) reaches
+                              pb.ASSOCIATION_SOLVED (0.95) on clean evaluation
+                              exemplars — held-out ones when the spec has them.
+                              Solvable by per-pixel weighting + summation, so a
+                              learned success measures association, not feature
+                              combination. Only a linearly separable task can
+                              get this verdict, so a vote at >= 0.95 on a task
+                              not shown separable stays 'requires-nonlinear'.
+                              Separability (here and for 'linear') comes from
+                              the 2-class linear bound, the logistic fit, or
+                              the vote itself classifying every clean TRAINING
+                              exemplar — it is a linear readout, with weights
+                              counted rather than fitted, so that witnesses one.
+      'linear'                linearly separable, but the counted per-pixel
+                              vote falls short: the weights have to be fitted
+                              jointly (still a weighted sum of single pixels —
+                              this verdict alone does not show feature
+                              combination)
+      'requires-nonlinear'    no linear readout can classify every clean exemplar
+                              (as far as the linear bound, the logistic fit and
+                              the vote can tell; without scipy the 2-class
+                              linear bound is unavailable)
     """
     ex = spec.exemplar_sets()
     td = spec.to_taskdef()
@@ -234,13 +277,39 @@ def preflight(spec: AgentSpec) -> Dict:
                                                     train_noise=td.train_noise)
     # the number a learner must beat to claim more than "which wire fired"
     out['routing_baseline'] = pb.routing_baseline(ex, td.noise_levels)
+    # ...and the one it must beat to claim more than per-pixel association.
+    # Router at chance does not mean the shared pixels are uninformative.
+    info = pb.pixel_class_information(td)
+    assoc = pb.association_baseline(td)
+    out['pixel_information'] = dict(max_mi_bits=info['max_mi_bits'],
+                                    class_entropy_bits=info['class_entropy_bits'],
+                                    max_p_class_given_on=info['max_p_class_given_on'])
+    out['association_baseline'] = assoc['by_noise']
+    out['naive_bayes_baseline'] = pb.naive_bayes_baseline(td)['by_noise']
+    out['baseline_eval_split'] = assoc['eval_split']
+    if td.holdout is not None:
+        # fit on the training split, scored on exemplars it never saw
+        out['logreg_ceiling_holdout'] = pb.logreg_ceiling(
+            ex, td.noise_levels, train_noise=td.train_noise, holdout=td.holdout)
     clean = f"{0.0:.2f}"
     if separable is None:
         separable = out['logreg_ceiling'].get(clean, 0.0) >= 0.999
+    # The vote classifying every clean TRAINING exemplar (expected accuracy
+    # exactly 1: the true class the unique maximum every time) is itself a
+    # linear separation, so it certifies separability even where the LP is
+    # unavailable (no scipy). Association can only be "solvable" on a
+    # separable task, so a non-separable one stays 'requires-nonlinear'
+    # however well the vote does on the evaluation split.
+    out['association_train_clean'] = pb.association_baseline(
+        td, eval_on='train', noise_levels=[0.0])['by_noise'][clean]
+    if out['association_train_clean'] == 1.0:
+        separable = True
     if out['disjoint_pairs']:
         out['verdict'] = 'shortcut-solvable'
     elif all(n > 0 for n in private):
         out['verdict'] = 'routing-solvable'
+    elif separable and assoc['by_noise'].get(clean, 0.0) >= pb.ASSOCIATION_SOLVED:
+        out['verdict'] = 'association-solvable'
     elif separable:
         out['verdict'] = 'linear'
     else:
@@ -266,6 +335,16 @@ def calibrate(spec: AgentSpec, biases: Sequence[float] = (1.0, 1.15, 1.35, 1.80)
             "(nearest-class-mean on reservoir activity) instead"))
     td = spec.to_taskdef()
     U = td.class_union()
+    if (U == U[0]).all():
+        # e.g. row-count: every class's exemplars cover all 9 pixels, so the
+        # bias multiplies every used pixel's weight onto EVERY motor group by
+        # b — a uniform input gain that favours no class, so the frozen decode
+        # cannot show the readout expresses a class preference.
+        return dict(skipped=True, reason=(
+            "every class's pathway spans the same pixels, so the per-class "
+            "bias reduces to a uniform gain on every used pixel's weights to "
+            "every motor group and cannot express a class preference; no "
+            "class-specific calibration exists for this input grammar"))
     out = {}
     for b in biases:
         brain, L = pb.build_pattern_net(
@@ -468,6 +547,27 @@ def _build_registry() -> AgentRegistry:
         net={**pb.SMALL_SHEET_NET, **pb.POSINV_NET}, stim_amp=pb.SMALL_SHEET_AMP,
         provenance='reservoir input from the feasibility probe (NCM 0.687 vs '
                    '0.507 on pixels; all six exemplars linearly decodable)'))
+
+    # 4. row-count: "two of the three active pixels in row R". No class owns a
+    #    private pixel, so routing sits at chance — but every pixel still leans
+    #    toward its own row, and preflight calls it 'association-solvable'.
+    #    Trained on 12 exemplars per class, tested on the 6 it never saw
+    #    (pb.make_rowcount_sets, split_seed=0, the split rowcount_study used).
+    #    calibrate() skips it: every class covers all 9 pixels.
+    rc_train, rc_test = pb.make_rowcount_sets()
+    reg.define(AgentSpec(
+        name='row-count',
+        purpose='which row holds two of the three active pixels (no private pixels)',
+        grid=(3, 3),
+        classes=tuple((lab, _patterns(E)) for lab, E in zip(
+            ('top-heavy', 'middle-heavy', 'bottom-heavy'), rc_train)),
+        train_swaps=0, test_swaps=(0,),
+        novel=_patterns(pb.make_rowcount_novel(3)),
+        neuromod_lr=0.005, N=150, group_size=20,
+        net=dict(pb.SMALL_SHEET_NET), stim_amp=pb.SMALL_SHEET_AMP,
+        provenance='operating point of the 8-seed rowcount study '
+                   '(docs/rowcount_study.json: N=150, eta=0.005, 600 trials)',
+        holdout=tuple(_patterns(E) for E in rc_test)))
     return reg
 
 

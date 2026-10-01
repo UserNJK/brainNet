@@ -267,8 +267,18 @@ POSINV_NET = dict(p_pix_res=0.5, w_ff=0.4)
 # the routing baseline sits at chance (measured 0.325 against 1/3). Yet scoring
 # "how many active pixels are in row R" separates the classes perfectly: the
 # one-vs-rest LP is feasible for all three, and that hand-built readout scores
-# 1.000. Solving it therefore requires combining pixels that are individually
-# uninformative — recognition — without requiring any nonlinearity.
+# 1.000. No nonlinearity is required.
+#
+# What it does NOT require either is feature combination. No private pixel is
+# not the same as no information: over all 54 exemplars each pixel is on in 2/3
+# of its own row's exemplars and 1/6 of each rival's, so P(own row | pixel on)
+# = 0.67 (0.18 of the 1.58 bits; counted on the 12/class training split the
+# estimates spread to 0.58-0.82 and 0.09-0.34 bits). A fixed vote "each active
+# pixel adds its train-split class association" — counted, not fitted — scores
+# 1.000 on the held-out split, as does Bernoulli naive Bayes. rowcount is
+# therefore an ASSOCIATION task with no private pixel: it rules out routing,
+# not per-pixel weighting + summation. See association_baseline and
+# agents.preflight ('association-solvable').
 #
 # Corruption is deliberately NOT used: swapping a pixel changes the row counts
 # and can flip the true label. The generalisation axis is instead a held-out
@@ -825,15 +835,22 @@ def confusion(targets: Sequence[int], choices: Sequence[int],
 
 
 def _readout_ceiling(T, noise_levels, featurize, seed, n_train, n_test,
-                     train_noise, iters) -> Dict[str, float]:
+                     train_noise, iters, holdout=None) -> Dict[str, float]:
     """Shared body of the reference-ceiling estimators (see logreg_ceiling)."""
     rng = np.random.default_rng(10_000 + seed)
     EXS = as_exemplar_sets(T)
     n_cls = len(EXS)
+    # Scored on the fitted exemplars unless a held-out split is given. With
+    # holdout=None the code path and random stream are exactly the old ones, so
+    # every number computed before the argument existed reproduces bit-for-bit
+    # (tests/test_pattern_baselines.py). With a holdout the test draws consume
+    # the stream differently (draw_exemplar draws only from multi-exemplar
+    # sets), so holdout numbers are not paired draw-for-draw with default ones.
+    TEST = EXS if holdout is None else as_exemplar_sets(holdout)
 
-    def batch(n, noise):
+    def batch(n, noise, sets=EXS):
         y = rng.integers(0, n_cls, size=n)
-        X = np.stack([corrupt(draw_exemplar(EXS[c], rng)[0], noise, rng)
+        X = np.stack([corrupt(draw_exemplar(sets[c], rng)[0], noise, rng)
                       for c in y]).astype(float)
         return featurize(X), y
 
@@ -851,7 +868,7 @@ def _readout_ceiling(T, noise_levels, featurize, seed, n_train, n_test,
 
     out = {}
     for nu in noise_levels:
-        Xte, yte = batch(n_test, nu)
+        Xte, yte = batch(n_test, nu, TEST)
         pred = ((Xte - mu) / sd @ Wm + b).argmax(1)
         out[f"{nu:.2f}"] = float((pred == yte).mean())
     return out
@@ -859,7 +876,8 @@ def _readout_ceiling(T, noise_levels, featurize, seed, n_train, n_test,
 
 def logreg_ceiling(T, noise_levels: Sequence[float],
                    seed: int = 0, n_train: int = 2000, n_test: int = 400,
-                   train_noise: float = TRAIN_NOISE) -> Dict[str, float]:
+                   train_noise: float = TRAIN_NOISE,
+                   holdout=None) -> Dict[str, float]:
     """
     Multinomial logistic regression trained on the same corrupted-exemplar
     stream, as a reference ceiling per noise level. Answers "how much of the
@@ -869,6 +887,13 @@ def logreg_ceiling(T, noise_levels: Sequence[float],
     `T` is one template per class ([C, P]) or per-class exemplar sets. Pure
     numpy (batch gradient descent) to avoid a scikit-learn dependency.
 
+    What it is scored on. By default (`holdout=None`) the test draws come from
+    the SAME exemplars the fit was trained on: fresh corruptions, but no unseen
+    exemplar, so on a task with a held-out split (rowcount) it is a
+    training-distribution ceiling, not a generalisation ceiling. Pass `holdout`
+    (per-class exemplar sets, e.g. `TaskDef.holdout`) to fit on `T` and score
+    on those instead. The default is kept so stored numbers stay comparable.
+
     Caveat for symmetric tasks: on the position-invariant set the maximum-
     likelihood fit is degenerate by symmetry (transposition swaps the classes,
     row/column permutations preserve them), so this reports ~chance there even
@@ -876,7 +901,7 @@ def logreg_ceiling(T, noise_levels: Sequence[float],
     exact linear limit on such tasks.
     """
     return _readout_ceiling(T, noise_levels, lambda X: X, seed, n_train,
-                            n_test, train_noise, 600)
+                            n_test, train_noise, 600, holdout)
 
 
 def routing_baseline(T, noise_levels: Sequence[float], n: int = 4000,
@@ -886,7 +911,11 @@ def routing_baseline(T, noise_levels: Sequence[float], n: int = 4000,
     that class, pixels shared between classes are ignored, ties are broken
     uniformly at random. This is "which wire fired" made quantitative — the
     baseline any claim of recognition has to exceed. It is at chance only when no
-    class owns a private pixel (the position-invariant task).
+    class owns a private pixel (the position-invariant and row-count tasks).
+
+    Necessary, not sufficient: being at chance here says nothing about the
+    SHARED pixels, which can still carry graded class information (rowcount).
+    `association_baseline` is the next rung a claim of recognition must clear.
     """
     rng = np.random.default_rng(20_000 + seed)
     EXS = as_exemplar_sets(T)
@@ -919,6 +948,330 @@ def nonlinear_ceiling(T, noise_levels: Sequence[float], seed: int = 0,
             [X, (X[:, :, None] * X[:, None, :]).reshape(len(X), -1)], axis=1)
     return _readout_ceiling(T, noise_levels, quad, seed, n_train, n_test,
                             train_noise, 1500)
+
+
+# ═════════════════════════════════════════════════════════════════
+#  Between routing and recognition: per-pixel association baselines
+# ═════════════════════════════════════════════════════════════════
+# `routing_baseline` reads only class-PRIVATE pixels, so on a task where no
+# class owns one (rowcount, posinv) it sits at chance by construction — which
+# says nothing about whether the SHARED pixels are informative. On rowcount
+# they are: every pixel is on in 2/3 of its own row's exemplars and 1/6 of each
+# rival's, so P(own row | pixel on) = 0.67 against chance 1/3. A fixed vote in
+# which each active pixel adds its class association, summed and argmaxed,
+# then needs no feature combination at all. These baselines measure that rung:
+#
+#   pixel_class_information  how informative is each pixel ON ITS OWN
+#   association_baseline     fixed graded per-pixel vote (counts, no fitting)
+#   naive_bayes_baseline     the same idea with likelihoods (pixels independent)
+#   reward_bandit_baseline   how many reward-only trials a linear softmax needs
+#
+# posinv is the negative control: every pixel lies in exactly one horizontal
+# and one vertical exemplar, so no pixel carries any marginal class information
+# and every association baseline must sit at chance there.
+#
+# Each takes `task` as a TaskDef, a built-in task name, or bare templates /
+# per-class exemplar sets. Bare arrays carry no noise schedule or split, so
+# they are scored CLEAN only (noise_levels [0.0]), trained without corruption
+# (train_noise 0.0) and evaluated on the same exemplars (no held-out split);
+# pass a TaskDef (e.g. task_def(name), AgentSpec.to_taskdef()) for anything else.
+
+# Clean expected accuracy at or above which a graded per-pixel vote is said to
+# SOLVE a task (agents.preflight 'association-solvable'). Absolute rather than
+# "within 0.05 of the logistic ceiling": that fit is degenerate by symmetry on
+# posinv and reports ~chance there, so a relative rule would certify a
+# chance-level association vote as "at ceiling".
+ASSOCIATION_SOLVED = 0.95
+
+
+def _as_taskdef(task) -> TaskDef:
+    """
+    A TaskDef, a built-in task name, or bare templates / exemplar sets. Bare
+    arrays are wrapped as a clean-only task: noise_levels [0.0], train_noise
+    0.0, no novel patterns and no held-out split.
+    """
+    if isinstance(task, TaskDef):
+        return task
+    if isinstance(task, str):
+        return task_def(task)
+    EXS = as_exemplar_sets(task)
+    return TaskDef(EXS, [0.0], 0.0, np.zeros((0, EXS[0].shape[1]), dtype=bool))
+
+
+def _eval_sets(td: TaskDef, eval_on: Optional[str] = None
+               ) -> Tuple[List[np.ndarray], str]:
+    """
+    The held-out split when the task has one, else the training exemplars
+    (`eval_on=None`); 'train' or 'holdout' forces one ('holdout' on a task
+    without a split is an error rather than a silent fallback).
+    """
+    if eval_on not in (None, 'train', 'holdout'):
+        raise ValueError(f"eval_on must be None, 'train' or 'holdout', not {eval_on!r}")
+    if eval_on == 'holdout' and td.holdout is None:
+        raise ValueError(f"task {td.name!r} has no held-out split")
+    if td.holdout is not None and eval_on != 'train':
+        return as_exemplar_sets(td.holdout), 'holdout'
+    return as_exemplar_sets(td.exemplars), 'train'
+
+
+def _tie_credit(S: np.ndarray, y: np.ndarray, tol: float = 1e-9
+                ) -> Tuple[np.ndarray, np.ndarray]:
+    """
+    Expected correctness of argmax with ties broken uniformly at random: a true
+    class among k tied maxima earns 1/k. Reported as the expectation, so the
+    number never depends on a tie-breaking draw. Returns (credit, tied) per row.
+    """
+    top = S >= S.max(1, keepdims=True) - tol
+    k = top.sum(1)
+    return top[np.arange(len(y)), y] / k, k > 1
+
+
+def _score_eval(td: TaskDef, score, n: int, seed: int,
+                noise_levels: Optional[Sequence[float]] = None,
+                eval_on: Optional[str] = None) -> Dict:
+    """
+    Accuracy of the fixed classifier argmax(score(X)) on the evaluation split.
+    Clean level: every evaluation exemplar exactly once, averaged per class then
+    across classes (the test blocks draw the class uniformly). Corrupted levels:
+    `n` draws from a fixed stream — uniform class, uniform exemplar,
+    constant-k corruption, exactly as run_session's test blocks sample.
+    """
+    EVAL, split = _eval_sets(td, eval_on)
+    C = len(EVAL)
+    rng = np.random.default_rng(40_000 + seed)
+    acc, tie = {}, {}
+    for nu in (td.noise_levels if noise_levels is None else noise_levels):
+        if nu == 0.0:
+            per_c, per_t = [], []
+            for c, E in enumerate(EVAL):
+                cr, ti = _tie_credit(score(E.astype(float)), np.full(len(E), c))
+                per_c.append(cr.mean()); per_t.append(ti.mean())
+            a, t = float(np.mean(per_c)), float(np.mean(per_t))
+        else:
+            y = rng.integers(0, C, size=n)
+            X = np.stack([corrupt(draw_exemplar(EVAL[c], rng)[0], nu, rng)
+                          for c in y]).astype(float)
+            cr, ti = _tie_credit(score(X), y)
+            a, t = float(cr.mean()), float(ti.mean())
+        acc[f"{nu:.2f}"], tie[f"{nu:.2f}"] = a, t
+    return dict(by_noise=acc, tie_frac=tie, eval_split=split,
+                n_eval_exemplars=int(sum(len(E) for E in EVAL)), chance=1.0 / C)
+
+
+def _class_pixel_rates(EXS: Sequence[np.ndarray]) -> np.ndarray:
+    """[C, P]: fraction of each class's exemplars in which each pixel is on."""
+    return np.stack([np.asarray(E, dtype=float).mean(0) for E in EXS])
+
+
+def pixel_class_information(task) -> Dict:
+    """
+    How much each pixel says about the class ON ITS OWN, estimated on the clean
+    TRAINING exemplars with a uniform class prior (the stimulus stream draws the
+    class uniformly):
+
+      p_class_given_on[p][c]  P(class c | pixel p on); uniform for a pixel that
+                              is never on in training (it carries nothing)
+      mi_bits[p]              mutual information I(class; pixel p) in bits,
+                              counting both the pixel's ON and OFF state
+      max_mi_bits             the most informative single pixel
+
+    Rules out the reading "the pixels are individually uninformative". Having no
+    private pixel (routing at chance) is not the same as carrying no information:
+    on rowcount's training split every pixel carries 0.09-0.34 of the
+    log2(3) = 1.58 bits (0.18 each over all 54 exemplars), whereas on posinv
+    every pixel carries exactly 0.
+    """
+    td = _as_taskdef(task)
+    F = _class_pixel_rates(td.exemplars)                    # P(on | c)
+    C, P = F.shape
+    prior = np.full(C, 1.0 / C)
+
+    def posterior(L):                                       # L = P(state | c)
+        joint = prior[:, None] * L
+        z = joint.sum(0)
+        with np.errstate(invalid='ignore', divide='ignore'):
+            post = np.where(z > 0, joint / np.where(z > 0, z, 1.0), 1.0 / C)
+        return post, z
+
+    def entropy(q):                                         # bits, per column
+        with np.errstate(invalid='ignore', divide='ignore'):
+            return -np.where(q > 0, q * np.log2(np.where(q > 0, q, 1.0)), 0.0).sum(0)
+
+    post_on, p_on = posterior(F)
+    post_off, p_off = posterior(1.0 - F)
+    h_c = float(np.log2(C))
+    mi = h_c - (p_on * entropy(post_on) + p_off * entropy(post_off))
+    mi = np.clip(mi, 0.0, None)                             # float round-off only
+    return dict(split='train', prior='uniform',
+                p_on_given_class=F.tolist(),
+                p_class_given_on=post_on.T.tolist(),
+                mi_bits=mi.tolist(), max_mi_bits=float(mi.max()),
+                argmax_mi_pixel=int(mi.argmax()), class_entropy_bits=h_c,
+                max_p_class_given_on=float(post_on.max()))
+
+
+def association_baseline(task, n: int = 4000, seed: int = 0,
+                         eval_on: Optional[str] = None,
+                         noise_levels: Optional[Sequence[float]] = None) -> Dict:
+    """
+    A fixed, graded per-pixel vote: each active pixel adds its train-split
+    P(class | pixel on) (see `pixel_class_information`) to every class score,
+    and the largest total wins (ties broken uniformly at random, reported as
+    the expected accuracy over that tie-break). The weights are counted, not
+    fitted, and no pixel interacts with any other.
+
+    Scored on the HELD-OUT exemplars when the task has a split (`eval_split`
+    says which), else on the training exemplars, at each of the task's noise
+    levels (clean exactly; corrupted by `n` fixed-seed draws). `eval_on`
+    ('train' / 'holdout') and `noise_levels` override those two choices;
+    agents.preflight uses eval_on='train' at the clean level, where a score of
+    exactly 1.0 is a constructive proof that the training set is linearly
+    separable (the vote is a linear readout, so it witnesses one).
+
+    Rules out "recognition" for any task it solves: if weighting each pixel by
+    its own class association and summing already reaches the ceiling, a
+    learner's success there measures association learning — the same thing
+    routing measures, graded instead of all-or-none — not feature combination.
+    On rowcount it scores 1.000 while `routing_baseline` sits at 0.32.
+    """
+    td = _as_taskdef(task)
+    info = pixel_class_information(td)
+    Wv = np.asarray(info['p_class_given_on'])               # [P, C]
+    out = _score_eval(td, lambda X: X @ Wv, n, seed, noise_levels, eval_on)
+    out.update(rule='sum over active pixels of train-split P(class | pixel on)',
+               weights_from='train',
+               solved=out['by_noise'].get(f"{0.0:.2f}", 0.0) >= ASSOCIATION_SOLVED)
+    return out
+
+
+def naive_bayes_baseline(task, alpha: float = 1.0, n: int = 4000,
+                         seed: int = 0) -> Dict:
+    """
+    Bernoulli naive Bayes: P(pixel on | class) counted on the clean training
+    exemplars with Laplace smoothing (`alpha` pseudo-counts on and off), pixels
+    treated as conditionally independent given the class, uniform class prior
+    (the stimulus stream draws the class uniformly). Scored like
+    `association_baseline` — held-out split when present, expected accuracy
+    over ties.
+
+    Rules out the same thing more strongly: unlike the association vote it also
+    uses OFF pixels and log-likelihood weighting, but it still cannot represent
+    any interaction between pixels. A task NB solves on held-out exemplars is
+    solvable without combining features beyond independent evidence summation.
+    """
+    td = _as_taskdef(task)
+    EXS = as_exemplar_sets(td.exemplars)
+    cnt = np.stack([np.asarray(E, dtype=float).sum(0) for E in EXS])   # [C, P]
+    n_c = np.array([len(E) for E in EXS], dtype=float)[:, None]
+    theta = (cnt + alpha) / (n_c + 2.0 * alpha)
+    lp, lq = np.log(theta).T, np.log1p(-theta).T                        # [P, C]
+    out = _score_eval(td, lambda X: X @ lp + (1.0 - X) @ lq, n, seed)
+    out.update(rule='Bernoulli naive Bayes, Laplace alpha=%g, uniform prior' % alpha,
+               fit_on='train')
+    return out
+
+
+def reward_bandit_baseline(task, n_trials: int = 600,
+                           lrs: Sequence[float] = (0.05, 0.2, 1.0),
+                           n_inits: int = 100, seed: int = 0,
+                           checkpoints: Sequence[int] = (0, 50, 100, 200, 300, 600),
+                           init_sd: float = 0.01) -> Dict:
+    """
+    A sample-efficiency yardstick, NOT a biological model: how many reward-only
+    trials does the simplest reward-trained learner over the same pixels need to
+    reach a given held-out accuracy?
+
+    The learner is a softmax policy over a linear pixel -> class map (P x C
+    weights, no bias, no hidden units — 27 weights on the 3x3, 3-class tasks).
+    It samples a class; the only feedback is the scalar reward r = 1 if correct
+    else 0 — never the true label — and REINFORCE (Williams 1992) updates
+    W += lr * r * x (onehot(choice) - pi)^T with no reward baseline and a
+    constant step, so incorrect trials change nothing. Training stimuli are
+    drawn as run_session draws them: uniform class, uniform exemplar of the
+    TRAIN split, corrupted at the task's train_noise (clean on rowcount).
+
+    At each checkpoint (trials completed) the policy is scored on the
+    evaluation split (held-out when present) on clean inputs, two ways:
+      greedy  argmax readout, expected accuracy over ties — the most
+              favourable reading of the learned weights
+      policy  expected accuracy of SAMPLING the softmax — the choice the
+              learner actually makes, one stochastic decision per input
+    Neither IS the network's test decode (argmax of motor-group spike counts
+    over one noisy presentation, a silent network scored wrong), which is a
+    single stochastic decision like `policy` but read by argmax like `greedy`;
+    a comparison with it should quote both. Each init has its own N(0, init_sd)
+    start and its own training stream; the streams are shared across learning
+    rates, so lrs are compared paired. Each summary gives the mean over inits,
+    its SD and SEM, and the 10/90% quantiles. Deterministic given `seed`; the
+    mean still moves with `seed` by about its SEM, so a "trials to reach X"
+    read off one seed should be checked across several.
+
+    What it rules out: if a 27-weight reward-only learner matches the spiking
+    network in a few hundred trials, then neither the accuracy nor its trial
+    count is evidence of anything beyond reward-driven association.
+    """
+    td = _as_taskdef(task)
+    EXS = as_exemplar_sets(td.exemplars)
+    EVAL, split = _eval_sets(td)
+    C, P = len(EXS), EXS[0].shape[1]
+    rng = np.random.default_rng(30_000 + seed)
+    W0 = rng.normal(0.0, init_sd, size=(n_inits, P, C))
+    # one training stream per init, drawn up front so every lr sees it
+    ys = rng.integers(0, C, size=(n_trials, n_inits))
+    Xs = np.zeros((n_trials, n_inits, P))
+    for t in range(n_trials):
+        for i in range(n_inits):
+            Xs[t, i] = corrupt(draw_exemplar(EXS[ys[t, i]], rng)[0],
+                               td.train_noise, rng)
+    U = rng.random((n_trials, n_inits))                     # choice draws
+    Xe = np.concatenate([np.asarray(E, dtype=float) for E in EVAL])
+    ye = np.concatenate([np.full(len(E), c) for c, E in enumerate(EVAL)])
+    wcls = np.concatenate([np.full(len(E), 1.0 / (C * len(E))) for E in EVAL])
+    cps = sorted({int(c) for c in checkpoints if 0 <= int(c) <= n_trials})
+
+    def softmax(Z):
+        Z = Z - Z.max(-1, keepdims=True)
+        E = np.exp(Z)
+        return E / E.sum(-1, keepdims=True)
+
+    def evaluate(W):
+        Z = np.einsum('np,ipc->inc', Xe, W)                 # [I, n_eval, C]
+        top = Z >= Z.max(-1, keepdims=True) - 1e-12
+        greedy = (top[:, np.arange(len(ye)), ye] / top.sum(-1)) @ wcls
+        policy = softmax(Z)[:, np.arange(len(ye)), ye] @ wcls
+        return greedy, policy                               # [I] each, class-balanced
+
+    def summary(v):
+        v = np.asarray(v)
+        return dict(mean=float(v.mean()), sd=float(v.std()),
+                    sem=float(v.std(ddof=1) / np.sqrt(len(v))) if len(v) > 1 else None,
+                    q10=float(np.quantile(v, 0.10)), q90=float(np.quantile(v, 0.90)))
+
+    curves = {}
+    rows = np.arange(n_inits)
+    for lr in lrs:
+        W = W0.copy()
+        g_curve, p_curve = [], []
+        for t in range(n_trials + 1):
+            if t in cps:
+                g, p = evaluate(W)
+                g_curve.append(summary(g)); p_curve.append(summary(p))
+            if t == n_trials:
+                break
+            x = Xs[t]
+            pi = softmax(np.einsum('ip,ipc->ic', x, W))
+            a = np.minimum((U[t][:, None] > np.cumsum(pi, 1)).sum(1), C - 1)
+            r = (a == ys[t]).astype(float)                   # reward only
+            g = -pi
+            g[rows, a] += 1.0
+            W += lr * r[:, None, None] * x[:, :, None] * g[:, None, :]
+        curves[f"{lr:g}"] = dict(greedy=g_curve, policy=p_curve)
+    return dict(checkpoints=cps, curves=curves, eval_split=split,
+                n_eval_exemplars=int(len(ye)), n_inits=n_inits, seed=seed,
+                init_sd=init_sd, train_noise=td.train_noise,
+                n_weights=int(P * C), chance=1.0 / C,
+                rule='softmax over linear pixel->class map; REINFORCE, reward '
+                     'only, no baseline, constant lr; scored on clean inputs')
 
 
 # ═════════════════════════════════════════════════════════════════

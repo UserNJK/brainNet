@@ -54,6 +54,50 @@ def boot_ci(d, reps=20000, seed=0):
     return float(np.percentile(m, 2.5)), float(np.percentile(m, 97.5))
 
 
+def baseline_context(learn_clean: float, r_clean: float, a_clean: float,
+                     solved: float) -> str:
+    """
+    The auto-generated sentence placing LEARN's clean accuracy against the two
+    no-learning baselines: the private-pixel router ("which wire fired") and
+    the fixed per-pixel association vote, which SOLVES the task when it
+    reaches `solved` (pb.ASSOCIATION_SOLVED). Beating the router rules out
+    routing and nothing more; beating the vote rules out a counted per-pixel
+    vote but not a fitted one, so no branch claims feature combination.
+    """
+    # The tolerance only absorbs float round-off in "equal" (posinv: 0.500 vs 0.5).
+    beats_vote = learn_clean > a_clean + 1e-9
+    vote_solves = a_clean >= solved
+    if r_clean >= learn_clean:
+        return (f"LEARN clean {learn_clean:.3f} does NOT beat the router "
+                f"({r_clean:.3f}): reward-dependence, not recognition")
+    if beats_vote and vote_solves:
+        return (f"LEARN clean {learn_clean:.3f} exceeds the router "
+                f"({r_clean:.3f}) and the association baseline ({a_clean:.3f}), "
+                f"but that vote already reaches {solved:.2f}: the task is solvable "
+                f"by per-pixel weighting + summation, so even this accuracy is no "
+                f"evidence of feature combination")
+    if beats_vote:
+        return (f"LEARN clean {learn_clean:.3f} exceeds the router "
+                f"({r_clean:.3f}) and the association baseline ({a_clean:.3f}): "
+                f"it comes neither from 'which wire fired' nor from a counted "
+                f"per-pixel vote; whether it needs feature combination is for the "
+                f"linear and quadratic ceilings to say")
+    if vote_solves:
+        rel = 'is below' if learn_clean < a_clean - 1e-9 else 'matches'
+        return (f"LEARN clean {learn_clean:.3f} exceeds the router "
+                f"({r_clean:.3f}), so it is not 'which wire fired', but it {rel} "
+                f"the association baseline ({a_clean:.3f}): weighting each pixel "
+                f"by its own class association and summing already solves this "
+                f"task, so this accuracy cannot be distinguished from per-pixel "
+                f"association and is no evidence of feature combination")
+    # The router breaks its ties by sampling, so where every input is a tie
+    # (no private pixels) it scatters around chance (0.491 for exactly 0.5 on
+    # posinv); the association number is an exact expectation.
+    return (f"LEARN clean {learn_clean:.3f} exceeds the router ({r_clean:.3f}) "
+            f"but not the association baseline ({a_clean:.3f}): no evidence of "
+            f"anything beyond per-pixel association")
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--json', default='pattern_study8.json')
@@ -132,19 +176,28 @@ def main():
     td = pb.task_def(meta['task'].split('/')[0])
     router = pb.routing_baseline(td.exemplars, td.noise_levels, n=4000)
     r_clean = router.get('0.00', float('nan'))
+    # The router reads only class-PRIVATE pixels, so beating it rules out
+    # "which wire fired" and nothing more. The next rung is a fixed graded
+    # per-pixel vote (no learning, no pixel interactions), scored on the same
+    # exemplars the network was tested on (held-out when the task has a split).
+    assoc = pb.association_baseline(td)
+    a_clean = assoc['by_noise'].get('0.00', float('nan'))
     learn_clean = float(get('LEARN', '0.00').mean())
     print(f"\ncontext: task {meta['task']} | chance {meta['chance']:.3f} | "
           f"routing baseline (no learning) clean {r_clean:.3f}")
-    print(f"         best readout {meta.get('logreg_ceiling') or meta.get('nonlinear_ceiling')}")
-    if r_clean >= learn_clean:
-        print(f"         LEARN clean {learn_clean:.3f} does NOT beat the router "
-              f"({r_clean:.3f}): reward-dependence, not recognition")
-    else:
-        print(f"         LEARN clean {learn_clean:.3f} EXCEEDS the router "
-              f"({r_clean:.3f}) --- accuracy here cannot come from 'which wire fired'")
+    print(f"         association baseline (fixed per-pixel vote, no learning, "
+          f"{assoc['eval_split']} exemplars) clean {a_clean:.3f}")
+    # meta['logreg_ceiling'] is fit and scored on the TRAINING exemplars; the
+    # held-out ceiling, when the task has a held-out split, is logreg_ceiling_holdout.
+    print(f"         best readout (train-scored) {meta.get('logreg_ceiling') or meta.get('nonlinear_ceiling')}"
+          + (f" | held-out {meta['logreg_ceiling_holdout']}" if meta.get('logreg_ceiling_holdout') is not None else ''))
+    print('         ' + baseline_context(learn_clean, r_clean, a_clean,
+                                          pb.ASSOCIATION_SOLVED))
 
     out = dict(json=a.json, n_seeds=n, paired_check=bool(same), tests=rows,
-               routing_baseline=router, chance=meta['chance'])
+               routing_baseline=router, chance=meta['chance'],
+               association_baseline=assoc['by_noise'],
+               association_eval_split=assoc['eval_split'])
     with open(os.path.join(HERE, 'control_stats.json'), 'w') as f:
         json.dump(out, f, indent=1)
     print('wrote control_stats.json')

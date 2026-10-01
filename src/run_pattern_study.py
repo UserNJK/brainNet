@@ -381,6 +381,27 @@ def main():
         meta['logreg_ceiling'] = {}
     else:
         meta['logreg_ceiling'] = pb.logreg_ceiling(td.exemplars, td.noise_levels)
+    if td.holdout is not None:
+        # meta['logreg_ceiling'] above is fit AND scored on the training
+        # exemplars (and fit at the default 0.25 corruption, not td.train_noise);
+        # kept unchanged so stored numbers stay comparable. The keys below are
+        # the held-out baselines a generalisation claim has to be read against:
+        # a fixed per-pixel association vote and Bernoulli naive Bayes (both
+        # counted on the train split, scored on the held-out split), and a
+        # logistic readout fit on the train split at the training corruption
+        # level and scored on the held-out split.
+        info = pb.pixel_class_information(td)
+        assoc = pb.association_baseline(td)
+        meta['association_baseline'] = assoc['by_noise']
+        meta['naive_bayes_baseline'] = pb.naive_bayes_baseline(td)['by_noise']
+        meta['logreg_ceiling_holdout'] = pb.logreg_ceiling(
+            td.exemplars, td.noise_levels, train_noise=td.train_noise,
+            holdout=td.holdout)
+        meta['pixel_information'] = dict(
+            max_mi_bits=info['max_mi_bits'], mi_bits=info['mi_bits'],
+            class_entropy_bits=info['class_entropy_bits'],
+            max_p_class_given_on=info['max_p_class_given_on'])
+        meta['baseline_eval_split'] = assoc['eval_split']
     os.makedirs(os.path.dirname(os.path.abspath(out_path)), exist_ok=True)
     with open(out_path, 'w') as f:
         json.dump({'meta': meta, 'agg': agg, 'sessions': sessions}, f, indent=1)
@@ -423,6 +444,10 @@ def print_summary(agg, meta):
         print(f"nonlinear (quadratic) ceiling: {meta['nonlinear_ceiling']}")
     if meta.get('logreg_ceiling'):
         print(f"logistic ceiling: {meta['logreg_ceiling']}")
+    if meta.get('association_baseline'):
+        print(f"held-out baselines: association {meta['association_baseline']} | "
+              f"naive Bayes {meta['naive_bayes_baseline']} | "
+              f"logistic {meta['logreg_ceiling_holdout']}")
 
 
 if __name__ == '__main__':
