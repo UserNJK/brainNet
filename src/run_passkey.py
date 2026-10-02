@@ -563,12 +563,15 @@ def _esn_tokens(Z, Zq, mu, sd, n_res, seed, leak, k_in=12, k_res=10, rho=0.95, i
     return F
 
 
-def _gpu_gate_variant(cfg, Z, Zq, kpos, mu, sd, batch, seed):
+def _gpu_gate_variant(cfg, Z, Zq, kpos, mu, sd, batch, seed, offsets=()):
     """Run every episode of one lobe variant on the batched GPU engine.
-    Returns ENC, END, READ [E, n_res] and per-episode write rates."""
+    Returns ENC, END, READ [E, n_res], per-episode write rates, and DEC
+    [E, len(offsets), n_res]: counts over the 2 tokens starting k tokens after
+    the digit (NaN where that window runs past the chunk)."""
     from lobe_gpu import BatchedLobe
     E = len(Z)
     ENC, END, READ = (np.zeros((E, cfg.n_res), np.float32) for _ in range(3))
+    DEC = np.full((E, len(offsets), cfg.n_res), np.nan, np.float32)
     rates = np.zeros(E)
     with _quiet():
         tmpl = Lobe(cfg, mu, sd)
@@ -581,10 +584,13 @@ def _gpu_gate_variant(cfg, Z, Zq, kpos, mu, sd, batch, seed):
         for j, e in enumerate(idx):
             p = int(kpos[e])
             ENC[e] = C[j, p:p + 4].sum(0)
+            for i, k in enumerate(offsets):
+                if p + k + 2 <= C.shape[1]:
+                    DEC[e, i] = C[j, p + k:p + k + 2].sum(0)
         END[idx] = C[:, -4:].sum(1)
         READ[idx] = R.cpu().numpy()
         rates[idx] = C.sum(1).mean(1) / (C.shape[1] * cfg.token_steps * cfg.dt)
-    return ENC, END, READ, rates
+    return ENC, END, READ, rates, DEC
 
 
 def _gpu_rate(cfg, Zc, mu, sd):
@@ -656,6 +662,13 @@ def gate(a):
 
     base = LobeConfig(n_channels=a.channels, n_res=a.n_res, seed=a.lobe_seed, bias=a.bias,
                       gain=a.gain, token_steps=a.token_steps)
+    offsets = [int(x) for x in a.decay_offsets.split(',') if x.strip()] if a.engine == 'gpu' else []
+
+    def probe_valid(F):
+        """Ridge probe on the episodes whose window exists (no NaN rows)."""
+        ok = ~np.isnan(F).any(1)
+        tr, va, te = (ix[ok[ix]] for ix in (sp['train'], sp['val'], sp['test']))
+        return ridge_probe(F[tr], y[tr], F[va], y[va], F[te], y[te], a.keys)[0], int(len(te))
     calib = [Z[i] for i in np.random.default_rng(0).choice(len(y), a.calib_n, replace=False)]
     target = None
     calib_info = {}
@@ -683,8 +696,9 @@ def gate(a):
                 print(f"  {v}: {calib_info[v]['field']} {scale:.3f} -> "
                       f"{calib_info[v]['rate_hz']:.1f} Hz (target {target:.1f}, "
                       f"{'bracketed' if bracketed else 'NOT bracketed: closest end'})", flush=True)
-            ENC, END, READ, rates = _gpu_gate_variant(cfg, Z, Zq, kpos, mu, sd, a.batch,
-                                                      a.seed + 7 * len(res['lobes']) + 1)
+            ENC, END, READ, rates, DEC = _gpu_gate_variant(cfg, Z, Zq, kpos, mu, sd, a.batch,
+                                                           a.seed + 7 * len(res['lobes']) + 1,
+                                                           offsets)
         else:
             with _quiet():
                 torch.manual_seed(0)
@@ -708,7 +722,17 @@ def gate(a):
                         el = time.time() - t1
                         print(f"  {v}: {i + 1}/{E}, {el / 60:.1f} min, "
                               f"ETA {el / (i + 1) * (E - i - 1) / 60:.1f} min", flush=True)
+        decay = None
+        if a.engine == 'gpu' and offsets:
+            decay = {}
+            for i, k in enumerate(offsets):
+                acc, n_te = probe_valid(DEC[:, i])
+                decay[str(k)] = dict(acc=acc, n_test=n_te,
+                                     ms_after_digit=k * a.token_steps * base.dt * 1000)
+            print(f"  {v} forgetting curve (tokens after digit: acc): " +
+                  ' '.join(f"{k}:{d['acc']:.2f}" for k, d in decay.items()), flush=True)
         r = dict(encode_at_key=probe(ENC), end_of_chunk=probe(END), read_d0=probe(READ),
+                 decay=decay,
                  write_rate_hz=float(rates.mean()), weight_scale=cfg.weight_scale,
                  rec_scale=cfg.rec_scale, stp_scope=cfg.stp_scope,
                  calibration=calib_info.get(v),
@@ -860,6 +884,9 @@ def main():
     g.add_argument('--calib-tokens', type=int, default=0,
                    help='GPU rate matching: tokens per sequence (0 = enough for >= 600 ms)')
     g.add_argument('--calib-batch', type=int, default=64, help='GPU rate matching: sequences')
+    g.add_argument('--decay-offsets', default='',
+                   help="GPU only: e.g. '0,1,2,4,8,16' = also probe 2-token windows that "
+                        "many tokens after the digit (within-chunk forgetting curve)")
     r = sub.add_parser('report')
     r.add_argument('--out', required=True)
     a = ap.parse_args()
