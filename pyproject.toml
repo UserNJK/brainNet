@@ -39,6 +39,8 @@ classifiers = [
 [project.optional-dependencies]
 viz = ["matplotlib>=3.5"]
 dev = ["build", "pytest"]
+# run_passkey.py (BrainNet lobe as GPT-2 memory); tested with transformers 5.18.0
+transformer = ["transformers>=4.40", "matplotlib>=3.5"]
 
 [project.scripts]
 bioneuron = "bioneuron.cli:main"
