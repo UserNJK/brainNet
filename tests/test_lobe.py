@@ -103,6 +103,22 @@ def test_wiring_never_changes():
                 assert changed == 0, f"{name}: {changed} synapses changed"
 
 
+def test_reservoir_only_stp():
+    """STP_RES: the STP mask covers reservoir axons only, and rec_scale scales
+    reservoir->reservoir weights only, within the weight bound."""
+    base = LobeConfig(**SMALL, seed=8)
+    f = Lobe(base).weights()
+    r = Lobe(LobeConfig(**SMALL, seed=8, **VARIANTS['STP_RES'], rec_scale=3.0))
+    m = r.brain.synapses.stp_mask
+    assert m is not None and not m[:base.n_sensory].any() and m[base.n_sensory:].all()
+    W = r.weights()
+    s = base.n_sensory
+    assert torch.equal(W[:s], f[:s]), "input weights must not change"
+    assert torch.allclose(W[s:, s:], 3.0 * f[s:, s:]), "recurrent weights must scale by rec_scale"
+    assert float(W.max()) <= r.brain.params.w_max, "scaled weights exceed w_max"
+    assert Lobe(LobeConfig(**SMALL, **VARIANTS['STP'])).brain.synapses.stp_mask is None
+
+
 def test_mechanisms_leave_their_trace():
     """STDP moves weights; STP moves facilitation; FROZEN moves neither."""
     for name, flags in VARIANTS.items():

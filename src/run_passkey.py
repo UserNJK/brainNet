@@ -596,11 +596,19 @@ def _gpu_rate(cfg, Zc, mu, sd):
     return float(C.sum(1).mean()) / (Zc.shape[1] * cfg.token_steps * cfg.dt)
 
 
+def _calib_field(cfg):
+    """Reservoir-only STP is matched by its recurrent weights (the input pathway
+    stays identical to FROZEN's); everything else by the global weight scale."""
+    return 'rec_scale' if (cfg.stp and cfg.stp_scope == 'reservoir') else 'weight_scale'
+
+
 def _gpu_calibrate(cfg, Zc, mu, sd, target, lo=0.25, hi=256.0, iters=10):
-    """Bisect weight_scale (log scale) on the GPU until the write rate matches target."""
+    """Bisect the variant's scale field (log scale) on the GPU until the write
+    rate matches target."""
+    field = _calib_field(cfg)
     for _ in range(iters):
         mid = float(np.sqrt(lo * hi))
-        if _gpu_rate(dataclasses.replace(cfg, weight_scale=mid), Zc, mu, sd) < target:
+        if _gpu_rate(dataclasses.replace(cfg, **{field: mid}), Zc, mu, sd) < target:
             lo = mid
         else:
             hi = mid
@@ -672,7 +680,8 @@ def gate(a):
                 if len(vlist) > 1:
                     target = _gpu_rate(cfg, Zc, mu, sd)
             else:
-                cfg = dataclasses.replace(cfg, weight_scale=_gpu_calibrate(cfg, Zc, mu, sd, target))
+                cfg = dataclasses.replace(cfg, **{_calib_field(cfg): _gpu_calibrate(
+                    cfg, Zc, mu, sd, target)})
             ENC, END, READ, rates = _gpu_gate_variant(cfg, Z, Zq, kpos, mu, sd, a.batch,
                                                       a.seed + 7 * len(res['lobes']) + 1)
         else:
@@ -682,8 +691,9 @@ def gate(a):
                     if len(vlist) > 1:                 # (only needed to match later variants)
                         target = write_rate_hz(cfg, calib, mu, sd)
                 else:
-                    cfg = dataclasses.replace(cfg, weight_scale=calibrate_scale(
-                        cfg, calib, mu, sd, target_hz=target, hi=256.0, iters=10))
+                    f = _calib_field(cfg)
+                    cfg = dataclasses.replace(cfg, **{f: calibrate_scale(
+                        cfg, calib, mu, sd, target_hz=target, hi=256.0, iters=10, field=f)})
             arrays = dict(Z=Z, Zq=Zq, kpos=kpos, mu=mu, sd=sd)
             E = len(y)
             ENC, END, READ = (np.zeros((E, a.n_res), np.float32) for _ in range(3))
@@ -699,12 +709,13 @@ def gate(a):
                               f"ETA {el / (i + 1) * (E - i - 1) / 60:.1f} min", flush=True)
         r = dict(encode_at_key=probe(ENC), end_of_chunk=probe(END), read_d0=probe(READ),
                  write_rate_hz=float(rates.mean()), weight_scale=cfg.weight_scale,
+                 rec_scale=cfg.rec_scale, stp_scope=cfg.stp_scope,
                  target_rate_hz=target, wall_min=(time.time() - t1) / 60)
         res['lobes'][v] = r
         np.savez_compressed(os.path.join(a.out, f'gate_{v}.npz'), enc=ENC, end=END, read=READ)
         print(f"{v}: key at the digit {r['encode_at_key']:.3f} | end of chunk "
               f"{r['end_of_chunk']:.3f} | READ d=0 {r['read_d0']:.3f} | "
-              f"{r['write_rate_hz']:.1f} Hz, scale {cfg.weight_scale:.2f} | "
+              f"{r['write_rate_hz']:.1f} Hz, scale {cfg.weight_scale:.2f}, rec {cfg.rec_scale:.2f} | "
               f"{r['wall_min']:.1f} min", flush=True)
     best = max((r['read_d0'] for r in res['lobes'].values()), default=0.0)
     res.update(passed=bool(best >= a.threshold), threshold=a.threshold, best_read_d0=best,

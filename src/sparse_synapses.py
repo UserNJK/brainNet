@@ -50,6 +50,7 @@ class SparseSynapses:
         # Per-axon short-term plasticity state (Tsodyks–Markram)
         self.stp_u = torch.full((N,), params.U_stp, device=device)
         self.stp_x = torch.ones(N, device=device)
+        self.stp_mask = None        # [N] bool or None (= STP on every axon); see core
 
         # Per-edge eligibility trace (three-factor reward/stress learning).
         # Kept aligned with the edge arrays; zero unless enable_reward_learning.

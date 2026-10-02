@@ -67,6 +67,7 @@ class LobeConfig:
     w_res_i      : float = 0.80    # reservoir inhibitory weight (inhibition-dominated)
     inh_frac     : float = 0.20    # inhibitory fraction of the reservoir
     weight_scale : float = 1.0     # global multiplier on every weight (operating point)
+    rec_scale    : float = 1.0     # extra multiplier on reservoir->reservoir weights only
     gain         : float = 12.0    # input current per unit of standardised channel value
     bias         : float = 0.0     # resting drive of every sensory neuron (rheobase ~15):
                                    # near threshold, ON/OFF rates move with any value of z
@@ -79,6 +80,7 @@ class LobeConfig:
     token_steps  : int   = 20      # per-item presentation in sequence writes/reads (10 ms)
     stdp         : bool  = False   # pair-based STDP on every synapse
     stp          : bool  = False   # Tsodyks–Markram short-term plasticity (facilitation)
+    stp_scope    : str   = 'all'   # 'all' axons, or 'reservoir' only (input stays undepressed)
     homeostasis  : bool  = False   # synaptic scaling toward target_hz
     istdp        : bool  = False   # inhibitory STDP (Vogels et al. 2011)
     target_hz    : float = 5.0
@@ -102,6 +104,9 @@ class LobeConfig:
 VARIANTS: Dict[str, Dict[str, bool]] = {
     'FROZEN':   dict(stdp=False, stp=False, homeostasis=False, istdp=False),
     'STP':      dict(stdp=False, stp=True,  homeostasis=False, istdp=False),
+    # STP on the reservoir's recurrent axons only: the input pathway is the same
+    # as FROZEN's, so differences come from recurrent short-term dynamics
+    'STP_RES':  dict(stdp=False, stp=True,  homeostasis=False, istdp=False, stp_scope='reservoir'),
     'STDP':     dict(stdp=True,  stp=False, homeostasis=True,  istdp=True),
     'STDP_STP': dict(stdp=True,  stp=True,  homeostasis=True,  istdp=True),
 }
@@ -113,12 +118,16 @@ def build_lobe(cfg: LobeConfig) -> BrainNet:
     # the absolute plasticity steps — so every variant keeps the same RELATIVE
     # dynamics. (Scaling the weights alone would let the first STDP step clamp
     # anything above w_max, silently undoing the scale.)
+    if cfg.stp_scope not in ('all', 'reservoir'):
+        raise ValueError(f"stp_scope must be 'all' or 'reservoir', not {cfg.stp_scope!r}")
     s = cfg.weight_scale
     p = NeuronParams(
         noise_std=cfg.noise_std, noise_sqrt_dt=True,
         A_plus=0.01 * s if cfg.stdp else 0.0,
         A_minus=0.012 * s if cfg.stdp else 0.0,
-        w_max=2.0 * s,
+        # the bound must also hold the largest scaled recurrent weight, or the
+        # per-step clamp would silently cut it
+        w_max=2.0 * s * max(1.0, cfg.rec_scale),
         enable_stp=cfg.stp,
         # homeo_eta is NOT scaled: synaptic scaling is multiplicative (W *= factor,
         # core.homeostatic_scale), so it is already invariant to weight_scale.
@@ -158,12 +167,16 @@ def build_lobe(cfg: LobeConfig) -> BrainNet:
         pre_l.append(pre); post_l.append(post); w_l.append(w)
 
     connect(sens, res, cfg.w_in, cfg.w_in, cfg.k_in)
-    connect(res, res, cfg.w_res_e, cfg.w_res_i, cfg.k_res)
+    connect(res, res, cfg.w_res_e * cfg.rec_scale, cfg.w_res_i * cfg.rec_scale, cfg.k_res)
     # int64 explicitly: numpy defaults to int32 on Windows, which torch rejects
     brain.synapses.add_synapses_bulk(
         torch.tensor(np.concatenate(pre_l).astype(np.int64)),
         torch.tensor(np.concatenate(post_l).astype(np.int64)),
         torch.tensor(np.concatenate(w_l).astype(np.float32)))
+    if cfg.stp and cfg.stp_scope == 'reservoir':
+        mask = torch.zeros(cfg.N, dtype=torch.bool)
+        mask[cfg.n_sensory:] = True                      # reservoir axons only
+        brain.synapses.stp_mask = mask
     return brain
 
 
@@ -277,13 +290,14 @@ def write_rate_hz(cfg: LobeConfig, zs: Sequence[np.ndarray], mu, sd) -> float:
 
 def calibrate_scale(cfg: LobeConfig, zs: Sequence[np.ndarray], mu, sd,
                     target_hz: float = 15.0, lo: float = 0.25, hi: float = 64.0,
-                    iters: int = 10) -> float:
-    """Bisect `weight_scale` (log scale) until the write-window reservoir rate
-    matches `target_hz`, so variants are compared at one operating point."""
+                    iters: int = 10, field: str = 'weight_scale') -> float:
+    """Bisect `field` (log scale; 'weight_scale' or 'rec_scale') until the
+    write-window reservoir rate matches `target_hz`, so variants are compared
+    at one operating point."""
     import dataclasses
     for _ in range(iters):
         mid = float(np.sqrt(lo * hi))
-        r = write_rate_hz(dataclasses.replace(cfg, weight_scale=mid), zs, mu, sd)
+        r = write_rate_hz(dataclasses.replace(cfg, **{field: mid}), zs, mu, sd)
         if r < target_hz:
             lo = mid
         else:

@@ -82,6 +82,8 @@ class BatchedLobe:
         self.V, self.g_e, self.g_i = rep(pop.V), rep(pop.g_e), rep(pop.g_i)
         self.w_adapt, self.ref_count = rep(pop.w_adapt), rep(pop.ref_count)
         self.stp_u, self.stp_x = rep(syn.stp_u), rep(syn.stp_x)
+        m = getattr(syn, 'stp_mask', None)
+        self.stp_mask = None if m is None else m.to(self.dev)
 
         # scalars exactly as core computes them each step
         self.dt_ms = cfg.dt * 1000.0
@@ -145,7 +147,10 @@ class BatchedLobe:
             self.w_adapt = self.w_adapt + dw * dt_ms + spikes.float() * p.b_adapt
         arriving = spikes.float()
         if p.enable_stp:
-            spike_f = self.sign * self._stp(arriving)
+            gain = self._stp(arriving)
+            if self.stp_mask is not None:                # axons outside the mask: no STP
+                gain = torch.where(self.stp_mask, gain, arriving)
+            spike_f = self.sign * gain
         else:
             spike_f = arriving * self.sign
         I_post = torch.matmul(spike_f, self.W)

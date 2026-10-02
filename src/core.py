@@ -287,6 +287,11 @@ class SynapseMatrix:
         # Short-term plasticity state, per presynaptic axon (Tsodyks–Markram)
         self.stp_u = torch.full((N,), params.U_stp, device=device)  # utilisation
         self.stp_x = torch.ones(N, device=device)                   # resources
+        # Which axons STP applies to: [N] bool, or None = all of them (default).
+        # Axons outside the mask transmit every spike at full efficacy, so e.g.
+        # a sensory pathway can stay undepressed while recurrent synapses
+        # facilitate and depress.
+        self.stp_mask = None
 
         # Eligibility trace for three-factor (reward/stress) learning — lazily
         # built only when enable_reward_learning is on (it is another [N,N]).
@@ -776,7 +781,11 @@ class NeuronPopulation:
         arriving = self._apply_delay(spikes, dt_ms) if p.enable_delays else spikes.float()
         # Short-term plasticity scales each axon's release by its current u·x.
         if p.enable_stp:
-            spike_f = self.sign * synapses.apply_stp(arriving, dt)  # [N], signed
+            gain = synapses.apply_stp(arriving, dt)
+            mask = getattr(synapses, 'stp_mask', None)
+            if mask is not None:                     # axons outside the mask: no STP
+                gain = torch.where(mask, gain, arriving)
+            spike_f = self.sign * gain                              # [N], signed
         else:
             spike_f = arriving * self.sign                          # [N], signed
         # I_post[j] = sum_i W[i,j] * spike_f[i]   (dense matmul or sparse scatter)

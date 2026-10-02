@@ -20,8 +20,8 @@ def _seq(L, k=8, seed=0):
 
 def test_batch_of_one_reproduces_lobe_spike_for_spike():
     """CPU, batch 1, same global seed: identical counts for writes and reads."""
-    for name, scale in (('FROZEN', 1.0), ('STP', 4.0)):
-        cfg = LobeConfig(**SMALL, **VARIANTS[name], weight_scale=scale, seed=2)
+    for name, scale, rec in (('FROZEN', 1.0, 1.0), ('STP', 4.0, 1.0), ('STP_RES', 1.0, 3.0)):
+        cfg = LobeConfig(**SMALL, **VARIANTS[name], weight_scale=scale, rec_scale=rec, seed=2)
         tmpl = Lobe(cfg)
         Z, Zq = _seq(6, seed=1), _seq(2, seed=2)
         ref = tmpl._copy(); torch.manual_seed(7)

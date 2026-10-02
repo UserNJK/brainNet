@@ -232,6 +232,27 @@ def test_spike_statistics_regular_vs_irregular():
     assert s_poi['cv_isi'] > s_reg['cv_isi'] + 0.3, "irregular train should have higher CV"
 
 
+def test_stp_mask_limits_stp_to_selected_axons():
+    """stp_mask=None and an all-True mask behave identically; axons outside the
+    mask transmit every spike at full efficacy (no depression)."""
+    def run(mask, steps=300):
+        p = NeuronParams(enable_stp=True, noise_std=0.0, seek_interval=10**9,
+                         seek_corr_threshold=2.0)
+        b = BrainNet(N=40, params=p, device=CPU, seed=3)
+        b.synapses.stp_mask = mask
+        I = torch.zeros(40); I[:10] = 30.0                # drive the first 10 hard
+        total = torch.zeros(40)
+        for _ in range(steps):
+            b.step(I, dt=5e-4)
+            total += b.population.g_e
+        return total
+    none = run(None)
+    all_true = run(torch.ones(40, dtype=torch.bool))
+    assert torch.equal(none, all_true), "an all-True mask must equal no mask"
+    off = torch.ones(40, dtype=torch.bool); off[:10] = False   # driven axons undepressed
+    assert float(run(off).sum()) > float(none.sum()),         "removing STP from strongly firing axons should raise excitatory drive"
+
+
 def _run_all():
     tests = [v for k, v in sorted(globals().items()) if k.startswith('test_')]
     failed = 0
