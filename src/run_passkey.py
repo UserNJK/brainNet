@@ -42,7 +42,7 @@ import torch
 HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
-from lobe import Lobe, LobeConfig, VARIANTS, calibrate_scale, write_rate_hz   # noqa: E402
+from lobe import Lobe, LobeConfig, VARIANTS, calibrate_scale, write_rate_hz, bisect_scale  # noqa: E402
 from run_pattern_study import provenance, _atomic_json                         # noqa: E402
 
 MODEL_ID = 'openai-community/gpt2'
@@ -603,16 +603,11 @@ def _calib_field(cfg):
 
 
 def _gpu_calibrate(cfg, Zc, mu, sd, target, lo=0.25, hi=256.0, iters=10):
-    """Bisect the variant's scale field (log scale) on the GPU until the write
-    rate matches target."""
+    """Bisect the variant's scale field (log scale, direction measured) on the
+    GPU until the write rate matches target. Returns (scale, bracketed)."""
     field = _calib_field(cfg)
-    for _ in range(iters):
-        mid = float(np.sqrt(lo * hi))
-        if _gpu_rate(dataclasses.replace(cfg, **{field: mid}), Zc, mu, sd) < target:
-            lo = mid
-        else:
-            hi = mid
-    return float(np.sqrt(lo * hi))
+    return bisect_scale(lambda v: _gpu_rate(dataclasses.replace(cfg, **{field: v}), Zc, mu, sd),
+                        target, lo, hi, iters)
 
 
 def gate(a):
@@ -663,6 +658,7 @@ def gate(a):
                       gain=a.gain, token_steps=a.token_steps)
     calib = [Z[i] for i in np.random.default_rng(0).choice(len(y), a.calib_n, replace=False)]
     target = None
+    calib_info = {}
     import multiprocessing as mp
     vlist = [x.strip() for x in a.variants.split(',') if x.strip()]
     for v in vlist:
@@ -680,8 +676,13 @@ def gate(a):
                 if len(vlist) > 1:
                     target = _gpu_rate(cfg, Zc, mu, sd)
             else:
-                cfg = dataclasses.replace(cfg, **{_calib_field(cfg): _gpu_calibrate(
-                    cfg, Zc, mu, sd, target)})
+                scale, bracketed = _gpu_calibrate(cfg, Zc, mu, sd, target)
+                cfg = dataclasses.replace(cfg, **{_calib_field(cfg): scale})
+                calib_info[v] = dict(field=_calib_field(cfg), scale=scale, bracketed=bracketed,
+                                     target_hz=target, rate_hz=_gpu_rate(cfg, Zc, mu, sd))
+                print(f"  {v}: {calib_info[v]['field']} {scale:.3f} -> "
+                      f"{calib_info[v]['rate_hz']:.1f} Hz (target {target:.1f}, "
+                      f"{'bracketed' if bracketed else 'NOT bracketed: closest end'})", flush=True)
             ENC, END, READ, rates = _gpu_gate_variant(cfg, Z, Zq, kpos, mu, sd, a.batch,
                                                       a.seed + 7 * len(res['lobes']) + 1)
         else:
@@ -710,6 +711,7 @@ def gate(a):
         r = dict(encode_at_key=probe(ENC), end_of_chunk=probe(END), read_d0=probe(READ),
                  write_rate_hz=float(rates.mean()), weight_scale=cfg.weight_scale,
                  rec_scale=cfg.rec_scale, stp_scope=cfg.stp_scope,
+                 calibration=calib_info.get(v),
                  target_rate_hz=target, wall_min=(time.time() - t1) / 60)
         res['lobes'][v] = r
         np.savez_compressed(os.path.join(a.out, f'gate_{v}.npz'), enc=ENC, end=END, read=READ)

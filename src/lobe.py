@@ -288,6 +288,28 @@ def write_rate_hz(cfg: LobeConfig, zs: Sequence[np.ndarray], mu, sd) -> float:
     return spikes / secs
 
 
+def bisect_scale(rate_at, target_hz: float, lo: float = 0.25, hi: float = 64.0,
+                 iters: int = 10):
+    """Bisect a positive scale (on a log axis) until rate_at(scale) hits target_hz.
+    The direction is measured, not assumed: scaling every weight raises the rate,
+    but scaling only an inhibition-dominated reservoir's recurrent weights mostly
+    scales inhibition and LOWERS it. Returns (scale, bracketed): if the target is
+    outside [rate_at(lo), rate_at(hi)] the closer end is returned and bracketed is
+    False, so a failed match is visible instead of silent."""
+    r_lo, r_hi = rate_at(lo), rate_at(hi)
+    rising = r_hi >= r_lo
+    if not (min(r_lo, r_hi) <= target_hz <= max(r_lo, r_hi)):
+        return (lo if abs(r_lo - target_hz) <= abs(r_hi - target_hz) else hi), False
+    for _ in range(iters):
+        mid = float(np.sqrt(lo * hi))
+        below = rate_at(mid) < target_hz
+        if below == rising:
+            lo = mid
+        else:
+            hi = mid
+    return float(np.sqrt(lo * hi)), True
+
+
 def calibrate_scale(cfg: LobeConfig, zs: Sequence[np.ndarray], mu, sd,
                     target_hz: float = 15.0, lo: float = 0.25, hi: float = 64.0,
                     iters: int = 10, field: str = 'weight_scale') -> float:
@@ -295,11 +317,5 @@ def calibrate_scale(cfg: LobeConfig, zs: Sequence[np.ndarray], mu, sd,
     write-window reservoir rate matches `target_hz`, so variants are compared
     at one operating point."""
     import dataclasses
-    for _ in range(iters):
-        mid = float(np.sqrt(lo * hi))
-        r = write_rate_hz(dataclasses.replace(cfg, **{field: mid}), zs, mu, sd)
-        if r < target_hz:
-            lo = mid
-        else:
-            hi = mid
-    return float(np.sqrt(lo * hi))
+    return bisect_scale(lambda v: write_rate_hz(dataclasses.replace(cfg, **{field: v}), zs, mu, sd),
+                        target_hz, lo, hi, iters)[0]

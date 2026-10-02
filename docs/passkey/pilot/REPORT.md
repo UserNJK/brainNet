@@ -1,5 +1,13 @@
 # Design B pilot: a BrainNet lobe as GPT-2's memory past its 1,024-token window
 
+> **Correction (2026-10-03).** Every BrainNet-lobe number in this pilot was produced with a
+> wiring bug, found later and fixed in commit `4e14bd6`: BrainNet's growth cone also sweeps at
+> step 0 (`step_i % seek_interval == 0`), when the spike history holds one column, so every pair
+> of neurons that fired on an episode's first step was wired together (up to ~870 extra synapses
+> per episode, including into the input sheet, which by design receives none). The lobe rows
+> below were not re-run; the follow-up gate check (`docs/passkey/gate_gpu/REPORT.md`) uses the
+> fixed lobe. GPT-2, ORACLE, NOMEM, ESN and GRU numbers are unaffected.
+
 Run 2026-10-02. Code: `src/lobe.py`, `src/run_passkey.py`, `tests/test_lobe.py`. Data:
 `episodes.npz`, `features_*.npz`, `results.json`, `prepare.json`, `results_table.md`,
 `passkey.png`. Diagnostics: `diagnostics/` (scripts and `results.txt`).

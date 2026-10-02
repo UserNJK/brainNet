@@ -8,7 +8,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src'))
 
 import numpy as np
 import torch
-from lobe import Lobe, LobeConfig, VARIANTS, build_lobe
+from lobe import Lobe, LobeConfig, VARIANTS, build_lobe, bisect_scale
 
 SMALL = dict(n_channels=8, n_res=60, k_in=6, k_res=6)
 
@@ -117,6 +117,17 @@ def test_reservoir_only_stp():
     assert torch.allclose(W[s:, s:], 3.0 * f[s:, s:]), "recurrent weights must scale by rec_scale"
     assert float(W.max()) <= r.brain.params.w_max, "scaled weights exceed w_max"
     assert Lobe(LobeConfig(**SMALL, **VARIANTS['STP'])).brain.synapses.stp_mask is None
+
+
+def test_bisect_scale_finds_either_direction():
+    """Rate can rise with the scale (all weights) or fall with it (recurrent
+    inhibition); calibration must hit the target either way, and report when the
+    target is out of reach instead of silently returning a bound."""
+    for f in (lambda v: 10.0 * v, lambda v: 100.0 / v):
+        s, ok = bisect_scale(f, 37.0, 0.25, 64.0, iters=30)
+        assert ok and abs(f(s) - 37.0) < 1e-3, f"missed target: {f(s)}"
+    s, ok = bisect_scale(lambda v: 5.0 + 0 * v, 37.0, 0.25, 64.0)
+    assert not ok and s in (0.25, 64.0)
 
 
 def test_mechanisms_leave_their_trace():
