@@ -1,0 +1,53 @@
+{
+ "variant": "ESN_1.0",
+ "leak": 1.0,
+ "wall_s": 0.6289701461791992,
+ "n_features": 300,
+ "provenance": {
+  "argv": [
+   "src\\run_passkey.py",
+   "simulate",
+   "--out",
+   "docs\\passkey\\pilot",
+   "--variants",
+   "ESN_0.1,ESN_1.0,STP,STDP,STDP_STP",
+   "--n-res",
+   "300",
+   "--target-hz",
+   "20",
+   "--workers",
+   "4"
+  ],
+  "cwd": "D:\\Projects\\itsAlive\\ohToBeAlive",
+  "python": "3.10.14",
+  "platform": "Windows-10-10.0.26220-SP0",
+  "torch": "2.6.0+cu124",
+  "numpy": "2.2.6",
+  "matplotlib": "3.10.9",
+  "git_sha": "8dbd7efbba11f098c060e3c0b87e242732f12832",
+  "git_dirty": false,
+  "git_dirty_files": [],
+  "src_sha256": {
+   "__init__.py": "c57dc4428a0016234eedf18335111daea88935d16ffe992b20e571f4291f7457",
+   "agents.py": "0a2a26718eda7ef1807165592a75e8b6d917565d8a802aa59e7a85599f2695e3",
+   "awareness_battery.py": "146a7f870a8a92e9068b9ad3cb2758b9cf5d4965824ea60cb0bbfc0a3f201e67",
+   "cli.py": "c5d2f402ee50b425fcc11b8383a25c11b682500fec89ec75f7ea2ef78805b103",
+   "closed_loop.py": "59b755b06b70d752dd9a379e1bd04e5d18d2c8870f0b5a34d397cec09c6d66cb",
+   "core.py": "139b1e77a224165dd453a0213f7bc3e3b26a368eb5ac6814c00b404c02cf988b",
+   "cortex.py": "c63ef735121b3ba99894668fbb2112f6167907f3f2eee9077e2ddada1b11f5f2",
+   "desire_battery.py": "ae32bfa91e41d43cd3479b9d7ed033e2812a8b36937cd7e4d30232f70e02a267",
+   "lobe.py": "01611877e760d2e79199981dc1fe3224b49d1f4550257737f4a9a8e7b87d125e",
+   "neurochemistry.py": "81afbbfc0b3be57db7f70f6fc8506a340cf499db6036372ece1cd9e7bf70995d",
+   "pattern_battery.py": "c4ca6ec2c46d88eabdc0231ccaaa59e426fdb9da254f2662bfe3a16c1a7a0b4a",
+   "run_agent_demo.py": "d65ddf802360e93555ddb874e43449ad5d31ef17973f9b5bc8d8f02708b156cb",
+   "run_desire_study.py": "1349292144ae5717401e20b08a3f4f7b15c6df39cc225e4e6ed2d8ec9f0663cf",
+   "run_lr_sweep.py": "9ea8da1110ff376deaef97cbad654c886aa0229aef2b46d46674e58eed0cec09",
+   "run_passkey.py": "410012314294e9e0d1314f3ee9e29442a03c247ef137fb4d456107f6033e2680",
+   "run_pattern_study.py": "6eb3818f465febcae49f91e9599862e48d95770f76838f5a410ee8722a7cf32c",
+   "sparse_synapses.py": "ae31c286bc69d6140fd2d968dba47b20634f5ac194e721c7f13fb5080d35a847"
+  },
+  "cpu_count": 8,
+  "workers": 4,
+  "torch_threads_per_worker": 1
+ }
+}
