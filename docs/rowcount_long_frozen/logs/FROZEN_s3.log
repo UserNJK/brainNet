@@ -1,0 +1,23 @@
+# 2026-10-01T23:27:36+00:00 start FROZEN_s3 pid 4848 attempt 1 n_trials 600 block_mode balanced
+[BrainNet] Initializing 150 neurons on cpu
+[BrainNet] Initial synapses: 1088
+[BrainNet] Inhibitory neurons: 30
+[BrainNet] Ready.
+
+block trial      0 | held-out 0.375 | train-sweep 0.528 | silent 0 tied 5 | rate n/a Hz | readout w n/a | 17.1 s
+batch trial     50 | train acc 0.400 | held-out 0.375 (trial 0) | train-sweep 0.528 | rate 3.63 Hz (stim 37.52) | readout w 0.7992 | 31.3 s
+batch trial    100 | train acc 0.480 | held-out 0.375 (trial 0) | train-sweep 0.528 | rate 3.83 Hz (stim 37.32) | readout w 0.7992 | 45.0 s
+batch trial    150 | train acc 0.360 | held-out 0.375 (trial 0) | train-sweep 0.528 | rate 3.62 Hz (stim 37.64) | readout w 0.7992 | 57.6 s
+batch trial    200 | train acc 0.520 | held-out 0.375 (trial 0) | train-sweep 0.528 | rate 3.90 Hz (stim 37.65) | readout w 0.7992 | 69.9 s
+block trial    200 | held-out 0.431 | train-sweep 0.472 | silent 0 tied 9 | rate 3.90 Hz | readout w 0.7992 | 83.7 s
+batch trial    250 | train acc 0.300 | held-out 0.431 (trial 200) | train-sweep 0.472 | rate 4.05 Hz (stim 37.56) | readout w 0.7992 | 96.0 s
+batch trial    300 | train acc 0.360 | held-out 0.431 (trial 200) | train-sweep 0.472 | rate 3.51 Hz (stim 37.34) | readout w 0.7992 | 108.1 s
+batch trial    350 | train acc 0.340 | held-out 0.431 (trial 200) | train-sweep 0.472 | rate 3.67 Hz (stim 37.45) | readout w 0.7992 | 120.2 s
+batch trial    400 | train acc 0.380 | held-out 0.431 (trial 200) | train-sweep 0.472 | rate 3.53 Hz (stim 37.28) | readout w 0.7992 | 132.5 s
+block trial    400 | held-out 0.375 | train-sweep 0.389 | silent 0 tied 7 | rate 3.53 Hz | readout w 0.7992 | 146.2 s
+batch trial    450 | train acc 0.420 | held-out 0.375 (trial 400) | train-sweep 0.389 | rate 3.87 Hz (stim 37.58) | readout w 0.7992 | 158.5 s
+batch trial    500 | train acc 0.540 | held-out 0.375 (trial 400) | train-sweep 0.389 | rate 3.53 Hz (stim 37.53) | readout w 0.7992 | 170.6 s
+batch trial    550 | train acc 0.360 | held-out 0.375 (trial 400) | train-sweep 0.389 | rate 3.72 Hz (stim 37.36) | readout w 0.7992 | 182.6 s
+batch trial    600 | train acc 0.380 | held-out 0.375 (trial 400) | train-sweep 0.389 | rate 3.77 Hz (stim 37.57) | readout w 0.7992 | 194.8 s
+block trial    600 | held-out 0.472 | train-sweep 0.361 | silent 0 tied 10 | rate 3.77 Hz | readout w 0.7992 | 208.6 s
+# 2026-10-01T23:31:28+00:00 done FROZEN_s3 in 231.8 s | final nu0.00=0.472

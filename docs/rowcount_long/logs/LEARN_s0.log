@@ -1,0 +1,158 @@
+# 2026-10-01T23:35:29+00:00 start LEARN_s0 pid 8796 attempt 1 n_trials 6000 block_mode balanced
+[BrainNet] Initializing 150 neurons on cpu
+[BrainNet] Initial synapses: 1087
+[BrainNet] Inhibitory neurons: 30
+[BrainNet] Ready.
+
+block trial      0 | held-out 0.333 | train-sweep 0.389 | silent 0 tied 10 | rate n/a Hz | readout w n/a | 17.4 s
+batch trial     50 | train acc 0.380 | held-out 0.333 (trial 0) | train-sweep 0.389 | rate 2.12 Hz (stim 26.13) | readout w 0.4956 | 31.8 s
+batch trial    100 | train acc 0.500 | held-out 0.333 (trial 0) | train-sweep 0.389 | rate 1.91 Hz (stim 20.48) | readout w 0.4460 | 46.1 s
+batch trial    150 | train acc 0.460 | held-out 0.333 (trial 0) | train-sweep 0.389 | rate 1.97 Hz (stim 18.76) | readout w 0.3403 | 60.5 s
+batch trial    200 | train acc 0.500 | held-out 0.333 (trial 0) | train-sweep 0.389 | rate 1.89 Hz (stim 17.80) | readout w 0.2989 | 74.9 s
+block trial    200 | held-out 0.639 | train-sweep 0.833 | silent 0 tied 3 | rate 1.89 Hz | readout w 0.2989 | 90.9 s
+batch trial    250 | train acc 0.720 | held-out 0.639 (trial 200) | train-sweep 0.833 | rate 1.84 Hz (stim 18.92) | readout w 0.4192 | 104.9 s
+batch trial    300 | train acc 0.800 | held-out 0.639 (trial 200) | train-sweep 0.833 | rate 2.73 Hz (stim 25.17) | readout w 0.4163 | 119.3 s
+batch trial    350 | train acc 0.840 | held-out 0.639 (trial 200) | train-sweep 0.833 | rate 3.23 Hz (stim 26.98) | readout w 0.4333 | 133.4 s
+batch trial    400 | train acc 0.860 | held-out 0.639 (trial 200) | train-sweep 0.833 | rate 3.17 Hz (stim 28.56) | readout w 0.4355 | 147.5 s
+block trial    400 | held-out 0.861 | train-sweep 0.833 | silent 0 tied 3 | rate 3.17 Hz | readout w 0.4355 | 163.4 s
+batch trial    450 | train acc 0.720 | held-out 0.861 (trial 400) | train-sweep 0.833 | rate 3.32 Hz (stim 27.57) | readout w 0.4165 | 177.5 s
+batch trial    500 | train acc 0.760 | held-out 0.861 (trial 400) | train-sweep 0.833 | rate 3.41 Hz (stim 30.32) | readout w 0.4085 | 191.4 s
+batch trial    550 | train acc 0.840 | held-out 0.861 (trial 400) | train-sweep 0.833 | rate 2.96 Hz (stim 34.21) | readout w 0.4173 | 205.4 s
+batch trial    600 | train acc 0.660 | held-out 0.861 (trial 400) | train-sweep 0.833 | rate 4.26 Hz (stim 29.38) | readout w 0.3887 | 219.6 s
+block trial    600 | held-out 0.722 | train-sweep 0.611 | silent 0 tied 1 | rate 4.26 Hz | readout w 0.3887 | 235.6 s
+batch trial    650 | train acc 0.640 | held-out 0.722 (trial 600) | train-sweep 0.611 | rate 2.45 Hz (stim 30.99) | readout w 0.3671 | 249.6 s
+batch trial    700 | train acc 0.740 | held-out 0.722 (trial 600) | train-sweep 0.611 | rate 3.78 Hz (stim 33.76) | readout w 0.4203 | 263.7 s
+batch trial    750 | train acc 0.620 | held-out 0.722 (trial 600) | train-sweep 0.611 | rate 5.80 Hz (stim 30.16) | readout w 0.4614 | 277.9 s
+batch trial    800 | train acc 0.680 | held-out 0.722 (trial 600) | train-sweep 0.611 | rate 3.97 Hz (stim 36.86) | readout w 0.4605 | 292.0 s
+block trial    800 | held-out 0.681 | train-sweep 0.750 | silent 0 tied 3 | rate 3.97 Hz | readout w 0.4605 | 307.9 s
+batch trial    850 | train acc 0.800 | held-out 0.681 (trial 800) | train-sweep 0.750 | rate 2.80 Hz (stim 43.75) | readout w 0.4749 | 322.1 s
+batch trial    900 | train acc 0.580 | held-out 0.681 (trial 800) | train-sweep 0.750 | rate 2.04 Hz (stim 32.80) | readout w 0.3795 | 336.3 s
+batch trial    950 | train acc 0.500 | held-out 0.681 (trial 800) | train-sweep 0.750 | rate 3.68 Hz (stim 30.60) | readout w 0.3508 | 350.7 s
+batch trial   1000 | train acc 0.680 | held-out 0.681 (trial 800) | train-sweep 0.750 | rate 5.97 Hz (stim 36.13) | readout w 0.4606 | 364.9 s
+block trial   1000 | held-out 0.597 | train-sweep 0.694 | silent 0 tied 3 | rate 5.97 Hz | readout w 0.4606 | 380.8 s
+batch trial   1050 | train acc 0.660 | held-out 0.597 (trial 1000) | train-sweep 0.694 | rate 6.55 Hz (stim 36.69) | readout w 0.4628 | 395.0 s
+batch trial   1100 | train acc 0.700 | held-out 0.597 (trial 1000) | train-sweep 0.694 | rate 3.89 Hz (stim 41.38) | readout w 0.4407 | 409.3 s
+batch trial   1150 | train acc 0.620 | held-out 0.597 (trial 1000) | train-sweep 0.694 | rate 1.99 Hz (stim 31.56) | readout w 0.4481 | 423.4 s
+batch trial   1200 | train acc 0.580 | held-out 0.597 (trial 1000) | train-sweep 0.694 | rate 2.95 Hz (stim 32.56) | readout w 0.3982 | 437.6 s
+block trial   1200 | held-out 0.611 | train-sweep 0.667 | silent 0 tied 4 | rate 2.95 Hz | readout w 0.3982 | 453.6 s
+batch trial   1250 | train acc 0.580 | held-out 0.611 (trial 1200) | train-sweep 0.667 | rate 2.46 Hz (stim 32.74) | readout w 0.3634 | 467.8 s
+batch trial   1300 | train acc 0.580 | held-out 0.611 (trial 1200) | train-sweep 0.667 | rate 4.63 Hz (stim 29.45) | readout w 0.3698 | 481.9 s
+batch trial   1350 | train acc 0.620 | held-out 0.611 (trial 1200) | train-sweep 0.667 | rate 5.52 Hz (stim 33.70) | readout w 0.4505 | 495.9 s
+batch trial   1400 | train acc 0.620 | held-out 0.611 (trial 1200) | train-sweep 0.667 | rate 2.02 Hz (stim 38.41) | readout w 0.3711 | 510.1 s
+block trial   1400 | held-out 0.611 | train-sweep 0.611 | silent 0 tied 2 | rate 2.02 Hz | readout w 0.3711 | 525.9 s
+batch trial   1450 | train acc 0.580 | held-out 0.611 (trial 1400) | train-sweep 0.611 | rate 1.96 Hz (stim 29.67) | readout w 0.3853 | 540.0 s
+batch trial   1500 | train acc 0.460 | held-out 0.611 (trial 1400) | train-sweep 0.611 | rate 4.94 Hz (stim 28.59) | readout w 0.3514 | 554.1 s
+batch trial   1550 | train acc 0.620 | held-out 0.611 (trial 1400) | train-sweep 0.611 | rate 2.42 Hz (stim 32.68) | readout w 0.4420 | 568.9 s
+batch trial   1600 | train acc 0.620 | held-out 0.611 (trial 1400) | train-sweep 0.611 | rate 5.85 Hz (stim 38.09) | readout w 0.5462 | 583.6 s
+block trial   1600 | held-out 0.569 | train-sweep 0.639 | silent 0 tied 0 | rate 5.85 Hz | readout w 0.5462 | 599.7 s
+batch trial   1650 | train acc 0.680 | held-out 0.569 (trial 1600) | train-sweep 0.639 | rate 6.20 Hz (stim 47.57) | readout w 0.5686 | 613.8 s
+batch trial   1700 | train acc 0.680 | held-out 0.569 (trial 1600) | train-sweep 0.639 | rate 6.19 Hz (stim 42.37) | readout w 0.5264 | 628.0 s
+batch trial   1750 | train acc 0.640 | held-out 0.569 (trial 1600) | train-sweep 0.639 | rate 1.46 Hz (stim 37.92) | readout w 0.4263 | 642.3 s
+batch trial   1800 | train acc 0.680 | held-out 0.569 (trial 1600) | train-sweep 0.639 | rate 2.78 Hz (stim 36.21) | readout w 0.4663 | 656.6 s
+block trial   1800 | held-out 0.625 | train-sweep 0.722 | silent 0 tied 4 | rate 2.78 Hz | readout w 0.4663 | 672.5 s
+batch trial   1850 | train acc 0.660 | held-out 0.625 (trial 1800) | train-sweep 0.722 | rate 2.77 Hz (stim 38.77) | readout w 0.4938 | 686.7 s
+batch trial   1900 | train acc 0.660 | held-out 0.625 (trial 1800) | train-sweep 0.722 | rate 5.63 Hz (stim 42.00) | readout w 0.4230 | 701.0 s
+batch trial   1950 | train acc 0.740 | held-out 0.625 (trial 1800) | train-sweep 0.722 | rate 6.70 Hz (stim 37.85) | readout w 0.5062 | 715.0 s
+batch trial   2000 | train acc 0.740 | held-out 0.625 (trial 1800) | train-sweep 0.722 | rate 5.81 Hz (stim 38.98) | readout w 0.4731 | 729.4 s
+block trial   2000 | held-out 0.708 | train-sweep 0.583 | silent 0 tied 1 | rate 5.81 Hz | readout w 0.4731 | 745.3 s
+batch trial   2050 | train acc 0.740 | held-out 0.708 (trial 2000) | train-sweep 0.583 | rate 5.83 Hz (stim 37.75) | readout w 0.4986 | 759.7 s
+batch trial   2100 | train acc 0.700 | held-out 0.708 (trial 2000) | train-sweep 0.583 | rate 5.05 Hz (stim 36.61) | readout w 0.4577 | 774.0 s
+batch trial   2150 | train acc 0.600 | held-out 0.708 (trial 2000) | train-sweep 0.583 | rate 2.38 Hz (stim 33.60) | readout w 0.4000 | 788.2 s
+batch trial   2200 | train acc 0.600 | held-out 0.708 (trial 2000) | train-sweep 0.583 | rate 5.70 Hz (stim 33.54) | readout w 0.4096 | 802.6 s
+block trial   2200 | held-out 0.681 | train-sweep 0.556 | silent 0 tied 4 | rate 5.70 Hz | readout w 0.4096 | 818.5 s
+batch trial   2250 | train acc 0.660 | held-out 0.681 (trial 2200) | train-sweep 0.556 | rate 3.28 Hz (stim 36.58) | readout w 0.3848 | 832.6 s
+batch trial   2300 | train acc 0.720 | held-out 0.681 (trial 2200) | train-sweep 0.556 | rate 4.32 Hz (stim 33.44) | readout w 0.4712 | 846.8 s
+batch trial   2350 | train acc 0.540 | held-out 0.681 (trial 2200) | train-sweep 0.556 | rate 2.96 Hz (stim 33.41) | readout w 0.4165 | 860.9 s
+batch trial   2400 | train acc 0.700 | held-out 0.681 (trial 2200) | train-sweep 0.556 | rate 2.48 Hz (stim 39.59) | readout w 0.4296 | 874.9 s
+block trial   2400 | held-out 0.694 | train-sweep 0.722 | silent 0 tied 3 | rate 2.48 Hz | readout w 0.4296 | 890.8 s
+batch trial   2450 | train acc 0.780 | held-out 0.694 (trial 2400) | train-sweep 0.722 | rate 5.70 Hz (stim 38.82) | readout w 0.4459 | 905.0 s
+batch trial   2500 | train acc 0.720 | held-out 0.694 (trial 2400) | train-sweep 0.722 | rate 3.18 Hz (stim 34.75) | readout w 0.3970 | 919.1 s
+batch trial   2550 | train acc 0.680 | held-out 0.694 (trial 2400) | train-sweep 0.722 | rate 2.33 Hz (stim 30.00) | readout w 0.4567 | 933.5 s
+batch trial   2600 | train acc 0.580 | held-out 0.694 (trial 2400) | train-sweep 0.722 | rate 5.30 Hz (stim 33.03) | readout w 0.3940 | 947.7 s
+block trial   2600 | held-out 0.667 | train-sweep 0.611 | silent 0 tied 4 | rate 5.30 Hz | readout w 0.3940 | 963.4 s
+batch trial   2650 | train acc 0.620 | held-out 0.667 (trial 2600) | train-sweep 0.611 | rate 3.12 Hz (stim 35.32) | readout w 0.3910 | 977.8 s
+batch trial   2700 | train acc 0.700 | held-out 0.667 (trial 2600) | train-sweep 0.611 | rate 5.82 Hz (stim 37.87) | readout w 0.4845 | 992.3 s
+batch trial   2750 | train acc 0.720 | held-out 0.667 (trial 2600) | train-sweep 0.611 | rate 3.25 Hz (stim 40.08) | readout w 0.4844 | 1006.5 s
+batch trial   2800 | train acc 0.740 | held-out 0.667 (trial 2600) | train-sweep 0.611 | rate 6.01 Hz (stim 42.58) | readout w 0.4826 | 1020.4 s
+block trial   2800 | held-out 0.736 | train-sweep 0.667 | silent 0 tied 7 | rate 6.01 Hz | readout w 0.4826 | 1036.4 s
+batch trial   2850 | train acc 0.720 | held-out 0.736 (trial 2800) | train-sweep 0.667 | rate 2.79 Hz (stim 40.02) | readout w 0.4161 | 1050.5 s
+batch trial   2900 | train acc 0.720 | held-out 0.736 (trial 2800) | train-sweep 0.667 | rate 6.35 Hz (stim 38.69) | readout w 0.4007 | 1064.8 s
+batch trial   2950 | train acc 0.520 | held-out 0.736 (trial 2800) | train-sweep 0.667 | rate 3.67 Hz (stim 29.14) | readout w 0.3152 | 1078.8 s
+batch trial   3000 | train acc 0.660 | held-out 0.736 (trial 2800) | train-sweep 0.667 | rate 5.01 Hz (stim 31.92) | readout w 0.4129 | 1093.0 s
+block trial   3000 | held-out 0.681 | train-sweep 0.750 | silent 0 tied 4 | rate 5.01 Hz | readout w 0.4129 | 1108.9 s
+batch trial   3050 | train acc 0.660 | held-out 0.681 (trial 3000) | train-sweep 0.750 | rate 4.36 Hz (stim 35.77) | readout w 0.4544 | 1123.2 s
+batch trial   3100 | train acc 0.640 | held-out 0.681 (trial 3000) | train-sweep 0.750 | rate 3.47 Hz (stim 35.69) | readout w 0.4303 | 1137.2 s
+batch trial   3150 | train acc 0.680 | held-out 0.681 (trial 3000) | train-sweep 0.750 | rate 3.90 Hz (stim 36.15) | readout w 0.4483 | 1151.3 s
+batch trial   3200 | train acc 0.640 | held-out 0.681 (trial 3000) | train-sweep 0.750 | rate 4.66 Hz (stim 37.38) | readout w 0.4172 | 1165.5 s
+block trial   3200 | held-out 0.542 | train-sweep 0.583 | silent 0 tied 5 | rate 4.66 Hz | readout w 0.4172 | 1181.4 s
+batch trial   3250 | train acc 0.540 | held-out 0.542 (trial 3200) | train-sweep 0.583 | rate 3.65 Hz (stim 32.46) | readout w 0.3644 | 1195.6 s
+batch trial   3300 | train acc 0.540 | held-out 0.542 (trial 3200) | train-sweep 0.583 | rate 5.74 Hz (stim 30.12) | readout w 0.3696 | 1209.7 s
+batch trial   3350 | train acc 0.720 | held-out 0.542 (trial 3200) | train-sweep 0.583 | rate 5.23 Hz (stim 40.75) | readout w 0.4684 | 1223.9 s
+batch trial   3400 | train acc 0.620 | held-out 0.542 (trial 3200) | train-sweep 0.583 | rate 6.62 Hz (stim 37.81) | readout w 0.4362 | 1238.1 s
+block trial   3400 | held-out 0.667 | train-sweep 0.583 | silent 0 tied 5 | rate 6.62 Hz | readout w 0.4362 | 1254.1 s
+batch trial   3450 | train acc 0.600 | held-out 0.667 (trial 3400) | train-sweep 0.583 | rate 5.23 Hz (stim 39.84) | readout w 0.3439 | 1268.3 s
+batch trial   3500 | train acc 0.580 | held-out 0.667 (trial 3400) | train-sweep 0.583 | rate 3.31 Hz (stim 28.56) | readout w 0.3798 | 1282.3 s
+batch trial   3550 | train acc 0.700 | held-out 0.667 (trial 3400) | train-sweep 0.583 | rate 2.20 Hz (stim 34.01) | readout w 0.4298 | 1296.5 s
+batch trial   3600 | train acc 0.640 | held-out 0.667 (trial 3400) | train-sweep 0.583 | rate 2.88 Hz (stim 35.31) | readout w 0.3910 | 1310.7 s
+block trial   3600 | held-out 0.708 | train-sweep 0.667 | silent 0 tied 3 | rate 2.88 Hz | readout w 0.3910 | 1326.8 s
+batch trial   3650 | train acc 0.660 | held-out 0.708 (trial 3600) | train-sweep 0.667 | rate 3.59 Hz (stim 30.60) | readout w 0.3829 | 1341.0 s
+batch trial   3700 | train acc 0.740 | held-out 0.708 (trial 3600) | train-sweep 0.667 | rate 4.18 Hz (stim 32.00) | readout w 0.3706 | 1355.2 s
+batch trial   3750 | train acc 0.740 | held-out 0.708 (trial 3600) | train-sweep 0.667 | rate 6.29 Hz (stim 32.00) | readout w 0.4395 | 1369.5 s
+batch trial   3800 | train acc 0.560 | held-out 0.708 (trial 3600) | train-sweep 0.667 | rate 1.96 Hz (stim 34.26) | readout w 0.2998 | 1383.7 s
+block trial   3800 | held-out 0.653 | train-sweep 0.694 | silent 0 tied 6 | rate 1.96 Hz | readout w 0.2998 | 1399.6 s
+batch trial   3850 | train acc 0.640 | held-out 0.653 (trial 3800) | train-sweep 0.694 | rate 5.16 Hz (stim 28.64) | readout w 0.4002 | 1413.8 s
+batch trial   3900 | train acc 0.700 | held-out 0.653 (trial 3800) | train-sweep 0.694 | rate 5.83 Hz (stim 34.99) | readout w 0.4638 | 1428.0 s
+batch trial   3950 | train acc 0.640 | held-out 0.653 (trial 3800) | train-sweep 0.694 | rate 5.19 Hz (stim 35.02) | readout w 0.3825 | 1442.4 s
+batch trial   4000 | train acc 0.680 | held-out 0.653 (trial 3800) | train-sweep 0.694 | rate 2.63 Hz (stim 32.44) | readout w 0.4428 | 1456.9 s
+block trial   4000 | held-out 0.750 | train-sweep 0.639 | silent 0 tied 1 | rate 2.63 Hz | readout w 0.4428 | 1473.0 s
+batch trial   4050 | train acc 0.640 | held-out 0.750 (trial 4000) | train-sweep 0.639 | rate 4.13 Hz (stim 33.78) | readout w 0.4004 | 1487.5 s
+batch trial   4100 | train acc 0.720 | held-out 0.750 (trial 4000) | train-sweep 0.639 | rate 4.17 Hz (stim 35.18) | readout w 0.4324 | 1501.8 s
+batch trial   4150 | train acc 0.720 | held-out 0.750 (trial 4000) | train-sweep 0.639 | rate 5.64 Hz (stim 36.93) | readout w 0.4171 | 1515.9 s
+batch trial   4200 | train acc 0.580 | held-out 0.750 (trial 4000) | train-sweep 0.639 | rate 4.39 Hz (stim 28.57) | readout w 0.3845 | 1530.0 s
+block trial   4200 | held-out 0.625 | train-sweep 0.611 | silent 0 tied 2 | rate 4.39 Hz | readout w 0.3845 | 1546.0 s
+batch trial   4250 | train acc 0.580 | held-out 0.625 (trial 4200) | train-sweep 0.611 | rate 1.90 Hz (stim 28.26) | readout w 0.3732 | 1560.3 s
+batch trial   4300 | train acc 0.660 | held-out 0.625 (trial 4200) | train-sweep 0.611 | rate 2.33 Hz (stim 32.91) | readout w 0.4342 | 1574.4 s
+batch trial   4350 | train acc 0.560 | held-out 0.625 (trial 4200) | train-sweep 0.611 | rate 1.57 Hz (stim 32.52) | readout w 0.4013 | 1588.5 s
+batch trial   4400 | train acc 0.600 | held-out 0.625 (trial 4200) | train-sweep 0.611 | rate 5.17 Hz (stim 34.69) | readout w 0.3777 | 1602.7 s
+block trial   4400 | held-out 0.583 | train-sweep 0.639 | silent 0 tied 1 | rate 5.17 Hz | readout w 0.3777 | 1618.6 s
+batch trial   4450 | train acc 0.680 | held-out 0.583 (trial 4400) | train-sweep 0.639 | rate 6.96 Hz (stim 35.04) | readout w 0.4836 | 1632.7 s
+batch trial   4500 | train acc 0.580 | held-out 0.583 (trial 4400) | train-sweep 0.639 | rate 4.51 Hz (stim 34.27) | readout w 0.3859 | 1646.9 s
+batch trial   4550 | train acc 0.620 | held-out 0.583 (trial 4400) | train-sweep 0.639 | rate 2.43 Hz (stim 34.92) | readout w 0.4392 | 1661.0 s
+batch trial   4600 | train acc 0.660 | held-out 0.583 (trial 4400) | train-sweep 0.639 | rate 6.87 Hz (stim 35.46) | readout w 0.4975 | 1675.1 s
+block trial   4600 | held-out 0.569 | train-sweep 0.583 | silent 0 tied 1 | rate 6.87 Hz | readout w 0.4975 | 1691.0 s
+batch trial   4650 | train acc 0.680 | held-out 0.569 (trial 4600) | train-sweep 0.583 | rate 3.87 Hz (stim 39.05) | readout w 0.4449 | 1705.2 s
+batch trial   4700 | train acc 0.620 | held-out 0.569 (trial 4600) | train-sweep 0.583 | rate 2.22 Hz (stim 34.22) | readout w 0.3761 | 1719.5 s
+batch trial   4750 | train acc 0.620 | held-out 0.569 (trial 4600) | train-sweep 0.583 | rate 3.39 Hz (stim 31.50) | readout w 0.4024 | 1733.8 s
+batch trial   4800 | train acc 0.720 | held-out 0.569 (trial 4600) | train-sweep 0.583 | rate 2.19 Hz (stim 36.71) | readout w 0.4069 | 1747.9 s
+block trial   4800 | held-out 0.625 | train-sweep 0.639 | silent 0 tied 6 | rate 2.19 Hz | readout w 0.4069 | 1763.8 s
+batch trial   4850 | train acc 0.820 | held-out 0.625 (trial 4800) | train-sweep 0.639 | rate 4.02 Hz (stim 38.00) | readout w 0.5036 | 1778.2 s
+batch trial   4900 | train acc 0.600 | held-out 0.625 (trial 4800) | train-sweep 0.639 | rate 2.85 Hz (stim 33.31) | readout w 0.3233 | 1792.5 s
+batch trial   4950 | train acc 0.660 | held-out 0.625 (trial 4800) | train-sweep 0.639 | rate 2.37 Hz (stim 31.00) | readout w 0.4156 | 1806.6 s
+batch trial   5000 | train acc 0.640 | held-out 0.625 (trial 4800) | train-sweep 0.639 | rate 3.12 Hz (stim 33.82) | readout w 0.4353 | 1820.7 s
+block trial   5000 | held-out 0.653 | train-sweep 0.722 | silent 0 tied 4 | rate 3.12 Hz | readout w 0.4353 | 1836.7 s
+batch trial   5050 | train acc 0.720 | held-out 0.653 (trial 5000) | train-sweep 0.722 | rate 6.27 Hz (stim 39.36) | readout w 0.4979 | 1850.8 s
+batch trial   5100 | train acc 0.660 | held-out 0.653 (trial 5000) | train-sweep 0.722 | rate 2.95 Hz (stim 38.48) | readout w 0.4163 | 1865.2 s
+batch trial   5150 | train acc 0.680 | held-out 0.653 (trial 5000) | train-sweep 0.722 | rate 2.63 Hz (stim 35.35) | readout w 0.4079 | 1879.2 s
+batch trial   5200 | train acc 0.640 | held-out 0.653 (trial 5000) | train-sweep 0.722 | rate 1.66 Hz (stim 33.56) | readout w 0.3842 | 1893.3 s
+block trial   5200 | held-out 0.597 | train-sweep 0.722 | silent 0 tied 0 | rate 1.66 Hz | readout w 0.3842 | 1909.3 s
+batch trial   5250 | train acc 0.640 | held-out 0.597 (trial 5200) | train-sweep 0.722 | rate 2.75 Hz (stim 32.03) | readout w 0.3853 | 1923.7 s
+batch trial   5300 | train acc 0.880 | held-out 0.597 (trial 5200) | train-sweep 0.722 | rate 4.68 Hz (stim 40.36) | readout w 0.4929 | 1938.0 s
+batch trial   5350 | train acc 0.560 | held-out 0.597 (trial 5200) | train-sweep 0.722 | rate 2.49 Hz (stim 32.19) | readout w 0.3502 | 1952.3 s
+batch trial   5400 | train acc 0.540 | held-out 0.597 (trial 5200) | train-sweep 0.722 | rate 3.61 Hz (stim 26.75) | readout w 0.3494 | 1966.4 s
+block trial   5400 | held-out 0.625 | train-sweep 0.806 | silent 0 tied 2 | rate 3.61 Hz | readout w 0.3494 | 1982.3 s
+batch trial   5450 | train acc 0.720 | held-out 0.625 (trial 5400) | train-sweep 0.806 | rate 4.49 Hz (stim 31.29) | readout w 0.4326 | 1996.4 s
+batch trial   5500 | train acc 0.680 | held-out 0.625 (trial 5400) | train-sweep 0.806 | rate 4.60 Hz (stim 33.17) | readout w 0.4316 | 2011.1 s
+batch trial   5550 | train acc 0.700 | held-out 0.625 (trial 5400) | train-sweep 0.806 | rate 2.49 Hz (stim 37.43) | readout w 0.4016 | 2026.4 s
+batch trial   5600 | train acc 0.620 | held-out 0.625 (trial 5400) | train-sweep 0.806 | rate 2.38 Hz (stim 32.55) | readout w 0.4291 | 2042.6 s
+block trial   5600 | held-out 0.639 | train-sweep 0.694 | silent 0 tied 5 | rate 2.38 Hz | readout w 0.4291 | 2059.7 s
+batch trial   5650 | train acc 0.640 | held-out 0.639 (trial 5600) | train-sweep 0.694 | rate 6.76 Hz (stim 34.65) | readout w 0.4744 | 2074.2 s
+batch trial   5700 | train acc 0.500 | held-out 0.639 (trial 5600) | train-sweep 0.694 | rate 2.29 Hz (stim 35.10) | readout w 0.3794 | 2088.4 s
+batch trial   5750 | train acc 0.520 | held-out 0.639 (trial 5600) | train-sweep 0.694 | rate 2.40 Hz (stim 30.86) | readout w 0.3437 | 2102.6 s
+batch trial   5800 | train acc 0.720 | held-out 0.639 (trial 5600) | train-sweep 0.694 | rate 3.38 Hz (stim 37.23) | readout w 0.4327 | 2116.9 s
+block trial   5800 | held-out 0.681 | train-sweep 0.806 | silent 0 tied 3 | rate 3.38 Hz | readout w 0.4327 | 2133.2 s
+batch trial   5850 | train acc 0.700 | held-out 0.681 (trial 5800) | train-sweep 0.806 | rate 5.41 Hz (stim 37.38) | readout w 0.4309 | 2147.5 s
+batch trial   5900 | train acc 0.660 | held-out 0.681 (trial 5800) | train-sweep 0.806 | rate 2.96 Hz (stim 33.53) | readout w 0.4691 | 2161.7 s
+batch trial   5950 | train acc 0.640 | held-out 0.681 (trial 5800) | train-sweep 0.806 | rate 5.47 Hz (stim 35.66) | readout w 0.3852 | 2175.8 s
+batch trial   6000 | train acc 0.700 | held-out 0.681 (trial 5800) | train-sweep 0.806 | rate 4.29 Hz (stim 33.50) | readout w 0.4215 | 2190.0 s
+block trial   6000 | held-out 0.639 | train-sweep 0.694 | silent 0 tied 3 | rate 4.29 Hz | readout w 0.4215 | 2205.9 s
+# 2026-10-02T00:12:42+00:00 done LEARN_s0 in 2232.4 s | final nu0.00=0.639
