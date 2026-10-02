@@ -65,3 +65,9 @@ docs/*.aux
 docs/*.log
 docs/*.out
 docs/*.synctex.gz
+
+# ── Passkey gate feature dumps (large; deterministic on the GPU engine:
+#    re-run `python src/run_passkey.py gate --engine gpu ...` with the args in
+#    each gate.json's provenance to regenerate). gate.json files are tracked. ──
+docs/passkey/gate*/**/gate_*.npz
+docs/passkey/gate/gate_*.npz
