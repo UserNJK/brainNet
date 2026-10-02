@@ -269,6 +269,7 @@ def _esn_features(z_key, z_pool, fill_idx, z_query, mu, sd, probes, n_res, seed,
 
 
 def simulate(a):
+    torch.set_num_threads(1)                       # calibration runs here; see gate()
     D = dict(np.load(os.path.join(a.out, 'episodes.npz')))
     meta_p = json.load(open(os.path.join(a.out, 'prepare.json')))
     probes = meta_p['probes']
@@ -506,6 +507,221 @@ def train(a):
 
 
 # ═════════════════════════════════════════════════════════════════
+#  gate: can a lobe take in the key at all? (token-by-token writes)
+# ═════════════════════════════════════════════════════════════════
+
+@torch.no_grad()
+def token_states(model, ids, layer, device, batch=64):
+    """Per-token hidden states at `layer`: [n, L, d]."""
+    out = []
+    for i in range(0, len(ids), batch):
+        x = torch.as_tensor(ids[i:i + batch], device=device)
+        out.append(model(x, output_hidden_states=True).hidden_states[layer].float().cpu().numpy())
+    return np.concatenate(out)
+
+
+def _gate_init(cfg_dict, arrays):
+    torch.set_num_threads(1)
+    _G.update(arrays)
+    with _quiet():
+        _G['template'] = Lobe(LobeConfig(**cfg_dict), arrays['mu'], arrays['sd'])
+
+
+def _gate_episode(e):
+    """Stream one key chunk into a fresh lobe token by token; return reservoir
+    counts around the key digit (ENCODE), over the chunk's last 4 tokens (END),
+    and for the question read after the chunk (READ, distance 0)."""
+    lobe = _G['template']._copy()
+    torch.manual_seed(100_003 + int(e))
+    C = lobe.write_seq(_G['Z'][e])                                   # [L, n_res]
+    p = int(_G['kpos'][e])
+    enc = C[p:p + 4].sum(0)
+    end = C[-4:].sum(0)
+    read = lobe.read_seq(_G['Zq'])
+    rate = float(C.sum(0).mean()) / (len(C) * lobe.cfg.token_steps * lobe.cfg.dt)
+    return int(e), enc, end, read, rate
+
+
+def _esn_tokens(Z, Zq, mu, sd, n_res, seed, leak, k_in=12, k_res=10, rho=0.95, in_scale=0.5):
+    """Rate-reservoir reference fed the same token stream (one update per token)."""
+    rng = np.random.default_rng(seed)
+    K = len(mu)
+    U = (rng.random((n_res, 2 * K)) < k_in / (2 * K)) * rng.standard_normal((n_res, 2 * K)) * in_scale
+    W = (rng.random((n_res, n_res)) < k_res / n_res) * rng.standard_normal((n_res, n_res))
+    W *= rho / max(np.abs(np.linalg.eigvals(W)).max(), 1e-9)
+
+    def code(z):
+        x = (z - mu) / sd
+        return np.r_[np.maximum(x, 0), np.maximum(-x, 0)]
+
+    F = np.zeros((len(Z), n_res), np.float32)
+    for e in range(len(Z)):
+        x = np.zeros(n_res)
+        for z in list(Z[e]) + list(Zq):
+            x = (1 - leak) * x + leak * np.tanh(W @ x + U @ code(z))
+        F[e] = x
+    return F
+
+
+def _gpu_gate_variant(cfg, Z, Zq, kpos, mu, sd, batch, seed):
+    """Run every episode of one lobe variant on the batched GPU engine.
+    Returns ENC, END, READ [E, n_res] and per-episode write rates."""
+    from lobe_gpu import BatchedLobe
+    E = len(Z)
+    ENC, END, READ = (np.zeros((E, cfg.n_res), np.float32) for _ in range(3))
+    rates = np.zeros(E)
+    with _quiet():
+        tmpl = Lobe(cfg, mu, sd)
+    for i0 in range(0, E, batch):
+        idx = np.arange(i0, min(E, i0 + batch))
+        bl = BatchedLobe(tmpl, batch=len(idx), device='cuda', seed=seed * 100_003 + i0)
+        C = bl.write_seq(Z[idx])                                       # [b, L, n_res]
+        R = bl.read_seq(Zq)
+        C = C.cpu().numpy()
+        for j, e in enumerate(idx):
+            p = int(kpos[e])
+            ENC[e] = C[j, p:p + 4].sum(0)
+        END[idx] = C[:, -4:].sum(1)
+        READ[idx] = R.cpu().numpy()
+        rates[idx] = C.sum(1).mean(1) / (C.shape[1] * cfg.token_steps * cfg.dt)
+    return ENC, END, READ, rates
+
+
+def _gpu_rate(cfg, Zc, mu, sd):
+    """Mean reservoir write rate (Hz) over sequences Zc [n, L, K] on the GPU."""
+    from lobe_gpu import BatchedLobe
+    with _quiet():
+        tmpl = Lobe(cfg, mu, sd)
+    C = BatchedLobe(tmpl, batch=len(Zc), device='cuda', seed=0).write_seq(Zc)
+    return float(C.sum(1).mean()) / (Zc.shape[1] * cfg.token_steps * cfg.dt)
+
+
+def _gpu_calibrate(cfg, Zc, mu, sd, target, lo=0.25, hi=256.0, iters=10):
+    """Bisect weight_scale (log scale) on the GPU until the write rate matches target."""
+    for _ in range(iters):
+        mid = float(np.sqrt(lo * hi))
+        if _gpu_rate(dataclasses.replace(cfg, weight_scale=mid), Zc, mu, sd) < target:
+            lo = mid
+        else:
+            hi = mid
+    return float(np.sqrt(lo * hi))
+
+
+def gate(a):
+    """Distance-0 go/no-go: write the key chunk token by token with a
+    near-threshold input code, then ask whether the key is decodable (ridge
+    probe) at the digit itself and from a read after the whole chunk."""
+    os.makedirs(a.out, exist_ok=True)
+    # The main process runs lobe calibration: tiny tensor ops, where torch's
+    # intra-op threads cost far more than they save (and fight the workers).
+    torch.set_num_threads(1)
+    dev = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
+    t0 = time.time()
+    tok, model = load_gpt2(dev)
+    T = make_text(tok, a.episodes, a.keys, a.chunk, 1, a.pool, a.seed)
+    H = token_states(model, T['key_ids'], a.layer, dev)                  # [E, L, 768]
+    Hq = token_states(model, T['query_ids'][None], a.layer, dev)[0]
+    Hp = token_states(model, T['pool_ids'], a.layer, dev)
+    del model
+    if dev.type == 'cuda':
+        torch.cuda.empty_cache()
+    P = (np.random.default_rng(a.seed + 1).standard_normal((a.channels, H.shape[-1]))
+         / np.sqrt(H.shape[-1])).astype(np.float32)
+    Z, Zq, Zp = H @ P.T, Hq @ P.T, Hp @ P.T
+    allz = np.r_[Z.reshape(-1, a.channels), Zq, Zp.reshape(-1, a.channels)]   # unlabeled
+    mu, sd = allz.mean(0).astype(np.float32), (allz.std(0) + 1e-6).astype(np.float32)
+    y = T['keys']
+    kpos = np.array([int(np.where(T['key_ids'][e] == T['key_tok'][y[e]])[0][0])
+                     for e in range(len(y))])
+    perm = np.random.default_rng(a.seed + 2).permutation(a.episodes)
+    n_tr, n_va = int(0.6 * a.episodes), int(0.2 * a.episodes)
+    sp = dict(train=perm[:n_tr], val=perm[n_tr:n_tr + n_va], test=perm[n_tr + n_va:])
+
+    def probe(F):
+        return ridge_probe(F[sp['train']], y[sp['train']], F[sp['val']], y[sp['val']],
+                           F[sp['test']], y[sp['test']], a.keys)[0]
+
+    stdz = (Z - mu) / sd
+    res = dict(references={
+        'key_token_vector': probe(stdz[np.arange(len(y)), kpos]),
+        'chunk_mean_vector': probe(stdz.mean(1)),
+        'esn_tokens_leak0.1': probe(_esn_tokens(Z, Zq, mu, sd, a.n_res, a.seed, 0.1)),
+        'esn_tokens_leak0.03': probe(_esn_tokens(Z, Zq, mu, sd, a.n_res, a.seed, 0.03)),
+    }, lobes={})
+    print("references (ridge probe, test):",
+          {k: round(v, 3) for k, v in res['references'].items()}, flush=True)
+
+    base = LobeConfig(n_channels=a.channels, n_res=a.n_res, seed=a.lobe_seed, bias=a.bias,
+                      gain=a.gain, token_steps=a.token_steps)
+    calib = [Z[i] for i in np.random.default_rng(0).choice(len(y), a.calib_n, replace=False)]
+    target = None
+    import multiprocessing as mp
+    vlist = [x.strip() for x in a.variants.split(',') if x.strip()]
+    for v in vlist:
+        t1 = time.time()
+        cfg = dataclasses.replace(base, **VARIANTS[v])
+        if a.engine == 'gpu':
+            # Rate matching on a prefix long enough for short-term depression to
+            # settle (>= 600 ms, ~3x tau_rec): a shorter window over-estimates an
+            # STP lobe's rate. Long token durations need only a few tokens.
+            n_cal = a.calib_tokens or int(np.clip(np.ceil(600.0 / (a.token_steps * base.dt * 1000)),
+                                                  4, Z.shape[1]))
+            Zc = np.stack([Z[i, :n_cal] for i in np.random.default_rng(0).choice(
+                len(y), a.calib_batch, replace=False)])
+            if target is None:
+                if len(vlist) > 1:
+                    target = _gpu_rate(cfg, Zc, mu, sd)
+            else:
+                cfg = dataclasses.replace(cfg, weight_scale=_gpu_calibrate(cfg, Zc, mu, sd, target))
+            ENC, END, READ, rates = _gpu_gate_variant(cfg, Z, Zq, kpos, mu, sd, a.batch,
+                                                      a.seed + 7 * len(res['lobes']) + 1)
+        else:
+            with _quiet():
+                torch.manual_seed(0)
+                if target is None:                     # the first variant sets the operating point
+                    if len(vlist) > 1:                 # (only needed to match later variants)
+                        target = write_rate_hz(cfg, calib, mu, sd)
+                else:
+                    cfg = dataclasses.replace(cfg, weight_scale=calibrate_scale(
+                        cfg, calib, mu, sd, target_hz=target, hi=256.0, iters=10))
+            arrays = dict(Z=Z, Zq=Zq, kpos=kpos, mu=mu, sd=sd)
+            E = len(y)
+            ENC, END, READ = (np.zeros((E, a.n_res), np.float32) for _ in range(3))
+            rates = np.zeros(E)
+            with mp.get_context('spawn').Pool(a.workers, initializer=_gate_init,
+                                              initargs=(dataclasses.asdict(cfg), arrays)) as pool:
+                for i, (e, enc, end, read, r) in enumerate(
+                        pool.imap_unordered(_gate_episode, range(E), chunksize=4)):
+                    ENC[e], END[e], READ[e], rates[e] = enc, end, read, r
+                    if (i + 1) % max(1, E // 5) == 0:
+                        el = time.time() - t1
+                        print(f"  {v}: {i + 1}/{E}, {el / 60:.1f} min, "
+                              f"ETA {el / (i + 1) * (E - i - 1) / 60:.1f} min", flush=True)
+        r = dict(encode_at_key=probe(ENC), end_of_chunk=probe(END), read_d0=probe(READ),
+                 write_rate_hz=float(rates.mean()), weight_scale=cfg.weight_scale,
+                 target_rate_hz=target, wall_min=(time.time() - t1) / 60)
+        res['lobes'][v] = r
+        np.savez_compressed(os.path.join(a.out, f'gate_{v}.npz'), enc=ENC, end=END, read=READ)
+        print(f"{v}: key at the digit {r['encode_at_key']:.3f} | end of chunk "
+              f"{r['end_of_chunk']:.3f} | READ d=0 {r['read_d0']:.3f} | "
+              f"{r['write_rate_hz']:.1f} Hz, scale {cfg.weight_scale:.2f} | "
+              f"{r['wall_min']:.1f} min", flush=True)
+    best = max((r['read_d0'] for r in res['lobes'].values()), default=0.0)
+    res.update(passed=bool(best >= a.threshold), threshold=a.threshold, best_read_d0=best,
+               chance=1 / a.keys, n_test=int(len(sp['test'])), episodes=a.episodes,
+               config=dict(chunk=a.chunk, layer=a.layer, channels=a.channels, bias=a.bias,
+                           gain=a.gain, token_steps=a.token_steps, n_res=a.n_res,
+                           token_ms=a.token_steps * base.dt * 1000, engine=a.engine,
+                           lobe_growth_at_step0=False),
+               key_position=dict(min=int(kpos.min()), max=int(kpos.max())),
+               wall_min=(time.time() - t0) / 60, provenance=provenance(sys.argv, a.workers))
+    _atomic_json(os.path.join(a.out, 'gate.json'), res)
+    print(f"GATE {'PASSED' if res['passed'] else 'FAILED'}: best READ d=0 {best:.3f} "
+          f"(threshold {a.threshold}, chance {1 / a.keys:.2f}, n_test {res['n_test']})",
+          flush=True)
+
+
+# ═════════════════════════════════════════════════════════════════
 #  report
 # ═════════════════════════════════════════════════════════════════
 
@@ -607,10 +823,35 @@ def main():
     t.add_argument('--patience', type=int, default=15)
     t.add_argument('--sched', choices=['const', 'cosine'], default='const')
     t.add_argument('--seed', type=int, default=0)
+    g = sub.add_parser('gate')
+    g.add_argument('--out', required=True)
+    g.add_argument('--episodes', type=int, default=1000)
+    g.add_argument('--keys', type=int, default=10)
+    g.add_argument('--chunk', type=int, default=64)
+    g.add_argument('--layer', type=int, default=4)
+    g.add_argument('--channels', type=int, default=64)
+    g.add_argument('--pool', type=int, default=200)
+    g.add_argument('--seed', type=int, default=0)
+    g.add_argument('--variants', default='FROZEN,STP')
+    g.add_argument('--n-res', type=int, default=300)
+    g.add_argument('--bias', type=float, default=18.0)
+    g.add_argument('--gain', type=float, default=16.0)
+    g.add_argument('--token-steps', type=int, default=20)
+    g.add_argument('--lobe-seed', type=int, default=0)
+    g.add_argument('--calib-n', type=int, default=6)
+    g.add_argument('--threshold', type=float, default=0.7)
+    g.add_argument('--workers', type=int, default=4)
+    g.add_argument('--engine', choices=['cpu', 'gpu'], default='cpu',
+                   help='gpu: batched lobe engine (lobe_gpu.py); FROZEN/STP only')
+    g.add_argument('--batch', type=int, default=1000, help='episodes per GPU batch')
+    g.add_argument('--calib-tokens', type=int, default=0,
+                   help='GPU rate matching: tokens per sequence (0 = enough for >= 600 ms)')
+    g.add_argument('--calib-batch', type=int, default=64, help='GPU rate matching: sequences')
     r = sub.add_parser('report')
     r.add_argument('--out', required=True)
     a = ap.parse_args()
-    {'prepare': prepare, 'simulate': simulate, 'train': train, 'report': report}[a.stage](a)
+    {'prepare': prepare, 'simulate': simulate, 'train': train, 'report': report,
+     'gate': gate}[a.stage](a)
 
 
 if __name__ == '__main__':
