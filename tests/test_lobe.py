@@ -77,6 +77,32 @@ def test_frozen_weights_never_change():
         assert torch.equal(W0, lobe.weights()), f"weights changed at weight_scale={scale}"
 
 
+def test_wiring_never_changes():
+    """No synapse is ever formed or removed in a lobe. Regression: BrainNet's
+    growth cone sweeps at step 0 (step_i % seek_interval == 0) and used to wire
+    together every pair of neurons that fired on that first step. The negative
+    control shows the test catches that: with the library's default threshold
+    the same input does grow synapses."""
+    for name in ('FROZEN', 'STP'):
+        for threshold, should_change in ((None, False), (0.35, True)):
+            cfg = LobeConfig(**SMALL, **VARIANTS[name], bias=18.0, gain=40.0,
+                             weight_scale=4.0 if name == 'STP' else 1.0)
+            lobe = Lobe(cfg)
+            if threshold is not None:                    # negative control: old behaviour
+                lobe.brain.params.seek_corr_threshold = threshold
+            m0 = lobe.brain.synapses.mask.clone()
+            torch.manual_seed(0)
+            s, _ = lobe.brain.step(lobe.encode(_zs(1)[0]), dt=cfg.dt)   # step 0
+            assert int(s.sum()) > 1, "test needs several neurons firing on step 0"
+            for z in _zs(2):
+                lobe.write(z)
+            changed = int((m0 != lobe.brain.synapses.mask).sum())
+            if should_change:
+                assert changed > 0, f"{name}: negative control grew no synapses"
+            else:
+                assert changed == 0, f"{name}: {changed} synapses changed"
+
+
 def test_mechanisms_leave_their_trace():
     """STDP moves weights; STP moves facilitation; FROZEN moves neither."""
     for name, flags in VARIANTS.items():
@@ -124,6 +150,30 @@ def test_read_matches_a_real_presentation():
     torch.set_rng_state(rng)
     direct = a._run(a.encode(cue), cfg.read_steps, record=True)[a.res].numpy()
     assert np.array_equal(via_read, direct)
+
+
+def test_sequence_write_and_read():
+    """write_seq of one item for write_steps equals write(); read_seq never
+    disturbs the lobe and returns the counts a real presentation would."""
+    cfg = LobeConfig(**SMALL, **VARIANTS['STDP'], seed=7, token_steps=40)   # = write_steps
+    z = _zs(1, seed=3)[0]
+    a, b = Lobe(cfg), Lobe(cfg)
+    torch.manual_seed(0); ca = a.write(z)
+    torch.manual_seed(0); cb = b.write_seq(z[None])
+    assert cb.shape == (1, 60) and np.array_equal(ca, cb[0])
+    assert _equal(_state(a), _state(b)), "write_seq([z]) diverged from write(z)"
+
+    seq, cue = np.stack(_zs(5, seed=4)), np.stack(_zs(3, seed=5))
+    c = Lobe(cfg); torch.manual_seed(1)
+    per_token = c.write_seq(seq)
+    assert per_token.shape == (5, 60)
+    before = _state(c)
+    got = c.read_seq(cue)
+    assert _equal(before, _state(c)), "read_seq changed the lobe"
+    rng = torch.get_rng_state()
+    direct = sum(c._run(c.encode(z), cfg.token_steps, record=True) for z in cue)[c.res].numpy()
+    torch.set_rng_state(rng)
+    assert np.array_equal(got, direct), "read_seq differs from presenting the cue"
 
 
 def test_deterministic_given_seed():

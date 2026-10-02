@@ -76,6 +76,7 @@ class LobeConfig:
     write_steps  : int   = 40      # stimulus per chunk (20 ms)
     gap_steps    : int   = 20      # silence after each chunk (10 ms)
     read_steps   : int   = 40      # cue presentation during a read (20 ms)
+    token_steps  : int   = 20      # per-item presentation in sequence writes/reads (10 ms)
     stdp         : bool  = False   # pair-based STDP on every synapse
     stp          : bool  = False   # Tsodyks–Markram short-term plasticity (facilitation)
     homeostasis  : bool  = False   # synaptic scaling toward target_hz
@@ -125,7 +126,13 @@ def build_lobe(cfg: LobeConfig) -> BrainNet:
         homeo_interval=500, homeo_eta=0.01,
         enable_istdp=cfg.istdp, eta_istdp=0.001 * s, rho_target=cfg.target_hz,
         inhibitory_fraction=cfg.inh_frac,
-        seek_interval=10 ** 9, prune_interval=10 ** 9,   # no structural plasticity
+        # No structural plasticity. A huge seek_interval alone is NOT enough:
+        # BrainNet.step sweeps whenever step_i % seek_interval == 0, i.e. also at
+        # step 0, when the spike history holds one column, so every pair of
+        # neurons that fired on that first step looks perfectly correlated and
+        # gets wired together (~870 synapses per episode with a near-threshold
+        # input code). A correlation threshold above 1 can never be crossed.
+        seek_interval=10 ** 9, prune_interval=10 ** 9, seek_corr_threshold=2.0,
     )
     brain = BrainNet(N=cfg.N, params=p, device=torch.device('cpu'), seed=cfg.seed)
     rng = np.random.default_rng(cfg.seed)
@@ -202,6 +209,18 @@ class Lobe:
         self.n_written += 1
         return counts[self.res].numpy()
 
+    def write_seq(self, Z: np.ndarray, steps: Optional[int] = None) -> np.ndarray:
+        """Present a SEQUENCE of host vectors (e.g. one per token) back to back,
+        each for `steps` (default cfg.token_steps), then the usual silent gap.
+        Returns [len(Z), n_res] reservoir spike counts, one row per item."""
+        steps = steps or self.cfg.token_steps
+        out = np.zeros((len(Z), self.cfg.n_res), np.float32)
+        for i, z in enumerate(Z):
+            out[i] = self._run(self.encode(z), steps, record=True)[self.res].numpy()
+        self._run(None, self.cfg.gap_steps)
+        self.n_written += 1
+        return out
+
     def _copy(self) -> 'Lobe':
         # brain._log is an append-only metrics log nothing in the simulation
         # reads; copying it would make every read cost O(steps so far).
@@ -218,6 +237,17 @@ class Lobe:
                                 steps or self.cfg.read_steps, record=True)
         return counts[self.res].numpy()
 
+    def read_seq(self, Z: np.ndarray, steps: Optional[int] = None) -> np.ndarray:
+        """Non-interfering read of a cue SEQUENCE (each item `steps`, plus
+        cfg.ping): reservoir spike counts summed over the whole cue."""
+        steps = steps or self.cfg.token_steps
+        with rng_isolated():
+            probe = self._copy()
+            tot = torch.zeros(self.cfg.N)
+            for z in Z:
+                tot += probe._run(probe.encode(z, self.cfg.ping), steps, record=True)
+        return tot[self.res].numpy()
+
     # ── introspection ───────────────────────────────────────────
     def weights(self) -> torch.Tensor:
         return self.brain.synapses.W.clone()      # re-read: plasticity rebinds W
@@ -231,12 +261,18 @@ class Lobe:
 
 
 def write_rate_hz(cfg: LobeConfig, zs: Sequence[np.ndarray], mu, sd) -> float:
-    """Mean reservoir firing rate (Hz) during the write window, over chunks zs."""
+    """Mean reservoir firing rate (Hz) while writing `zs`. Each item is one
+    vector (a chunk, via write) or a 2-D array (a sequence, via write_seq)."""
     lobe = Lobe(cfg, mu, sd)
-    tot = 0.0
+    spikes, secs = 0.0, 0.0
     for z in zs:
-        tot += float(lobe.write(z).mean())
-    return tot / len(zs) / (cfg.write_steps * cfg.dt)
+        if np.ndim(z) == 2:
+            spikes += float(lobe.write_seq(z).sum(0).mean())
+            secs += len(z) * cfg.token_steps * cfg.dt
+        else:
+            spikes += float(lobe.write(z).mean())
+            secs += cfg.write_steps * cfg.dt
+    return spikes / secs
 
 
 def calibrate_scale(cfg: LobeConfig, zs: Sequence[np.ndarray], mu, sd,
