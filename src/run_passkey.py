@@ -563,7 +563,10 @@ def _esn_tokens(Z, Zq, mu, sd, n_res, seed, leak, k_in=12, k_res=10, rho=0.95, i
     return F
 
 
-def _gpu_gate_variant(cfg, Z, Zq, kpos, mu, sd, batch, seed, offsets=()):
+HIDDEN = ('stp_u', 'stp_x', 'w_adapt', 'V', 'g_e', 'g_i')
+
+
+def _gpu_gate_variant(cfg, Z, Zq, kpos, mu, sd, batch, seed, offsets=(), hidden=False):
     """Run every episode of one lobe variant on the batched GPU engine.
     Returns ENC, END, READ [E, n_res], per-episode write rates, and DEC
     [E, len(offsets), n_res]: counts over the 2 tokens starting k tokens after
@@ -572,6 +575,7 @@ def _gpu_gate_variant(cfg, Z, Zq, kpos, mu, sd, batch, seed, offsets=()):
     E = len(Z)
     ENC, END, READ = (np.zeros((E, cfg.n_res), np.float32) for _ in range(3))
     DEC = np.full((E, len(offsets), cfg.n_res), np.nan, np.float32)
+    HID = {k: np.zeros((E, cfg.n_res), np.float32) for k in HIDDEN} if hidden else None
     rates = np.zeros(E)
     with _quiet():
         tmpl = Lobe(cfg, mu, sd)
@@ -579,6 +583,9 @@ def _gpu_gate_variant(cfg, Z, Zq, kpos, mu, sd, batch, seed, offsets=()):
         idx = np.arange(i0, min(E, i0 + batch))
         bl = BatchedLobe(tmpl, batch=len(idx), device='cuda', seed=seed * 100_003 + i0)
         C = bl.write_seq(Z[idx])                                       # [b, L, n_res]
+        if hidden:            # end-of-chunk hidden state of the reservoir (after the gap)
+            for k in HIDDEN:
+                HID[k][idx] = getattr(bl, k)[:, bl.res].float().cpu().numpy()
         R = bl.read_seq(Zq)
         C = C.cpu().numpy()
         for j, e in enumerate(idx):
@@ -590,7 +597,7 @@ def _gpu_gate_variant(cfg, Z, Zq, kpos, mu, sd, batch, seed, offsets=()):
         END[idx] = C[:, -4:].sum(1)
         READ[idx] = R.cpu().numpy()
         rates[idx] = C.sum(1).mean(1) / (C.shape[1] * cfg.token_steps * cfg.dt)
-    return ENC, END, READ, rates, DEC
+    return ENC, END, READ, rates, DEC, HID
 
 
 def _gpu_rate(cfg, Zc, mu, sd):
@@ -696,9 +703,9 @@ def gate(a):
                 print(f"  {v}: {calib_info[v]['field']} {scale:.3f} -> "
                       f"{calib_info[v]['rate_hz']:.1f} Hz (target {target:.1f}, "
                       f"{'bracketed' if bracketed else 'NOT bracketed: closest end'})", flush=True)
-            ENC, END, READ, rates, DEC = _gpu_gate_variant(cfg, Z, Zq, kpos, mu, sd, a.batch,
-                                                           a.seed + 7 * len(res['lobes']) + 1,
-                                                           offsets)
+            ENC, END, READ, rates, DEC, HID = _gpu_gate_variant(
+                cfg, Z, Zq, kpos, mu, sd, a.batch, a.seed + 7 * len(res['lobes']) + 1,
+                offsets, hidden=a.hidden_probe)
         else:
             with _quiet():
                 torch.manual_seed(0)
@@ -731,8 +738,14 @@ def gate(a):
                                      ms_after_digit=k * a.token_steps * base.dt * 1000)
             print(f"  {v} forgetting curve (tokens after digit: acc): " +
                   ' '.join(f"{k}:{d['acc']:.2f}" for k, d in decay.items()), flush=True)
+        hidden_acc = None
+        if a.engine == 'gpu' and a.hidden_probe:
+            hidden_acc = {k: probe(H) for k, H in HID.items()}
+            hidden_acc['all'] = probe(np.concatenate([HID[k] for k in HIDDEN], 1))
+            print(f"  {v} key from HIDDEN state at end of chunk: " +
+                  ' '.join(f"{k}:{x:.2f}" for k, x in hidden_acc.items()), flush=True)
         r = dict(encode_at_key=probe(ENC), end_of_chunk=probe(END), read_d0=probe(READ),
-                 decay=decay,
+                 decay=decay, hidden_state_end_of_chunk=hidden_acc,
                  write_rate_hz=float(rates.mean()), weight_scale=cfg.weight_scale,
                  rec_scale=cfg.rec_scale, stp_scope=cfg.stp_scope,
                  calibration=calib_info.get(v),
@@ -884,6 +897,9 @@ def main():
     g.add_argument('--calib-tokens', type=int, default=0,
                    help='GPU rate matching: tokens per sequence (0 = enough for >= 600 ms)')
     g.add_argument('--calib-batch', type=int, default=64, help='GPU rate matching: sequences')
+    g.add_argument('--hidden-probe', action='store_true',
+                   help='GPU only: also probe the key from the reservoir hidden state '
+                        '(STP u/x, adaptation, V, synaptic currents) at the end of the chunk')
     g.add_argument('--decay-offsets', default='',
                    help="GPU only: e.g. '0,1,2,4,8,16' = also probe 2-token windows that "
                         "many tokens after the digit (within-chunk forgetting curve)")
