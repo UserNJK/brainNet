@@ -34,6 +34,8 @@ Ridge-probe accuracy of the passkey (10 keys, chance 0.10) from the lobe's reser
 | gate_gpu_stpres/t500ms | STP_RES | 500 | gpu | no | 1000 (200) | 1.000 | 0.060 | 0.110 | 99.0 | 1.00 (17.02) |
 | gate | FROZEN | 10 | cpu | yes | 1000 (200) | 0.135 | 0.090 | 0.070 | 107.8 | 1.00 (1.00) |
 | gate_50ms | FROZEN | 50 | cpu | yes | 600 (120) | 0.417 | 0.100 | 0.125 | 106.6 | 1.00 (1.00) |
+| gate_100ms | FROZEN | 100 | cpu | yes | 400 (80) | 0.588 | 0.113 | 0.050 | 106.4 | 1.00 (1.00) |
+| gate_200ms | FROZEN | 200 | cpu | yes | 300 (60) | 0.833 | 0.117 | 0.033 | 106.4 | 1.00 (1.00) |
 | gate | STP | 10 | cpu | yes | 1000 (200) | 0.100 | 0.130 | 0.115 | 113.0 | 98.90 (1.00) |
 
 Analog references (same token stream, no spikes):
@@ -41,6 +43,8 @@ Analog references (same token stream, no spikes):
 | run | key-token vector | chunk mean | ESN leak 0.1 | ESN leak 0.03 |
 |---|---|---|---|---|
 | gate | 1.000 | 0.995 | 0.990 | 1.000 |
+| gate_100ms | 1.000 | 0.988 | 0.938 | 1.000 |
+| gate_200ms | 1.000 | 0.983 | 0.900 | 1.000 |
 | gate_50ms | 1.000 | 0.992 | 1.000 | 1.000 |
 | gate_gpu/t100ms | 1.000 | 0.995 | 0.990 | 1.000 |
 | gate_gpu/t10ms | 1.000 | 0.995 | 0.990 | 1.000 |
