@@ -753,8 +753,16 @@ def gate(a):
                            F[sp['test']], y[sp['test']], a.keys)[0]
 
     stdz = (Z - mu) / sd
+    # Where the oracle's quiet phase starts: after the whole key sentence
+    # ('sentence_end', the original), or right after the digit's LAST appearance
+    # ('last_digit') -- the key template repeats the digit, and the forgetting
+    # curve shows the trace is overwritten within 2-3 tokens, so only the latter
+    # tests silence immediately after the key.
+    klast = np.array([int(np.where(T['key_ids'][e] == T['key_tok'][y[e]])[0][-1])
+                      for e in range(len(y))])
+    oracle_end = T['key_end'] if a.oracle_from == 'sentence_end' else klast + 1
     # per-token input gain [E, L] (None = every token at gain 1, the original path)
-    drive, nov = build_drive(a.drive_mode, Z.shape[:2], T['key_end'], a.quiet, stdz,
+    drive, nov = build_drive(a.drive_mode, Z.shape[:2], oracle_end, a.quiet, stdz,
                              a.novelty_alpha, a.novelty_floor)
     ar = np.arange(len(y))
     novelty = None
@@ -897,7 +905,7 @@ def gate(a):
                            gain=a.gain, token_steps=a.token_steps, n_res=a.n_res,
                            token_ms=a.token_steps * base.dt * 1000, engine=a.engine,
                            lobe_growth_at_step0=False,
-                           drive_mode=a.drive_mode, quiet=a.quiet,
+                           drive_mode=a.drive_mode, quiet=a.quiet, oracle_from=a.oracle_from,
                            # oracle uses the key position: a diagnostic, not a mechanism
                            oracle_diagnostic=a.drive_mode == 'oracle',
                            novelty_alpha=a.novelty_alpha, novelty_floor=a.novelty_floor,
@@ -909,8 +917,10 @@ def gate(a):
         res['novelty'] = novelty
     if a.drive_mode == 'oracle':
         res['config']['drive_note'] = ("ORACLE DIAGNOSTIC: the gain uses the key position "
-                                       "(key_end); it bounds a perfect salience signal and is "
-                                       "not a mechanism")
+                                       f"(quiet from {a.oracle_from}); it bounds a perfect "
+                                       "salience signal and is not a mechanism")
+        res['config']['quiet_tokens_per_episode'] = float((np.arange(Z.shape[1])[None, :]
+                                                           >= np.asarray(oracle_end)[:, None]).sum(1).mean())
     _atomic_json(os.path.join(a.out, 'gate.json'), res)
     print(f"GATE {'PASSED' if res['passed'] else 'FAILED'}: best READ d=0 {best:.3f} "
           f"(threshold {a.threshold}, chance {1 / a.keys:.2f}, n_test {res['n_test']})",
@@ -1054,6 +1064,9 @@ def main():
                         'full = gain 1 (unmodified); oracle = 1 before the key sentence ends, '
                         '--quiet after (ORACLE DIAGNOSTIC: uses the key position); '
                         'uniform = --quiet everywhere; novelty = from the token stream (no labels)')
+    g.add_argument('--oracle-from', choices=['sentence_end', 'last_digit'], default='sentence_end',
+                   help="oracle quiet phase starts after the key sentence (default) or right after "
+                        "the digit's last appearance")
     g.add_argument('--quiet', type=float, default=1.0,
                    help='gain Q of the quiet tokens (--drive-mode oracle / uniform)')
     g.add_argument('--novelty-alpha', type=float, default=0.3,
