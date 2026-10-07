@@ -1,0 +1,248 @@
+{
+ "references": {
+  "key_token_vector": 1.0,
+  "chunk_mean_vector": 0.995,
+  "esn_tokens_leak0.1": 0.99,
+  "esn_tokens_leak0.03": 1.0
+ },
+ "lobes": {
+  "FROZEN": {
+   "encode_at_key": 0.89,
+   "end_of_chunk": 0.11,
+   "read_d0": 0.08,
+   "decay": {
+    "0": {
+     "acc": 0.96,
+     "n_test": 200,
+     "ms_after_digit": 0.0
+    },
+    "1": {
+     "acc": 0.57,
+     "n_test": 200,
+     "ms_after_digit": 100.0
+    },
+    "2": {
+     "acc": 0.235,
+     "n_test": 200,
+     "ms_after_digit": 200.0
+    },
+    "3": {
+     "acc": 0.165,
+     "n_test": 200,
+     "ms_after_digit": 300.0
+    },
+    "4": {
+     "acc": 0.98,
+     "n_test": 200,
+     "ms_after_digit": 400.0
+    },
+    "6": {
+     "acc": 0.39,
+     "n_test": 200,
+     "ms_after_digit": 600.0
+    },
+    "8": {
+     "acc": 0.12,
+     "n_test": 200,
+     "ms_after_digit": 800.0
+    },
+    "12": {
+     "acc": 0.10215053763440861,
+     "n_test": 186,
+     "ms_after_digit": 1200.0
+    },
+    "16": {
+     "acc": 0.1,
+     "n_test": 160,
+     "ms_after_digit": 1600.0
+    }
+   },
+   "hidden_state_end_of_chunk": {
+    "stp_u": 0.065,
+    "stp_x": 0.115,
+    "w_adapt": 0.12,
+    "V": 0.115,
+    "g_e": 0.115,
+    "g_i": 0.11,
+    "all": 0.14
+   },
+   "write_rate_hz": 75.18271416091919,
+   "weight_scale": 1.0,
+   "rec_scale": 1.0,
+   "stp_scope": "all",
+   "calibration": null,
+   "target_rate_hz": null,
+   "wall_min": 0.7585521737734476
+  },
+  "STP_RES": {
+   "encode_at_key": 0.915,
+   "end_of_chunk": 0.105,
+   "read_d0": 0.1,
+   "decay": {
+    "0": {
+     "acc": 0.955,
+     "n_test": 200,
+     "ms_after_digit": 0.0
+    },
+    "1": {
+     "acc": 0.535,
+     "n_test": 200,
+     "ms_after_digit": 100.0
+    },
+    "2": {
+     "acc": 0.235,
+     "n_test": 200,
+     "ms_after_digit": 200.0
+    },
+    "3": {
+     "acc": 0.135,
+     "n_test": 200,
+     "ms_after_digit": 300.0
+    },
+    "4": {
+     "acc": 0.945,
+     "n_test": 200,
+     "ms_after_digit": 400.0
+    },
+    "6": {
+     "acc": 0.39,
+     "n_test": 200,
+     "ms_after_digit": 600.0
+    },
+    "8": {
+     "acc": 0.11,
+     "n_test": 200,
+     "ms_after_digit": 800.0
+    },
+    "12": {
+     "acc": 0.06989247311827956,
+     "n_test": 186,
+     "ms_after_digit": 1200.0
+    },
+    "16": {
+     "acc": 0.10625,
+     "n_test": 160,
+     "ms_after_digit": 1600.0
+    }
+   },
+   "hidden_state_end_of_chunk": {
+    "stp_u": 0.09,
+    "stp_x": 0.08,
+    "w_adapt": 0.06,
+    "V": 0.095,
+    "g_e": 0.11,
+    "g_i": 0.09,
+    "all": 0.11
+   },
+   "write_rate_hz": 78.4508129310608,
+   "weight_scale": 1.0,
+   "rec_scale": 15.17,
+   "stp_scope": "reservoir",
+   "calibration": {
+    "field": "rec_scale",
+    "scale": 15.17,
+    "fixed": true
+   },
+   "target_rate_hz": null,
+   "wall_min": 1.120890728632609
+  }
+ },
+ "passed": false,
+ "threshold": 0.7,
+ "best_read_d0": 0.1,
+ "chance": 0.1,
+ "n_test": 200,
+ "episodes": 1000,
+ "config": {
+  "chunk": 64,
+  "layer": 4,
+  "channels": 64,
+  "bias": 18.0,
+  "gain": 16.0,
+  "token_steps": 200,
+  "n_res": 300,
+  "token_ms": 100.0,
+  "engine": "gpu",
+  "lobe_growth_at_step0": false,
+  "drive_mode": "oracle",
+  "quiet": 0.0,
+  "oracle_diagnostic": true,
+  "novelty_alpha": 0.3,
+  "novelty_floor": 0.1,
+  "fixed_scale": {
+   "STP_RES": 15.17
+  },
+  "mean_q": 0.7735781073570251,
+  "drive_note": "ORACLE DIAGNOSTIC: the gain uses the key position (key_end); it bounds a perfect salience signal and is not a mechanism"
+ },
+ "key_position": {
+  "min": 25,
+  "max": 52
+ },
+ "wall_min": 2.4620026389757794,
+ "provenance": {
+  "argv": [
+   "src/run_passkey.py",
+   "gate",
+   "--engine",
+   "gpu",
+   "--episodes",
+   "1000",
+   "--variants",
+   "FROZEN,STP_RES",
+   "--token-steps",
+   "200",
+   "--n-res",
+   "300",
+   "--fixed-scale",
+   "STP_RES=15.17",
+   "--decay-offsets",
+   "0,1,2,3,4,6,8,12,16",
+   "--hidden-probe",
+   "--out",
+   "docs/passkey/gate_gpu_quiet/oracle_q000",
+   "--drive-mode",
+   "oracle",
+   "--quiet",
+   "0"
+  ],
+  "cwd": "D:\\Projects\\itsAlive\\ohToBeAlive",
+  "python": "3.10.14",
+  "platform": "Windows-10-10.0.26220-SP0",
+  "torch": "2.6.0+cu124",
+  "numpy": "2.2.6",
+  "matplotlib": "3.10.9",
+  "git_sha": "291108d9c5625efe0fdd5f0b1e35ee63e3594c38",
+  "git_dirty": true,
+  "git_dirty_files": [
+   "M src/lobe.py",
+   " M src/lobe_gpu.py",
+   " M src/run_passkey.py",
+   " M tests/test_lobe.py",
+   " M tests/test_lobe_gpu.py"
+  ],
+  "src_sha256": {
+   "__init__.py": "c57dc4428a0016234eedf18335111daea88935d16ffe992b20e571f4291f7457",
+   "agents.py": "0a2a26718eda7ef1807165592a75e8b6d917565d8a802aa59e7a85599f2695e3",
+   "awareness_battery.py": "146a7f870a8a92e9068b9ad3cb2758b9cf5d4965824ea60cb0bbfc0a3f201e67",
+   "cli.py": "c5d2f402ee50b425fcc11b8383a25c11b682500fec89ec75f7ea2ef78805b103",
+   "closed_loop.py": "59b755b06b70d752dd9a379e1bd04e5d18d2c8870f0b5a34d397cec09c6d66cb",
+   "core.py": "8df3101910f1e82175480cc4b047eabe78c424815b745638326b0cc3f2eee8ab",
+   "cortex.py": "c63ef735121b3ba99894668fbb2112f6167907f3f2eee9077e2ddada1b11f5f2",
+   "desire_battery.py": "ae32bfa91e41d43cd3479b9d7ed033e2812a8b36937cd7e4d30232f70e02a267",
+   "lobe.py": "95365934735ae2f344d784355e30858fe37ace944f56e8a02703110a8b692b2e",
+   "lobe_gpu.py": "2bb49ebdd5eec82886e8ebb48450b3a80cc3061f9c83a159d6feaf370301c4f2",
+   "neurochemistry.py": "81afbbfc0b3be57db7f70f6fc8506a340cf499db6036372ece1cd9e7bf70995d",
+   "pattern_battery.py": "c4ca6ec2c46d88eabdc0231ccaaa59e426fdb9da254f2662bfe3a16c1a7a0b4a",
+   "run_agent_demo.py": "d65ddf802360e93555ddb874e43449ad5d31ef17973f9b5bc8d8f02708b156cb",
+   "run_desire_study.py": "1349292144ae5717401e20b08a3f4f7b15c6df39cc225e4e6ed2d8ec9f0663cf",
+   "run_lr_sweep.py": "9ea8da1110ff376deaef97cbad654c886aa0229aef2b46d46674e58eed0cec09",
+   "run_passkey.py": "96ebaf2c546268427dded6674998d199b4e43cba7b800c2b4063ce03264fa952",
+   "run_pattern_study.py": "6eb3818f465febcae49f91e9599862e48d95770f76838f5a410ee8722a7cf32c",
+   "sparse_synapses.py": "13007557705fb529f6a6f05ab659f079728da1e2e40ac4007fff3933e40d71e1"
+  },
+  "cpu_count": 8,
+  "workers": 4,
+  "torch_threads_per_worker": 1
+ }
+}

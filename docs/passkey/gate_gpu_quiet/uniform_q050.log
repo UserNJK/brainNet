@@ -1,0 +1,11 @@
+Loading weights:   0%|          | 0/148 [00:00<?, ?it/s]Loading weights:   3%|▎         | 4/148 [00:00<00:08, 16.41it/s]Loading weights: 100%|██████████| 148/148 [00:00<00:00, 554.35it/s]
+drive mode uniform: mean q 0.500
+references (ridge probe, test): {'key_token_vector': 1.0, 'chunk_mean_vector': 0.995, 'esn_tokens_leak0.1': 0.99, 'esn_tokens_leak0.03': 1.0}
+  FROZEN forgetting curve (tokens after digit: acc): 0:0.94 1:0.59 2:0.18 3:0.14 4:0.95 6:0.40 8:0.13 12:0.07 16:0.08
+  FROZEN key from HIDDEN state at end of chunk: stp_u:0.07 stp_x:0.12 w_adapt:0.10 V:0.10 g_e:0.09 g_i:0.11 all:0.12
+FROZEN: key at the digit 0.850 | end of chunk 0.105 | READ d=0 0.095 | 70.9 Hz, scale 1.00, rec 1.00 | 0.8 min
+  STP_RES: rec_scale fixed at 15.170 (no calibration)
+  STP_RES forgetting curve (tokens after digit: acc): 0:0.94 1:0.57 2:0.21 3:0.18 4:0.92 6:0.35 8:0.15 12:0.12 16:0.11
+  STP_RES key from HIDDEN state at end of chunk: stp_u:0.14 stp_x:0.10 w_adapt:0.10 V:0.10 g_e:0.07 g_i:0.09 all:0.07
+STP_RES: key at the digit 0.870 | end of chunk 0.125 | READ d=0 0.085 | 68.2 Hz, scale 1.00, rec 15.17 | 1.1 min
+GATE FAILED: best READ d=0 0.095 (threshold 0.7, chance 0.10, n_test 200)

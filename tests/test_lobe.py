@@ -203,6 +203,64 @@ def test_sequence_write_and_read():
     assert np.array_equal(got, direct), "read_seq differs from presenting the cue"
 
 
+DRIVE = dict(SMALL, bias=18.0, gain=16.0, token_steps=10)     # near-threshold, spikes at gain 1
+
+
+def test_write_seq_drive_of_ones_is_the_plain_path():
+    """drive=None is the unmodified path, and a drive of all ones changes nothing:
+    identical counts and a bit-identical state afterwards (x1.0 is exact)."""
+    for name, scale in (('FROZEN', 1.0), ('STP', 4.0)):
+        cfg = LobeConfig(**DRIVE, **VARIANTS[name], weight_scale=scale, seed=6)
+        seq = np.stack(_zs(5, seed=3))
+        a, b = Lobe(cfg), Lobe(cfg)
+        torch.manual_seed(2); ca = a.write_seq(seq)
+        torch.manual_seed(2); cb = b.write_seq(seq, drive=np.ones(5))
+        assert ca.sum() > 0, f"{name}: no spikes, test is vacuous"
+        assert np.array_equal(ca, cb), f"{name}: drive of ones changed the counts"
+        assert _equal(_state(a), _state(b)), f"{name}: drive of ones changed the state"
+        c = Lobe(cfg)
+        torch.manual_seed(2); cc = c.write_seq(seq, drive=0.5 * np.ones(5))
+        assert not np.array_equal(ca, cc), f"{name}: halving the drive changed nothing"
+
+
+def test_write_seq_drive_scales_the_sensory_current():
+    """Item t is presented as drive[t] * encode(z_t): drive 0 gives the sensory
+    sheet no input current at all, and the sheet then fires at noise level only."""
+    cfg = LobeConfig(**DRIVE, seed=1)
+    lobe = Lobe(cfg)
+    seq, dr = np.stack(_zs(4, seed=8)), np.array([1.0, 0.0, 0.5, 2.0], np.float32)
+    seen = []
+    orig = lobe._run
+
+    def spy(I, steps, record=False):
+        seen.append(None if I is None else I.clone())
+        return orig(I, steps, record)
+    lobe._run = spy
+    torch.manual_seed(0)
+    lobe.write_seq(seq, drive=dr)
+    assert len(seen) == 5 and seen[4] is None, "expected 4 items then the silent gap"
+    for t in range(4):
+        assert torch.equal(seen[t], lobe.encode(seq[t]) * float(dr[t])), f"item {t}: wrong current"
+        assert not seen[t][2 * cfg.n_channels:].any(), "reservoir neurons must get no input"
+    assert not seen[1].any(), "drive 0 must leave no input current"
+    assert seen[0].any() and seen[3].any()
+    # dynamics: a silent item leaves the sensory sheet at noise level
+    torch.manual_seed(1); full = orig(lobe.encode(seq[0]), 10, record=True)[:cfg.n_sensory].sum()
+    torch.manual_seed(1); none = orig(seen[1], 10, record=True)[:cfg.n_sensory].sum()
+    assert full > 20 and none <= 0.05 * full, f"sensory spikes: {int(full)} at gain 1, {int(none)} at 0"
+
+
+def test_write_seq_drive_is_validated():
+    lobe = Lobe(LobeConfig(**DRIVE))
+    seq = np.stack(_zs(3))
+    for bad in (np.ones(2), np.ones((3, 1)), np.array([1.0, -0.1, 1.0]), np.array([1.0, np.nan, 1.0])):
+        try:
+            lobe.write_seq(seq, drive=bad)
+        except ValueError:
+            continue
+        raise AssertionError(f"drive {bad.tolist()} should be refused")
+
+
 def test_deterministic_given_seed():
     cfg = LobeConfig(**SMALL, **VARIANTS['STDP'], seed=11)
     outs = []

@@ -101,12 +101,15 @@ def make_text(tok, n_ep, n_keys, L, dmax, n_pool, seed):
         ks = tok.encode(KEY_TMPL.format(k=k))
         pre = int(rng.integers(0, L - len(head) - len(ks)))   # key position varies
         t = head + filler(pre) + ks
-        return (t + filler(L - len(t)))[:L]
+        # also the index just after the key sentence's last token (< L by construction)
+        return (t + filler(L - len(t)))[:L], len(t)
 
     keys = np.arange(n_ep) % n_keys
     rng.shuffle(keys)
+    chunks = [key_chunk(k) for k in keys]
     return dict(keys=keys.astype(np.int64),
-                key_ids=np.array([key_chunk(k) for k in keys], np.int64),
+                key_ids=np.array([c for c, _ in chunks], np.int64),
+                key_end=np.array([e for _, e in chunks], np.int64),
                 pool_ids=np.array([filler(L) for _ in range(n_pool)], np.int64),
                 fill_idx=rng.integers(0, n_pool, size=(n_ep, dmax)).astype(np.int64),
                 query_ids=np.array(tok.encode(QUERY), np.int64),
@@ -520,6 +523,84 @@ def token_states(model, ids, layer, device, batch=64):
     return np.concatenate(out)
 
 
+# ── quieter input: a per-token gain on the sensory sheet (writes only) ──────
+# Top-down / attentional gain control of the input: token t's input current is
+# scaled by q_t, so ordinary tokens can overwrite the lobe less. Reads (the
+# question cue) always run at q = 1, acting as a ping.
+DRIVE_MODES = ('full', 'oracle', 'uniform', 'novelty')
+
+
+def novelty_gate(Xstd, alpha=0.3, floor=0.1, lo=None, hi=None):
+    """Novelty-driven input gain from the standardised token vectors Xstd
+    ([E, L, K], or [L, K] for one sequence). A running mean m_t of the stream
+    (m_0 = 0, m_t = (1-alpha) m_{t-1} + alpha x_t) is the 'expected' token;
+    d_t = ||x_t - m_{t-1}|| / sqrt(K) is how far token t is from it, and
+    q_t = clip((d_t - lo) / (hi - lo), floor, 1). lo, hi default to the 50th and
+    95th percentiles of d over ALL tokens of ALL sequences (unlabelled
+    statistics: no key information). Returns (q, d, lo, hi), q and d shaped
+    like Xstd without its last axis."""
+    X = np.asarray(Xstd, np.float64)
+    single = X.ndim == 2
+    if single:
+        X = X[None]
+    E, L, K = X.shape
+    d = np.zeros((E, L))
+    m = np.zeros((E, K))
+    for t in range(L):
+        d[:, t] = np.linalg.norm(X[:, t] - m, axis=1) / np.sqrt(K)
+        m = (1 - alpha) * m + alpha * X[:, t]
+    p_lo, p_hi = (float(v) for v in np.percentile(d, [50, 95]))
+    lo, hi = (p_lo if lo is None else float(lo)), (p_hi if hi is None else float(hi))
+    q = np.clip((d - lo) / max(hi - lo, 1e-12), floor, 1.0)
+    return (q[0], d[0], lo, hi) if single else (q, d, lo, hi)
+
+
+def build_drive(mode, shape, key_end=None, quiet=1.0, Xstd=None, alpha=0.3, floor=0.1):
+    """Per-episode, per-token input gain for the gate. shape = (E, L).
+    full    -> None: the unmodified write path (every token at gain 1)
+    oracle  -> q = 1 for t < key_end, `quiet` for t >= key_end. ORACLE
+               DIAGNOSTIC: it uses the key position, so it bounds what a perfect
+               salience signal could do; it is not a mechanism
+    uniform -> q = `quiet` for every token
+    novelty -> novelty_gate(Xstd, alpha, floor)
+    Returns (drive [E, L] float32 or None, novelty details dict: d, lo, hi)."""
+    E, L = shape
+    nov = {}
+    if mode == 'full':
+        return None, nov
+    if mode == 'uniform':
+        q = np.full((E, L), quiet)
+    elif mode == 'oracle':
+        q = np.where(np.arange(L)[None, :] < np.asarray(key_end)[:, None], 1.0, quiet)
+    elif mode == 'novelty':
+        q, d, lo, hi = novelty_gate(Xstd, alpha, floor)
+        nov = dict(d=d, lo=lo, hi=hi)
+    else:
+        raise ValueError(f"drive mode must be one of {DRIVE_MODES}, not {mode!r}")
+    return q.astype(np.float32), nov
+
+
+def parse_fixed_scale(spec, variants):
+    """'STP_RES=15.17,STP=80' -> {variant: value}; each name must be a lobe
+    variant listed in `variants`."""
+    out = {}
+    for item in (s.strip() for s in spec.split(',')):
+        if not item:
+            continue
+        name, eq, val = item.partition('=')
+        name = name.strip()
+        if not eq or name not in VARIANTS or name not in variants:
+            raise SystemExit(f"--fixed-scale: {item!r} must be VARIANT=VALUE with VARIANT one of "
+                             f"the variants being run ({', '.join(variants)})")
+        try:
+            out[name] = float(val)
+        except ValueError:
+            raise SystemExit(f"--fixed-scale: {item!r} has no numeric value")
+        if not out[name] > 0:
+            raise SystemExit(f"--fixed-scale: {name} must be positive")
+    return out
+
+
 def _gate_init(cfg_dict, arrays):
     torch.set_num_threads(1)
     _G.update(arrays)
@@ -533,7 +614,8 @@ def _gate_episode(e):
     and for the question read after the chunk (READ, distance 0)."""
     lobe = _G['template']._copy()
     torch.manual_seed(100_003 + int(e))
-    C = lobe.write_seq(_G['Z'][e])                                   # [L, n_res]
+    dr = _G.get('drive')                                             # [E, L] or None (gain 1)
+    C = lobe.write_seq(_G['Z'][e], drive=None if dr is None else dr[e])    # [L, n_res]
     p = int(_G['kpos'][e])
     enc = C[p:p + 4].sum(0)
     end = C[-4:].sum(0)
@@ -566,11 +648,13 @@ def _esn_tokens(Z, Zq, mu, sd, n_res, seed, leak, k_in=12, k_res=10, rho=0.95, i
 HIDDEN = ('stp_u', 'stp_x', 'w_adapt', 'V', 'g_e', 'g_i')
 
 
-def _gpu_gate_variant(cfg, Z, Zq, kpos, mu, sd, batch, seed, offsets=(), hidden=False):
+def _gpu_gate_variant(cfg, Z, Zq, kpos, mu, sd, batch, seed, offsets=(), hidden=False,
+                      drive=None):
     """Run every episode of one lobe variant on the batched GPU engine.
     Returns ENC, END, READ [E, n_res], per-episode write rates, and DEC
     [E, len(offsets), n_res]: counts over the 2 tokens starting k tokens after
-    the digit (NaN where that window runs past the chunk)."""
+    the digit (NaN where that window runs past the chunk). drive [E, L] is the
+    per-token input gain of the writes (None: gain 1); reads are always at 1."""
     from lobe_gpu import BatchedLobe
     E = len(Z)
     ENC, END, READ = (np.zeros((E, cfg.n_res), np.float32) for _ in range(3))
@@ -582,7 +666,7 @@ def _gpu_gate_variant(cfg, Z, Zq, kpos, mu, sd, batch, seed, offsets=(), hidden=
     for i0 in range(0, E, batch):
         idx = np.arange(i0, min(E, i0 + batch))
         bl = BatchedLobe(tmpl, batch=len(idx), device='cuda', seed=seed * 100_003 + i0)
-        C = bl.write_seq(Z[idx])                                       # [b, L, n_res]
+        C = bl.write_seq(Z[idx], drive=None if drive is None else drive[idx])   # [b, L, n_res]
         if hidden:            # end-of-chunk hidden state of the reservoir (after the gap)
             for k in HIDDEN:
                 HID[k][idx] = getattr(bl, k)[:, bl.res].float().cpu().numpy()
@@ -626,7 +710,18 @@ def _gpu_calibrate(cfg, Zc, mu, sd, target, lo=0.25, hi=256.0, iters=10):
 def gate(a):
     """Distance-0 go/no-go: write the key chunk token by token with a
     near-threshold input code, then ask whether the key is decodable (ridge
-    probe) at the digit itself and from a read after the whole chunk."""
+    probe) at the digit itself and from a read after the whole chunk.
+    --drive-mode scales each token's input current (a per-token gain q_t on the
+    sensory sheet, writes only; see novelty_gate / build_drive): the default
+    `full` is the unmodified write path."""
+    vlist = [x.strip() for x in a.variants.split(',') if x.strip()]
+    fixed = parse_fixed_scale(a.fixed_scale, vlist)
+    if a.drive_mode not in DRIVE_MODES:
+        raise SystemExit(f"--drive-mode must be one of {DRIVE_MODES}")
+    if a.quiet < 0 or not 0 < a.novelty_alpha <= 1 or not 0 <= a.novelty_floor <= 1:
+        raise SystemExit("need --quiet >= 0, 0 < --novelty-alpha <= 1, 0 <= --novelty-floor <= 1")
+    if a.quiet != 1.0 and a.drive_mode not in ('oracle', 'uniform'):
+        raise SystemExit("--quiet applies to --drive-mode oracle or uniform only")
     os.makedirs(a.out, exist_ok=True)
     # The main process runs lobe calibration: tiny tensor ops, where torch's
     # intra-op threads cost far more than they save (and fight the workers).
@@ -658,6 +753,29 @@ def gate(a):
                            F[sp['test']], y[sp['test']], a.keys)[0]
 
     stdz = (Z - mu) / sd
+    # per-token input gain [E, L] (None = every token at gain 1, the original path)
+    drive, nov = build_drive(a.drive_mode, Z.shape[:2], T['key_end'], a.quiet, stdz,
+                             a.novelty_alpha, a.novelty_floor)
+    ar = np.arange(len(y))
+    novelty = None
+    if a.drive_mode == 'novelty':
+        # does the novelty signal single out the digit? (pooled over all tokens)
+        d, srt = nov['d'], np.sort(nov['d'].ravel())
+        pct = 100.0 * np.searchsorted(srt, d[ar, kpos], side='left') / srt.size
+        after = np.arange(Z.shape[1])[None, :] > kpos[:, None]
+        novelty = dict(lo=nov['lo'], hi=nov['hi'], mean_q_all=float(drive.mean()),
+                       mean_q_digit=float(drive[ar, kpos].mean()),
+                       mean_q_after_digit=float(drive[after].mean()),
+                       mean_d_all=float(d.mean()), mean_d_digit=float(d[ar, kpos].mean()),
+                       digit_d_percentile_mean=float(pct.mean()),
+                       digit_d_percentile_median=float(np.median(pct)))
+        print("novelty gate: " + ', '.join(f"{k} {x:.3f}" for k, x in novelty.items()), flush=True)
+    if drive is not None:
+        print(f"drive mode {a.drive_mode}"
+              f"{' (ORACLE DIAGNOSTIC: uses the key position)' if a.drive_mode == 'oracle' else ''}"
+              f": mean q {drive.mean():.3f}", flush=True)
+        np.savez_compressed(os.path.join(a.out, 'gate_drive.npz'), drive=drive, kpos=kpos,
+                            key_end=T['key_end'], **({'d': nov['d']} if nov else {}))
     res = dict(references={
         'key_token_vector': probe(stdz[np.arange(len(y)), kpos]),
         'chunk_mean_vector': probe(stdz.mean(1)),
@@ -680,8 +798,9 @@ def gate(a):
     target = None
     calib_info = {}
     import multiprocessing as mp
-    vlist = [x.strip() for x in a.variants.split(',') if x.strip()]
-    for v in vlist:
+    # the frozen (first) variant's rate is only needed to calibrate a later variant
+    need_target = any(v not in fixed for v in vlist[1:])
+    for vi, v in enumerate(vlist):
         t1 = time.time()
         cfg = dataclasses.replace(base, **VARIANTS[v])
         if a.engine == 'gpu':
@@ -690,10 +809,20 @@ def gate(a):
             # STP lobe's rate. Long token durations need only a few tokens.
             n_cal = a.calib_tokens or int(np.clip(np.ceil(600.0 / (a.token_steps * base.dt * 1000)),
                                                   4, Z.shape[1]))
+            # Rate matching is always at gain 1: a lobe's operating point is defined
+            # without the drive manipulation, so it is the same lobe in every drive mode
+            # (a quiet drive would otherwise make the bisection chase the quiet rate).
             Zc = np.stack([Z[i, :n_cal] for i in np.random.default_rng(0).choice(
                 len(y), a.calib_batch, replace=False)])
-            if target is None:
-                if len(vlist) > 1:
+            if v in fixed:                             # operating point given: no calibration
+                f = _calib_field(cfg)
+                cfg = dataclasses.replace(cfg, **{f: fixed[v]})
+                calib_info[v] = dict(field=f, scale=fixed[v], fixed=True)
+                print(f"  {v}: {f} fixed at {fixed[v]:.3f} (no calibration)", flush=True)
+                if vi == 0 and need_target:
+                    target = _gpu_rate(cfg, Zc, mu, sd)
+            elif vi == 0:
+                if need_target:
                     target = _gpu_rate(cfg, Zc, mu, sd)
             else:
                 scale, bracketed = _gpu_calibrate(cfg, Zc, mu, sd, target)
@@ -705,18 +834,23 @@ def gate(a):
                       f"{'bracketed' if bracketed else 'NOT bracketed: closest end'})", flush=True)
             ENC, END, READ, rates, DEC, HID = _gpu_gate_variant(
                 cfg, Z, Zq, kpos, mu, sd, a.batch, a.seed + 7 * len(res['lobes']) + 1,
-                offsets, hidden=a.hidden_probe)
+                offsets, hidden=a.hidden_probe, drive=drive)
         else:
             with _quiet():
                 torch.manual_seed(0)
-                if target is None:                     # the first variant sets the operating point
-                    if len(vlist) > 1:                 # (only needed to match later variants)
+                f = _calib_field(cfg)
+                if v in fixed:                         # operating point given: no calibration
+                    cfg = dataclasses.replace(cfg, **{f: fixed[v]})
+                    calib_info[v] = dict(field=f, scale=fixed[v], fixed=True)
+                    if vi == 0 and need_target:
+                        target = write_rate_hz(cfg, calib, mu, sd)
+                elif vi == 0:                          # the first variant sets the operating point
+                    if need_target:                    # (only needed to match later variants)
                         target = write_rate_hz(cfg, calib, mu, sd)
                 else:
-                    f = _calib_field(cfg)
                     cfg = dataclasses.replace(cfg, **{f: calibrate_scale(
                         cfg, calib, mu, sd, target_hz=target, hi=256.0, iters=10, field=f)})
-            arrays = dict(Z=Z, Zq=Zq, kpos=kpos, mu=mu, sd=sd)
+            arrays = dict(Z=Z, Zq=Zq, kpos=kpos, mu=mu, sd=sd, drive=drive)
             E = len(y)
             ENC, END, READ = (np.zeros((E, a.n_res), np.float32) for _ in range(3))
             rates = np.zeros(E)
@@ -762,9 +896,21 @@ def gate(a):
                config=dict(chunk=a.chunk, layer=a.layer, channels=a.channels, bias=a.bias,
                            gain=a.gain, token_steps=a.token_steps, n_res=a.n_res,
                            token_ms=a.token_steps * base.dt * 1000, engine=a.engine,
-                           lobe_growth_at_step0=False),
+                           lobe_growth_at_step0=False,
+                           drive_mode=a.drive_mode, quiet=a.quiet,
+                           # oracle uses the key position: a diagnostic, not a mechanism
+                           oracle_diagnostic=a.drive_mode == 'oracle',
+                           novelty_alpha=a.novelty_alpha, novelty_floor=a.novelty_floor,
+                           fixed_scale=fixed,
+                           mean_q=1.0 if drive is None else float(drive.mean())),
                key_position=dict(min=int(kpos.min()), max=int(kpos.max())),
                wall_min=(time.time() - t0) / 60, provenance=provenance(sys.argv, a.workers))
+    if novelty is not None:
+        res['novelty'] = novelty
+    if a.drive_mode == 'oracle':
+        res['config']['drive_note'] = ("ORACLE DIAGNOSTIC: the gain uses the key position "
+                                       "(key_end); it bounds a perfect salience signal and is "
+                                       "not a mechanism")
     _atomic_json(os.path.join(a.out, 'gate.json'), res)
     print(f"GATE {'PASSED' if res['passed'] else 'FAILED'}: best READ d=0 {best:.3f} "
           f"(threshold {a.threshold}, chance {1 / a.keys:.2f}, n_test {res['n_test']})",
@@ -903,6 +1049,20 @@ def main():
     g.add_argument('--decay-offsets', default='',
                    help="GPU only: e.g. '0,1,2,4,8,16' = also probe 2-token windows that "
                         "many tokens after the digit (within-chunk forgetting curve)")
+    g.add_argument('--drive-mode', choices=DRIVE_MODES, default='full',
+                   help='per-token input gain q_t on the sensory sheet (writes only; reads at 1): '
+                        'full = gain 1 (unmodified); oracle = 1 before the key sentence ends, '
+                        '--quiet after (ORACLE DIAGNOSTIC: uses the key position); '
+                        'uniform = --quiet everywhere; novelty = from the token stream (no labels)')
+    g.add_argument('--quiet', type=float, default=1.0,
+                   help='gain Q of the quiet tokens (--drive-mode oracle / uniform)')
+    g.add_argument('--novelty-alpha', type=float, default=0.3,
+                   help='novelty gate: running-mean rate of the expected token')
+    g.add_argument('--novelty-floor', type=float, default=0.1,
+                   help='novelty gate: lowest gain of an unsurprising token')
+    g.add_argument('--fixed-scale', default='',
+                   help="'VARIANT=VALUE,...': set that variant's calibration field (rec_scale "
+                        "for STP_RES, weight_scale otherwise) and skip its calibration")
     r = sub.add_parser('report')
     r.add_argument('--out', required=True)
     a = ap.parse_args()

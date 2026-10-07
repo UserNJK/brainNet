@@ -25,6 +25,9 @@ Design choices, all deliberate:
   the information) never spike; a bias near rheobase gives a maintained rate
   that every value modulates. Sensory neurons are excitatory, receive no
   synapses, and project to the reservoir.
+* **Top-down gain.** `write_seq(..., drive=)` scales the whole sensory current of
+  each item by a per-item gain (attentional gain control of the input; reads and
+  their ping are untouched), so ordinary items can be made quieter.
 * **Reservoir.** Dale's law with an inhibition-dominated E/I balance and
   projections specified as expected fan-in, the two settings that keep the
   operating point stable and N-independent (see pattern_battery.build_pattern_net).
@@ -180,6 +183,16 @@ def build_lobe(cfg: LobeConfig) -> BrainNet:
     return brain
 
 
+def _check_drive(drive, n: int) -> np.ndarray:
+    """Per-item input gains as a float32 array of length n; non-negative, finite."""
+    d = np.asarray(drive, np.float32)
+    if d.shape != (n,):
+        raise ValueError(f"drive must have shape ({n},), got {d.shape}")
+    if not (np.isfinite(d).all() and (d >= 0).all()):
+        raise ValueError("drive must be finite and non-negative")
+    return d
+
+
 class Lobe:
     """A built lobe plus the input code. Writes advance it; reads do not."""
 
@@ -222,14 +235,26 @@ class Lobe:
         self.n_written += 1
         return counts[self.res].numpy()
 
-    def write_seq(self, Z: np.ndarray, steps: Optional[int] = None) -> np.ndarray:
+    def write_seq(self, Z: np.ndarray, steps: Optional[int] = None,
+                  drive: Optional[np.ndarray] = None) -> np.ndarray:
         """Present a SEQUENCE of host vectors (e.g. one per token) back to back,
         each for `steps` (default cfg.token_steps), then the usual silent gap.
-        Returns [len(Z), n_res] reservoir spike counts, one row per item."""
+        Returns [len(Z), n_res] reservoir spike counts, one row per item.
+
+        `drive` ([len(Z)] non-negative, default None = every item at gain 1) is a
+        per-item multiplicative gain on the sensory sheet's input current: item t
+        is presented as drive[t] * encode(Z[t]). Top-down (attentional) gain
+        control of sensory input: a low gain lets an ordinary item perturb the
+        reservoir less. It applies to writes only; a read's ping is unaffected."""
         steps = steps or self.cfg.token_steps
+        if drive is not None:
+            drive = _check_drive(drive, len(Z))
         out = np.zeros((len(Z), self.cfg.n_res), np.float32)
         for i, z in enumerate(Z):
-            out[i] = self._run(self.encode(z), steps, record=True)[self.res].numpy()
+            I = self.encode(z)
+            if drive is not None:
+                I = I * float(drive[i])          # exact float32 value; x1.0 is a no-op
+            out[i] = self._run(I, steps, record=True)[self.res].numpy()
         self._run(None, self.cfg.gap_steps)
         self.n_written += 1
         return out

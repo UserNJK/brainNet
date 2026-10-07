@@ -22,6 +22,7 @@ that need it raise NotImplementedError rather than run the wrong dynamics.
     template = Lobe(cfg, mu, sd)                 # builds the wiring (CPU)
     bl = BatchedLobe(template, batch=512, device='cuda', seed=1)
     C = bl.write_seq(Z)                           # Z [B, L, K] -> [B, L, n_res]
+    C = bl.write_seq(Z, drive=q)                  # q [B, L]: per-token input gain
     R = bl.read_seq(Zq)                           # Zq [Lq, K]  -> [B, n_res]
 """
 from __future__ import annotations
@@ -170,14 +171,29 @@ class BatchedLobe:
         return counts
 
     # ── writes and reads (mirror Lobe.write_seq / Lobe.read_seq) ───
-    def write_seq(self, Z, steps: Optional[int] = None) -> torch.Tensor:
+    def write_seq(self, Z, steps: Optional[int] = None, drive=None) -> torch.Tensor:
         """Z [B, L, K]: present each item for `steps` (default cfg.token_steps),
-        then the silent gap. Returns [B, L, n_res] reservoir counts."""
+        then the silent gap. Returns [B, L, n_res] reservoir counts.
+        `drive` ([B, L], or [L] shared; non-negative; default None = gain 1) is a
+        per-item, per-episode gain on the sensory current (mirrors Lobe.write_seq:
+        item t is presented as drive[:, t] * encode(Z[:, t]))."""
         Z = torch.as_tensor(Z, device=self.dev, dtype=torch.float32)
         steps = steps or self.cfg.token_steps
+        if drive is not None:
+            drive = torch.as_tensor(drive, device=self.dev, dtype=torch.float32)
+            if drive.dim() == 1:
+                drive = drive.unsqueeze(0).expand(self.B, -1)
+            if tuple(drive.shape) != (self.B, Z.shape[1]):
+                raise ValueError(f"drive must be [B, L] = {(self.B, Z.shape[1])} or [L], "
+                                 f"got {tuple(drive.shape)}")
+            if not bool((drive >= 0).all() and torch.isfinite(drive).all()):
+                raise ValueError("drive must be finite and non-negative")
         out = torch.zeros(self.B, Z.shape[1], self.cfg.n_res, device=self.dev)
         for t in range(Z.shape[1]):
-            out[:, t] = self.run(self.encode(Z[:, t]), steps, record=True)[:, self.res]
+            I = self.encode(Z[:, t])
+            if drive is not None:
+                I = I * drive[:, t:t + 1]
+            out[:, t] = self.run(I, steps, record=True)[:, self.res]
         self.run(None, self.cfg.gap_steps)
         return out
 

@@ -1,0 +1,12 @@
+Loading weights:   0%|          | 0/148 [00:00<?, ?it/s]Loading weights:   1%|▏         | 2/148 [00:00<00:11, 12.66it/s]Loading weights: 100%|██████████| 148/148 [00:00<00:00, 834.50it/s]
+novelty gate: lo 0.342, hi 1.234, mean_q_all 0.125, mean_q_digit 0.012, mean_q_after_digit 0.039, mean_d_all 0.542, mean_d_digit 0.332, digit_d_percentile_mean 45.047, digit_d_percentile_median 46.712
+drive mode novelty: mean q 0.125
+references (ridge probe, test): {'key_token_vector': 1.0, 'chunk_mean_vector': 0.995, 'esn_tokens_leak0.1': 0.99, 'esn_tokens_leak0.03': 1.0}
+  FROZEN forgetting curve (tokens after digit: acc): 0:0.15 1:0.13 2:0.10 3:0.17 4:0.15 6:0.08 8:0.13 12:0.11 16:0.09
+  FROZEN key from HIDDEN state at end of chunk: stp_u:0.07 stp_x:0.12 w_adapt:0.10 V:0.12 g_e:0.10 g_i:0.07 all:0.10
+FROZEN: key at the digit 0.175 | end of chunk 0.110 | READ d=0 0.050 | 15.6 Hz, scale 1.00, rec 1.00 | 0.8 min
+  STP_RES: rec_scale fixed at 15.170 (no calibration)
+  STP_RES forgetting curve (tokens after digit: acc): 0:0.11 1:0.12 2:0.12 3:0.11 4:0.15 6:0.06 8:0.09 12:0.07 16:0.10
+  STP_RES key from HIDDEN state at end of chunk: stp_u:0.10 stp_x:0.08 w_adapt:0.09 V:0.06 g_e:0.09 g_i:0.08 all:0.10
+STP_RES: key at the digit 0.215 | end of chunk 0.135 | READ d=0 0.150 | 14.4 Hz, scale 1.00, rec 15.17 | 1.1 min
+GATE FAILED: best READ d=0 0.150 (threshold 0.7, chance 0.10, n_test 200)

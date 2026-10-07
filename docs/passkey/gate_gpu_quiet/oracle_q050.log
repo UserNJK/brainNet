@@ -1,0 +1,11 @@
+Loading weights:   0%|          | 0/148 [00:00<?, ?it/s]Loading weights:   7%|▋         | 10/148 [00:00<00:01, 80.13it/s]Loading weights:  13%|█▎        | 19/148 [00:00<00:02, 63.56it/s]Loading weights: 100%|██████████| 148/148 [00:00<00:00, 465.45it/s]
+drive mode oracle (ORACLE DIAGNOSTIC: uses the key position): mean q 0.887
+references (ridge probe, test): {'key_token_vector': 1.0, 'chunk_mean_vector': 0.995, 'esn_tokens_leak0.1': 0.99, 'esn_tokens_leak0.03': 1.0}
+  FROZEN forgetting curve (tokens after digit: acc): 0:0.96 1:0.57 2:0.23 3:0.17 4:0.98 6:0.39 8:0.12 12:0.05 16:0.06
+  FROZEN key from HIDDEN state at end of chunk: stp_u:0.07 stp_x:0.12 w_adapt:0.12 V:0.09 g_e:0.09 g_i:0.11 all:0.10
+FROZEN: key at the digit 0.890 | end of chunk 0.105 | READ d=0 0.085 | 91.0 Hz, scale 1.00, rec 1.00 | 0.8 min
+  STP_RES: rec_scale fixed at 15.170 (no calibration)
+  STP_RES forgetting curve (tokens after digit: acc): 0:0.95 1:0.54 2:0.23 3:0.14 4:0.94 6:0.39 8:0.11 12:0.11 16:0.11
+  STP_RES key from HIDDEN state at end of chunk: stp_u:0.10 stp_x:0.06 w_adapt:0.07 V:0.10 g_e:0.08 g_i:0.10 all:0.09
+STP_RES: key at the digit 0.915 | end of chunk 0.120 | READ d=0 0.105 | 93.8 Hz, scale 1.00, rec 15.17 | 1.1 min
+GATE FAILED: best READ d=0 0.105 (threshold 0.7, chance 0.10, n_test 200)
