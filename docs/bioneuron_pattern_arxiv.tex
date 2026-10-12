@@ -65,18 +65,18 @@ integrate-and-fire extended to the adaptive exponential form with
 spike-frequency adaptation; synapses carry fast and NMDA components with a
 magnesium block, optional reversal potentials, axonal delays and electrical gap
 junctions; cells come in regular-spiking, fast-spiking and low-threshold-spiking
-types wired by the canonical cortical microcircuit; short-term plasticity holds
-memory in the synapses; and a neurochemical layer gates plasticity through five
+types wired by the canonical cortical microcircuit; short-term plasticity is the proposed
+synaptic basis of working memory; and a neurochemical layer gates plasticity through five
 modulatory axes. Connectivity is itself an output of activity: a growth cone
 forms synapses between correlated neurons and prunes weak ones. We evaluate that
 component rather than only describing it, and it does not survive the test: with
-the growth cone on, held-out accuracy falls from $0.73\pm0.06$ to
-$0.56\pm0.12$ while synapses rise from ${\sim}2660$ to ${\sim}7700$, and two of
+the growth cone on, held-out accuracy at 600 trials falls from
+$0.73\pm0.06$ to $0.56\pm0.12$ while synapses rise from ${\sim}2660$ to ${\sim}7700$, and two of
 eight seeds lose most of their connectivity to a late pruning collapse, which
 disabling homeostatic scaling makes more frequent rather than less. No mechanism in
 this system is new to neuroscience; what the package contributes is that they
 run together, in one small dependency-light implementation, with structure and
-chemistry in the loop, and that nothing anywhere is trained by backpropagation.
+chemistry in the loop, and that no weight inside BrainNet is trained by backpropagation.
 The second half of this paper asks what such a substrate actually learns, and
 answers it with a protocol rather than a demonstration. We give an operational
 criterion for when a classification task is solvable by \emph{routing} --- every
@@ -88,28 +88,45 @@ $0.79$, above the $0.52$ the trained network reaches. We then construct the task
 the comparison needs, three classes defined by \emph{how many} active pixels
 fall in a row rather than which, so no class owns a private pixel (routing
 baseline $0.32$ against chance $1/3$) yet a linear readout solves every
-exemplar. Here the network recognises: across eight paired seeds it reaches
+exemplar. Here the network learns: across eight paired seeds it reaches
 $0.73\pm0.06$ on held-out exemplars it never trained on, against $0.29$ for
 reward-shuffled and $0.40$ for frozen controls, every seed favouring the learner
-($p=0.016$, Holm). Learning is reward-dependent by the same test on the routing
-task ($0.88$ against $0.26$ and $0.24$, $p=0.023$). On a task requiring a
+($p=0.016$, Holm). That is not recognition, though: a fixed per-pixel association
+vote scores $1.000$ on the same held-out exemplars, so the task measures
+perceptron-level association, not the combination of features it was built to
+require. Ten times longer training does not raise accuracy: over 6000 trials the
+pooled curve peaks at $0.75$ near trial 800 (a maximum over 31 noisy blocks, and
+so biased upward) and plateaus at $0.68\pm0.07$. At trial 6000 it is still
+$+0.30$ above the reward-shuffled, homeostasis-only and frozen references in
+every seed. The training exemplars are only $0.75$ correct, so the plateau is
+mainly under-fitting; a post hoc train-minus-held-out gap of about $0.07$ is also
+present and grows. Learning is reward-dependent by the same test on the
+routing task ($0.88$ against $0.26$ and $0.24$, $p=0.023$). On a task requiring a
 nonlinearity it stays at chance in both architectures, even though a frozen
 nearest-class-mean readout of the reservoir separates the classes at $0.687$
 against exactly $0.507$ for any linear map of the pixels. The boundary is
-therefore linear separability rather than recognition as such. Along the way we
-correct three claims of our own: that bounded overlap makes a recognition task,
-that the published consolidation rate is too large (mostly an artefact of our
-own presentation window), and that credit mis-assignment explains the nonlinear
-failure (it does not). We close with a neurosymbolic procedure in which one
-substrate serves several agents defined by declarative specifications, each
-answering in its own vocabulary, with the calibration steps run automatically as
+therefore linear separability, and inside it association rather than
+recognition. Along the way we correct four claims of our own: that bounded
+overlap makes a recognition task, that the published consolidation rate is too
+large (mostly an artefact of our own presentation window), that credit
+mis-assignment explains the nonlinear failure (it does not), and that row-count
+requires combining individually uninformative pixels (it does not). In a separate
+test, a fixed-weight BrainNet reservoir used as the external memory of a frozen
+GPT-2 takes a passkey in but cannot hold it: given 500\,ms per token the key is
+decodable while the digit is presented at up to $1.00$ ($0.995$ for the frozen
+lobe), and at the question it is near chance (mean $0.097$ over 15
+lobe-by-duration conditions, chance $0.10$), against $0.99$ for a non-spiking
+rate reservoir on the same stream. Two seconds of silence after the digit's last
+appearance do not change that. We close with a neurosymbolic procedure in which one substrate
+serves several agents defined by declarative specifications, each answering in
+its own vocabulary, with the calibration steps run automatically as
 preflight.
 \end{abstract}
 
 \begin{IEEEkeywords}
 spiking neural networks, biophysical neuron models, local learning,
 spike-timing-dependent plasticity, structural plasticity, credit assignment,
-neurosymbolic agents
+short-term synaptic plasticity, external memory, neurosymbolic agents
 \end{IEEEkeywords}
 
 % =====================================================================
@@ -147,18 +164,23 @@ An earlier preliminary report~\cite{bioneuron2025} described the system and
 demonstrated named phenomena from single runs. This paper supersedes those
 demonstrations. Once we tried to state precisely what one of them had shown, the
 harder problem turned out to be deciding what would count as success at all ---
-and, three times, a claim we had already written down did not survive that
+and, four times, a claim we had already written down did not survive that
 standard. The evaluation half of the paper is therefore organised around a
 protocol, not a scoreboard:
 
 \emph{What must a task have before success on it counts as recognition?}
 Section~\ref{sec:routing} answers with a measurable criterion and shows that two
 tasks we built, believing them to be recognition tasks, are not.
+Section~\ref{sec:longcap} shows later that the criterion is necessary but not
+sufficient: a task can have no private pixel and still be solved by per-pixel
+association.
 
 \emph{Does the substrate learn?} Sections~\ref{sec:results-routing},
-\ref{sec:rowcount} and~\ref{sec:posinv} answer: yes, reward-dependently, and
-genuinely so on a task no router can solve --- but not on one that requires a
-nonlinearity.
+\ref{sec:rowcount}, \ref{sec:longrun} and~\ref{sec:posinv} answer: yes,
+reward-dependently, on a task no router can solve --- but that task is solved
+by a fixed per-pixel association vote, so what is learned is association rather
+than the combination of features, and training ten times longer does not raise
+it --- and not on one that requires a nonlinearity.
 
 \emph{Why does it fail where it fails?} Section~\ref{sec:diagnosis} localises
 the instability at the published consolidation rate to credit assignment rather
@@ -168,6 +190,10 @@ recover the nonlinear task, so the two failures are distinct.
 
 Section~\ref{sec:agents} turns the calibration steps into a reusable procedure
 in which one substrate serves many declaratively specified agents.
+
+Section~\ref{sec:lobe} asks whether the substrate can serve as the external
+memory of a frozen transformer; it takes a key in but cannot hold it, and the
+section locates why.
 
 % =====================================================================
 \section{The BrainNet Architecture}
@@ -224,9 +250,11 @@ is not what we expected.
 Weight change is local throughout. Spike-timing-dependent
 plasticity~\cite{bipoo1998,morrison2008} supplies the pair rule; inhibitory
 STDP~\cite{vogels2011} and homeostatic scaling~\cite{turrigiano2004} supply
-stabilisers; short-term facilitation and depression~\cite{tsodyks1997} hold
-memory in the synapse itself, the mechanism proposed for working memory by
-Mongillo \emph{et al.}~\cite{mongillo2008}. Reward learning is three-factor:
+stabilisers; short-term facilitation and depression~\cite{tsodyks1997} are proposed to hold
+memory in the synapse itself, the mechanism of working memory in
+Mongillo \emph{et al.}~\cite{mongillo2008}; Section~\ref{sec:lobe} finds that in
+our reservoir, at the operating point we tried, they retained no trace of a key.
+Reward learning is three-factor:
 STDP lays down a decaying eligibility trace and a later dopamine or cortisol
 signal converts those tags into potentiation or
 depression~\cite{fremaux2016,izhikevich2007,legenstein2008}, with dopamine
@@ -382,7 +410,10 @@ horizontal & vertical & diagonal-$\backslash$ & diagonal-$/$\\
 \caption{What each task affords, and what the network reached. The routing
 baseline contains no learning. ``Linear bound'' is the exact maximum number of
 clean exemplars a linear readout can classify, found by LP over exemplar
-subsets. Pooled accuracy averages all corruption levels.}
+subsets. Pooled accuracy averages all corruption levels. The row-count entry is
+the 600-trial value; its 6000-trial plateau is $0.68\pm0.07$
+(Section~\ref{sec:longrun}). Zero private pixels excludes routing, not per-pixel
+association, which scores $1.00$ there (Section~\ref{sec:longcap}).}
 \label{tab:tasks}
 \centering\footnotesize
 \begin{tabular}{@{}lccccccc@{}}
@@ -513,11 +544,13 @@ Condition & $m{=}0$ (unseen) & $m{=}1$ (trained) & $m{=}2$ & Selectivity & Solve
 \end{table*}
 
 % =====================================================================
-\section{Recognition Without Nonlinearity}
+\section{A Task With No Private Pixels Is Learned}
 \label{sec:rowcount}
 The tasks so far sit at two extremes: either a router already solves them, or no
-linear readout can. The gap between those is where recognition proper lives, and
-we built a task to occupy it.
+linear readout can. The gap between those is where we expected recognition proper to live, and
+we built a task to occupy it. The expectation was only half right, as
+Section~\ref{sec:longcap} shows; this section reports the study as run and
+keeps its claims to what its controls support.
 
 \textbf{The task.} Three classes on the $3\times3$ sheet, three active pixels
 each: class $R$ is ``two of the three active pixels lie in row $R$, the third
@@ -526,8 +559,11 @@ class's union covers all nine pixels, so \emph{no class owns a private pixel}
 and the routing baseline measures $0.323$ against a chance level of $1/3$. Yet
 scoring ``how many active pixels fall in row $R$'' separates all 54 exemplars
 perfectly: the one-vs-rest LP is feasible for every class and that hand-built
-readout scores $1.000$. Solving this therefore requires combining pixels that
-are individually uninformative --- recognition --- and requires no nonlinearity.
+readout scores $1.000$. We built it to require combining pixels that are individually uninformative,
+with no nonlinearity. That was half met: no class owns a private pixel, so
+private-pixel routing is excluded, but each pixel is individually informative
+about the class, so a fixed per-pixel association vote also solves the task
+(Section~\ref{sec:longcap}).
 
 Corruption is deliberately not used: swapping a pixel changes the row counts and
 can flip the true label. The generalisation axis is instead a held-out third of
@@ -554,17 +590,22 @@ exact, $p=0.016$ after Holm. Of the 18 unseen exemplars, \textsc{learn} solves
 \textbf{Interpretation.} This is the first result in this paper that accuracy
 alone cannot explain away. The routing baseline is $0.323$ and the network
 reaches $0.729$ on exemplars it never trained on, so the performance cannot come
-from ``which wire fired''; and the controls show it does not come from
-plasticity dynamics either. A purely local three-factor rule does perform
-genuine recognition --- combining individually uninformative pixels, and
-generalising to unseen members of the class --- when the mapping is linearly
-separable. It remains well short of the $1.00$ a linear readout achieves, so
-what it finds is a partial solution, not the optimal one.
+from private-pixel routing; and the controls show it does not come from
+plasticity dynamics either. A purely local three-factor rule therefore learns a
+reward-dependent association between pixels and classes that generalises to
+unseen members of the class, when the mapping is linearly separable. We first
+read this as combining individually uninformative pixels; that reading was
+wrong. A fixed per-pixel association vote scores $1.000$ on the same held-out
+exemplars, so what is shown is perceptron-level association, not feature
+combination (Section~\ref{sec:longcap}). The rule remains well short of that
+ceiling, and $0.729$ is the 600-trial value: over 6000 trials accuracy peaks
+near $0.75$ and plateaus at $0.68\pm0.07$ (Section~\ref{sec:longrun}).
 
 \begin{table}[!t]
-\caption{row-count, eight paired seeds, $\eta=0.005$. All numbers are on the 18
-\emph{held-out} exemplars. The selectivity index is undefined here (no class
-owns exclusive pixels) and is omitted rather than reported as zero.}
+\caption{row-count, eight paired seeds, $\eta=0.005$, 600 trials; over 6000
+trials \textsc{learn} plateaus at $0.68$ (Section~\ref{sec:longrun}). All numbers
+are on the 18 \emph{held-out} exemplars. The selectivity index is undefined here
+(no class owns exclusive pixels) and is omitted rather than reported as zero.}
 \label{tab:rowcount}
 \centering\footnotesize
 \begin{tabular}{@{}lccc@{}}
@@ -577,9 +618,171 @@ Condition & Held-out accuracy & Solved / 18 & Training acc.\\
 \midrule
 routing baseline & $0.323$ & --- & ---\\
 linear ceiling & $1.000$ & $18$ & ---\\
+per-pixel vote & $1.000$ & $18$ & ---\\
 \bottomrule
 \end{tabular}
 \end{table}
+
+% =====================================================================
+\section{Training Ten Times Longer Does Not Raise Accuracy}
+\label{sec:longrun}
+Section~\ref{sec:rowcount} stopped at 600 trials, so it was open whether
+$0.729$ was a plateau, a slow rise or the top of a drift. We ran the task ten
+times longer.
+
+\subsection{Design}
+Task, network and rule are those of Section~\ref{sec:rowcount} ($N=150$,
+$\eta=0.005$, the same split of 12 training and 6 held-out exemplars per class in
+every seed). \textsc{learn}, \textsc{shuffled} and \textsc{homeo} (homeostasis and
+inhibitory STDP on, reward consolidation off) ran 6000 trials on eight paired
+seeds; \textsc{frozen}, whose weights are verified constant, ran 600. Structural
+plasticity is off, and the synapse count is the same at the start and end of
+every session. Every 200 trials a block presents each held-out exemplar four
+times (72 presentations, binomial SD $\approx0.054$) on a deep copy of the
+network, so testing cannot alter training; the 600-trial run probed the live
+network, so the two runs are replicates, not re-runs. Tests are exact sign-flip
+permutation tests on paired per-seed differences (floor $p=0.0078$). The
+600-versus-6000 change and the three \textsc{learn}-versus-reference contrasts
+were named as primary before analysis (no registered protocol exists); about 25
+further trajectory tests are post hoc.
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=\textwidth]{longrun_trajectory.png}
+\caption{Held-out accuracy against training trials on row-count. (a)~All 6000
+trials: thick lines are means over eight seeds with $\pm1$ SD bands, thin blue
+lines are the eight \textsc{learn} seeds, diamonds are the 600-trial run of
+Section~\ref{sec:rowcount}, which used an earlier probe protocol. (b)~The first
+1200 trials. The dashed line at $1.000$ is a fixed per-pixel association vote
+(Section~\ref{sec:longcap}).}
+\label{fig:longrun}
+\end{figure*}
+
+\begin{table}[!t]
+\caption{Row-count held-out accuracy over 6000 training trials: mean $\pm$
+sample SD over eight paired seeds, chance $0.333$. The window row averages each
+seed's blocks first. $^{*}$Maximum over 31 blocks, biased upward.
+$^{\dagger}$\textsc{frozen} ran to trial 600 only; its entry is the mean of its
+four blocks (trials 0--600), shown on its own row, and the \textsc{learn}
+$-$ \textsc{frozen} contrast uses that mean as the reference. Exact sign-flip
+tests, $n=8$: Holm is over the three contrasts at trial 6000; the
+600$\to$6000 change is uncorrected.}
+\label{tab:long}
+\centering\footnotesize
+\setlength{\tabcolsep}{2.5pt}
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+Trial & \textsc{learn} & \textsc{shuffled} & \textsc{homeo} & \textsc{frozen}\\
+\midrule
+0    & $0.344{\pm}0.057$ & $0.344{\pm}0.057$ & $0.344{\pm}0.057$ & $0.344{\pm}0.057$\\
+200  & $0.571{\pm}0.057$ & $0.306{\pm}0.058$ & $0.356{\pm}0.067$ & $0.361{\pm}0.086$\\
+600  & $0.726{\pm}0.069$ & $0.295{\pm}0.059$ & $0.340{\pm}0.031$ & $0.384{\pm}0.065$\\
+800  & $\mathbf{0.750}{\pm}0.078^{*}$ & $0.312{\pm}0.068$ & $0.352{\pm}0.040$ & ---\\
+1000 & $0.712{\pm}0.094$ & $0.316{\pm}0.086$ & $0.373{\pm}0.069$ & ---\\
+6000 & $0.658{\pm}0.057$ & $0.339{\pm}0.126$ & $0.335{\pm}0.097$ & ---\\
+\midrule
+1000--6000 & $\mathbf{0.684}{\pm}0.071$ & $0.323{\pm}0.042$ & $0.348{\pm}0.030$ & ---\\
+0--600 & --- & --- & --- & $0.359{\pm}0.067^{\dagger}$\\
+\midrule
+\multicolumn{5}{@{}l@{}}{\emph{Paired contrasts}}\\
+\multicolumn{2}{@{}l}{\textsc{learn} $-$ \textsc{shuffled}, 6000} & $+0.319$ & \multicolumn{2}{c}{8/8 seeds, $p_{\text{Holm}}=0.023$}\\
+\multicolumn{2}{@{}l}{\textsc{learn} $-$ \textsc{homeo}, 6000} & $+0.323$ & \multicolumn{2}{c}{8/8 seeds, $p_{\text{Holm}}=0.023$}\\
+\multicolumn{2}{@{}l}{\textsc{learn} $-$ \textsc{frozen}, 6000} & $+0.299$ & \multicolumn{2}{c}{8/8 seeds, $p_{\text{Holm}}=0.023$}\\
+\multicolumn{2}{@{}l}{\textsc{learn}, 6000 $-$ 600} & $-0.068$ & \multicolumn{2}{c}{6/8 lower, $p=0.031$}\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Held-out accuracy peaks near trial 800 and then plateaus}
+The 600-trial result replicates ($0.726\pm0.069$ against $0.729$; paired
+difference $-0.004$, $p=0.91$), and then accuracy stops improving
+(Table~\ref{tab:long}, Fig.~\ref{fig:longrun}). The pooled curve peaks at $0.750$
+at trial 800, a maximum over 31 noisy blocks and so biased upward, and settles at
+$0.684\pm0.071$ over trials 1000--6000. The pre-specified change, trial 6000
+against trial 600, is $-0.068$ (six of eight seeds lower, $p=0.031$, uncorrected)
+but rests on one low block: window means over trials 3000--6000 and 5400--6000
+against 600--1200 give $-0.045$ and $-0.038$ ($p=0.063$ and $0.10$), the last
+window equals the middle one to within $0.001$, and no post hoc contrast survives
+Holm correction. The defensible reading is an early overshoot of about $0.04$
+followed by a plateau; what the data support is that nothing is gained after
+about trial 1000 and nothing collapses. The level to report is $0.68$, not
+$0.73$. \textsc{learn} exceeds both trained controls in all 240 seed-block cells
+from trial 200 on, and the controls do not decline, so the decline is not generic
+estimator drift.
+
+\subsection{The cap is under-fitting, far below what a per-pixel vote reaches}
+\label{sec:longcap}
+The plateau is mainly under-fitting: on the 36 training exemplars
+\textsc{learn} scores $0.754$ over trials 1000--6000, only $0.07$ above its
+$0.684$ held-out. That gap is not nothing, and it grows (post hoc, uncorrected
+exact tests): $0.027$ over trials 600--1200 ($p=0.13$), $0.077$ over 3000--6000
+and $0.106$ at trial 6000 ($0.764$ against $0.658$), the last two in eight of
+eight seeds ($p=0.0078$). It comes mostly from held-out accuracy slipping
+($0.724\to0.679$) while the training score stays level ($0.752\to0.756$), and it
+is about zero in the controls ($-0.01$ to $-0.02$). The training exemplars
+themselves are only about $75\%$ correct, so under-fitting is the larger limit.
+The ceiling is far above both, and this corrects Section~\ref{sec:rowcount},
+which read the absence of private pixels as meaning that the pixels are
+individually uninformative. Each pixel is on in two thirds of its own row's
+exemplars and one sixth of each other row's, so
+$P(\text{own row}\mid\text{pixel on})=0.67$. A fixed vote in which each active
+pixel adds its training-split class frequencies scores $1.000$ on the 18
+held-out exemplars, as does naive Bayes: row-count rules out routing, not
+per-pixel association, and measures perceptron-level
+learning~\cite{minsky1969}. A softmax over the 27 pixel-by-class weights trained
+by reward alone (REINFORCE~\cite{williams1992}) reaches $0.729$ on a greedy
+readout within 60--110 trials, depending on its learning rate, and
+$0.99$--$1.00$ by trial 600; under the sampled readout that matches the
+network's single stochastic decision it scores $0.713$--$0.969$ at trial 600. It
+receives a per-weight gradient and its learning rate is arbitrary, so it is a
+yardstick for sample efficiency, not a model of the network.
+
+\subsection{Inside the network, and which patterns fail (observational)}
+This part rests on per-projection means every 50 trials in eight seeds; nothing
+was manipulated and the per-pixel readout weights were not recorded.
+\textbf{Most internal change is shared with the chance-level arms.} Late in
+training (trials 3001--6000) the motor population's stimulus-window rate falls
+from $73.3$\,Hz in the initial network to $16.8$ (\textsc{homeo}), $16.9$
+(\textsc{shuffled}) and $34.1$\,Hz (\textsc{learn}), and the reservoir excitatory
+rate rises from $2.96$ to $12.9$, $12.7$ and $22.3$\,Hz, in eight of eight seeds
+for every plastic arm. Such changes need no informative reward, though no arm
+removes homeostasis or inhibitory STDP alone, so which drives them is not
+separated. There is no runaway and no silent trial. \textbf{Specific to the
+learning arm} (eight of eight seeds against both controls) are a further rise in
+reservoir rate, imbalance among the three motor groups' decode counts
+(coefficient of variation $0.132$ against $0.040$ and $0.057$) and an
+inhibitory-to-reservoir weight that falls below its starting value where the
+controls' weight rises. A candidate cause is the dopamine map
+$\max(0,1+2\,\mathrm{rpe})$, which once expected accuracy exceeds one half clips
+the dips on wrong trials and leaves mean dopamine $+0.099$ above baseline against
+$0.002$ and $0.000$. That is a hypothesis, and it means \textsc{learn} minus
+\textsc{shuffled} also confounds informative reward with reward rate ($0.73$
+against $0.33$). No diagnostic tracks a seed's accuracy (block-level couplings
+are small, none survives Holm correction, and the design cannot detect $|r|$
+below about $0.2$), so we do not claim that any of them causes the cap.
+
+\textbf{Which patterns fail.} At the end of training the weakest class is below
+$50\%$ in 7 of 8 seeds (pooled class accuracies $0.760$, $0.498$, $0.677$), and
+which class is weakest migrates over thousands of trials: in seed~0, class~2 goes
+from $0.04$--$0.21$ (trials 800--1800) to $1.00$ (from trial 4000) while class~0
+goes from $0.92$--$1.00$ to $0.12$--$0.38$. In \textsc{learn}, $0.047\pm0.067$ of
+choices go to the empty row (\textsc{homeo}: $0.303$), but among non-empty
+choices the two-pixel row wins only $0.677\pm0.029$ of the time, so it has
+learned presence (which rows hold active pixels) and counts weakly; a biased readout would also lower
+this, and the stored data cannot separate the two. Its errors follow the
+geometry: 443 of 511 end-sweep errors ($86.7\%$) answer with the class of the
+off-row pixel rather than the empty row, against $51.3\%$ when roles are shuffled
+within seed and class ($p<0.001$) and $48$--$54\%$ in the other arms. This is what
+a per-pixel association learner would produce, but it does not show that this is
+what the network does.
+
+The run shows that the rule holds the row-count association above chance for
+6000 trials: at trial 6000 it is $+0.30$ over every reference in every seed, and
+the 1000--6000 plateau mean exceeds theirs by $+0.33$ to $+0.36$ (for
+\textsc{frozen}, its trial 0--600 mean). It does not show
+convergence, does not support a recognition reading of the task, and identifies
+no mechanism for the cap. The comparison of Section~\ref{sec:growth} was run at
+600 trials, on the early overshoot, and has not been repeated.
 
 % =====================================================================
 \section{The Nonlinear Task Is Not Learned}
@@ -792,7 +995,10 @@ suggested the opposite ($0.67$ with growth against $0.33$ without); across eight
 seeds at trial 120 it does not replicate ($0.49$ against $0.51$). The 600-trial
 endpoint was fixed in advance to match Section~\ref{sec:rowcount}, but the result
 depends on it, and we do not know whether a longer run would widen the gap or
-close it.
+close it. The \textsc{learn} arm of the 6000-trial row-count run, which has the
+same fixed structure as \textsc{frozen-structure}, peaks near trial 800 and
+plateaus lower (Section~\ref{sec:longrun}), so the $0.729$ at trial 600 is near
+an early peak, and the comparison has not been repeated at 6000 trials.
 
 \subsection{Placement neither rescues it nor explains it}
 Table~\ref{tab:growth} gives all four arms. The decisive contrast holds synapse
@@ -907,7 +1113,7 @@ stated it as the mechanism.
 \subsection{What this costs the paper}
 We introduced this system as an architecture whose distinguishing features
 include connectivity grown from activity. On the one task where we have a
-recognition result to compare against, that feature is a liability: it lowers
+result beyond routing to compare against, that feature is a liability: it lowers
 accuracy on every seed, widens the spread, and in a quarter of runs collapses
 its own connectivity; without the homeostatic scaling that turns out to be
 holding it together, in half. We report it because the alternative is to keep
@@ -950,9 +1156,12 @@ class information), no pattern claimed by two classes, and a warning when every
 class owns private pixels.
 \item \textbf{Preflight}, analytically and without simulation: pairwise overlap,
 the routing baseline, the exact linear bound, logistic and quadratic ceilings,
-and a verdict --- \textsf{routing-solvable}, \textsf{linear},
-\textsf{requires-nonlinear} or \textsf{shortcut-solvable}. On our three agents
-the verdicts are the ones Section~\ref{sec:routing} arrived at by hand.
+and a verdict --- \textsf{routing-solvable}, \textsf{association-solvable} (no router
+suffices, but a fixed per-pixel vote does), \textsf{linear},
+\textsf{requires-nonlinear} or \textsf{shortcut-solvable}. On the routing tasks
+the verdicts are the ones Section~\ref{sec:routing} arrived at by hand;
+row-count is \textsf{association-solvable} (Section~\ref{sec:longcap}) and the
+position-invariant task \textsf{requires-nonlinear}.
 \item \textbf{Calibrate} the readout gain in simulation, skipped with a recorded
 reason when the verdict is \textsf{requires-nonlinear}, because a linear bias
 cannot express a mapping no linear readout can compute.
@@ -1004,17 +1213,260 @@ Answer to a horizontal bar & \textsf{vertical} ($0.40$) & \textsf{cardinal} ($0.
 \end{table}
 
 % =====================================================================
+\section{A Spiking Lobe Takes a Transformer's Passkey In but Cannot Hold It}
+\label{sec:lobe}
+A transformer remembers only what its attention window holds: GPT-2
+small~\cite{radford2019} has 1,024 positions, and a key stated earlier is not
+seen. A plastic recurrent memory has no such bound: its length is unbounded and
+its capacity finite and lossy, the trade made by fast-weight memories, of which
+linear attention is a case~\cite{schlag2021}. BrainNet has the ingredients of a
+biological one, a recurrent reservoir whose synapses facilitate and depress, the
+mechanism proposed for working memory~\cite{mongillo2008}. Can such a ``lobe''
+carry a passkey~\cite{mohtashami2023} past GPT-2's window? The one we built does
+not. Given
+100\,ms or more per token, the frozen and reservoir-only-facilitating lobes take
+the key in at $0.89$--$1.00$ (the lobe with facilitation on every axon does not,
+and nothing does at 10\,ms), and they lose it within a few tokens; at the
+question every variant and drive we tried is at or near chance. The lobe's
+weights are fixed (one pilot variant aside), so this tests what the substrate's
+activity and short-term synaptic state retain, not the learning rules of the
+sections above.
+
+\subsection{Design B: a frozen host, a fixed write, a lobe between}
+GPT-2 stays frozen. A key sentence (``The pass key is $k$. Remember it. $k$ is the
+pass key.'') sits in repetitive filler, followed by ``What is the pass key? The
+pass key is''; $k$ is one of ten single-token digits, so chance is $0.10$.
+Layer-4 hidden states (averaged per 64-token chunk in the pilot, one vector per
+token in the gate) pass through a fixed random projection to 64 channels, each
+driving an ON and an OFF input neuron with current $\max(b\pm gz,0)$. The 128
+input neurons project to a 300-neuron reservoir of the adaptive
+integrate-and-fire units of Section~\ref{sec:architecture} (fast current-based
+synapses, $dt=0.5$\,ms; NMDA, delays, dendrites and structural plasticity off)
+obeying Dale's law, $20\%$ inhibitory, wired by expected fan-in. The input map is
+fixed, as in reservoir computing~\cite{maass2002}, because a spiking lobe passes
+no gradient. A read presents the question to a deep copy of the lobe and never
+disturbs it. We measure a ridge probe of the key from reservoir spike counts and,
+in the pilot, GPT-2's accuracy through a trained low-rank map from those counts
+to four ``memory tokens''~\cite{bulatov2022}. That map and the \textsc{gru} below
+are trained by gradient descent outside BrainNet; nothing in the lobe is.
+
+The lobes are \textsc{frozen}; \textsc{stp} (Tsodyks--Markram facilitation and
+depression~\cite{tsodyks1997} on every axon, $\tau_{\text{facil}}=1.5$\,s);
+\textsc{stp-res} (the same on reservoir axons only, through an opt-in mask, so the
+input pathway is \textsc{frozen}'s); and, in the pilot, \textsc{stdp}, all matched
+to one firing rate by a global weight scale. The references are \textsc{oracle}
+(the key chunk's own vector), a trained \textsc{gru}, and an untrained
+echo-state~\cite{jaeger2001} $\tanh$ reservoir (\textsc{esn}).
+
+\subsection{The pathway works; in the pilot the lobe is at chance}
+The pilot used 400 episodes (80 test; SE $0.034$ near chance) and texts of 74 to
+2,122 tokens, the key always in the first 64. GPT-2 alone scores $1.00$ while the
+text fits and $0.09$ at 1,098 and 2,122 tokens. \textsc{oracle} scores $0.81$ at
+every distance and the trained \textsc{gru} $0.60$ and $0.56$ at 1,098 and 2,122
+tokens, so the pathway can carry a key past the window; the untrained
+\textsc{esn}'s probe falls from $0.86$ at distance 0 to $0.11$ after sixteen
+distractor chunks. The three spiking lobes are at chance everywhere, distance 0
+included: pooled over 21 cells their GPT-2 accuracy averages $0.09$ (range
+$0.03$--$0.15$).
+
+That is not a verdict, because the key had not reached the lobe. The digit is a
+faint direction in a chunk average (two of 64 tokens), decodable at $0.99$ from
+the analog vector but from reservoir counts at $0.325$ while presented and $0.087$
+in a read 10\,ms later (2,000 episodes; SE $0.015$); a 20\,ms window gives about
+$0.5$ spikes per reservoir neuron. A rate-matched facilitating lobe left a trace
+($0.158$, $3.9$ SE above chance) that later, corrected runs do not show. We
+therefore added a measurement of whether the key is taken in at all.
+
+\subsection{A batched engine, and a wiring bug it exposed}
+The pilot cost 22--32 minutes of four-worker CPU time per variant, so we wrote an
+engine that simulates many copies of one fixed-weight lobe as $B\times N$ tensor
+operations, mirroring the core update (no weight plasticity). At batch size one on
+the CPU it reproduces the reference lobe spike for spike; on a laptop GPU it is
+about 170 times faster than the four-worker pool, 0.3 to 14 minutes per
+1,000-episode variant.
+
+The parity check exposed a bug in the core. BrainNet sweeps its growth cone
+whenever the step index is a multiple of the sweep interval, which includes step
+0 even for an interval of $10^9$. With one column of spike history, every pair of
+neurons that fired on that step looks perfectly correlated and is wired together:
+up to about 870 extra synapses per episode, many into the input sheet, which
+receives none. Lobes now set the correlation threshold to $2.0$. The pilot's lobe rows and
+the first CPU gate runs had the bug (take-up at the digit $0.135$ and $0.417$ at
+10 and 50\,ms per token on the CPU, against $0.320$ and $0.755$ on the fixed
+engine); retention was absent either way. The off-by-one remains in the core and
+so in this paper's other experiments, where step 0 is an unstimulated warm-up and
+the effect should be small; it was not measured for the 600-trial studies, and in
+the 6000-trial run it added no synapse (Section~\ref{sec:limits}).
+
+\subsection{The key goes in and does not stay}
+\textbf{Gate.} Each of 1,000 episodes (600 train, 200 validation, 200 test; SE
+$0.02$ near chance) streams one 64-token key chunk into a fresh lobe token by
+token, each presented for 10 to 500\,ms. The code (bias 18, gain 16, simulator
+units) holds input neurons near 250\,Hz: a lone neuron fires at 25\,Hz driven at 1
+and 290\,Hz driven at 18. Ridge probes read the key from reservoir counts over the
+four tokens from the digit (take-up), the chunk's last four tokens, and a read of
+the 10-token question after the chunk, which is the gate (bar $0.7$; distance
+zero, one chunk).
+
+\textbf{Take-up is solved by presentation time}
+(Table~\ref{tab:lobe_gate}, Fig.~\ref{fig:lobe_gate}a): $0.32/0.755/0.89/0.99/0.995$
+for the frozen lobe at $10/50/100/200/500$\,ms per token, and \textsc{stp-res}
+the same within noise ($0.25/0.75/0.915/0.975/1.000$). \textsc{stp} on every axon is worst ($0.105$--$0.700$): its
+input neurons depress their own synapses, and matching the rate takes every
+weight $80$--$90$ times larger, so we treat it as the wrong design.
+
+\textbf{Holding it is not.} At the question the key is at or near chance in all
+15 lobe-by-duration cells: mean $0.097$, range $0.065$--$0.170$ (chance $0.10$;
+bar $0.7$); at the end of the chunk the mean is $0.090$. The one exception is the
+largest cell, $0.170$ (frozen, 10\,ms per token; 34 of 200), which is nominally
+above chance (exact binomial tail $0.0015$, or $0.02$ allowing for 15 cells) but
+is a maximum, occurs only at the duration where take-up is worst, not at any
+longer duration or in \textsc{stp-res}, and lies $0.53$ below the bar; we leave it
+unexplained rather than call it retention. An untrained, non-spiking rate
+reservoir fed the same stream reads $0.99$ at the question, so neither the write
+path nor the probe is at fault.
+
+\begin{table}[!t]
+\caption{Gate. Ridge-probe accuracy of the key (chance $0.10$; 200 test
+episodes) at the digit and at the question, by presentation time. Write rates
+$97$--$99$\,Hz (\textsc{frozen}), $90$--$98$ (\textsc{stp}), $99$--$102$
+(\textsc{stp-res}). On the same stream the digit token's own vector decodes at
+$1.000$ and a non-spiking rate reservoir at the question at $0.99$.}
+\label{tab:lobe_gate}
+\centering\footnotesize
+\setlength{\tabcolsep}{3.2pt}
+\begin{tabular}{@{}rcccccc@{}}
+\toprule
+ & \multicolumn{2}{c}{\textsc{frozen}} & \multicolumn{2}{c}{\textsc{stp}}
+ & \multicolumn{2}{c}{\textsc{stp-res}}\\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(lr){6-7}
+ms/token & digit & question & digit & question & digit & question\\
+\midrule
+10  & $0.320$ & $0.170$ & $0.105$ & $0.095$ & $0.250$ & $0.095$\\
+50  & $0.755$ & $0.080$ & $0.125$ & $0.075$ & $0.750$ & $0.095$\\
+100 & $0.890$ & $0.065$ & $0.320$ & $0.105$ & $0.915$ & $0.105$\\
+200 & $0.990$ & $0.115$ & $0.510$ & $0.105$ & $0.975$ & $0.075$\\
+500 & $0.995$ & $0.070$ & $0.700$ & $0.090$ & $1.000$ & $0.110$\\
+\midrule
+mean & & $\mathbf{0.100}$ & & $\mathbf{0.094}$ & & $\mathbf{0.096}$\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=\textwidth]{fig_lobe_gate.png}
+\caption{The gate check; grey band is chance $\pm2$ SE. (a)~Key decodable at the
+digit against presentation time. (b)~The same at the question: every lobe is at
+or near chance, an untrained non-spiking rate reservoir reads $0.99$, the
+dash-dotted line is the gate bar. (c)~Key decodable from two-token windows
+starting $k$ tokens after the digit; the band is the window holding the digit's
+second appearance in the key sentence (re-presentation, not memory).}
+\label{fig:lobe_gate}
+\end{figure*}
+
+\textbf{Forgetting follows tokens} (Fig.~\ref{fig:lobe_gate}c). One token after
+the digit the key falls from $0.895$ to $0.350$ at 50\,ms per token and from
+$0.960$ to $0.570$ at 100\,ms; by two tokens it is $0.12$--$0.235$, and from eight
+on within $0.07$ of chance. The loss tracks intervening tokens, not elapsed time:
+100\,ms after the digit the key is at $0.570$ with one token intervening (100\,ms
+per token) and $0.155$ with two (50\,ms). The longer token also leaves a stronger
+initial trace, so this rules out decay with elapsed time as the main loss but does
+not measure a per-token overwriting rate. \textsc{stp-res}
+tracks the frozen lobe.
+
+\textbf{No silent trace.} Probing the key from the end-of-chunk facilitation $u$,
+depression $x$, adaptation, voltage and synaptic currents, singly and together,
+for three lobes at 100 and 500\,ms per token gives 42 values, of which four (the
+frozen lobe's $u$ and $x$, which are constants) are degenerate. The other 38 have
+mean $0.093$ and range $0.060$--$0.135$ (all 42: the same mean and range); the
+largest is $1.65$ SE above chance.
+
+\subsection{Quieter input does not help, even in silence}
+A natural remedy is to let ordinary tokens overwrite less. A per-token gain $q_t$
+scaled the input current (writes only; the question is read at full drive;
+100\,ms per token; 1,000 episodes per condition; Table~\ref{tab:lobe_quiet}). The
+conditions are a uniform gain of $0.5$; a novelty gain from the token stream alone
+(distance from a running mean of recent tokens, floored at $0.1$ or $0$); and
+oracle diagnostics that use the key position (gain 1 until the digit's last
+appearance, then $0.5$, $0.25$ or $0$ for the remaining 19.5 tokens, about 2\,s),
+which bound what a perfect salience signal could do and are not mechanisms.
+
+\begin{table}[!t]
+\caption{Quieter input (100\,ms per token; 200 test episodes). Gain is the mean
+over tokens; the oracle row spans its three gains and uses the key position.}
+\label{tab:lobe_quiet}
+\centering\footnotesize
+\setlength{\tabcolsep}{2.6pt}
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+ & & \multicolumn{2}{c}{\textsc{frozen}} & \multicolumn{2}{c}{\textsc{stp-res}}\\
+\cmidrule(lr){3-4}\cmidrule(lr){5-6}
+Condition & gain & digit & question & digit & question\\
+\midrule
+full drive & $1.00$ & $0.890$ & $0.065$ & $0.915$ & $0.090$\\
+uniform $\times0.5$ & $0.50$ & $0.850$ & $0.095$ & $0.870$ & $0.085$\\
+novelty, floor $0.1$ & $0.19$ & $0.440$ & $0.085$ & $0.335$ & $0.095$\\
+novelty, floor $0$ & $0.13$ & $0.175$ & $0.050$ & $0.215$ & $0.150$\\
+oracle, then silent & $.70$--$.85$ & $0.890$ & $.075$--$.090$ & $0.915$ & $.080$--$.110$\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Across all 20 lobe-by-condition cells (ten conditions, two lobes) the question
+read averages $0.090$ (range $0.050$--$0.150$) and the end-of-chunk state is at
+chance ($0.065$--$0.140$ over all variables); the largest cell, $0.150$
+(\textsc{stp-res}, novelty floor $0$), is one of 20 (tail $0.016$, $0.33$
+allowing for 20) with take-up down to $0.215$.
+Halving every token's gain cuts take-up by about $0.04$ and the rate from 97 to
+71\,Hz and changes nothing at the question. The novelty gate puts the digit at the
+45th percentile of all tokens, so it quiets the digit with the rest. And with the
+input off for about 2\,s after the digit's last appearance the key is gone too:
+removing interference alone is not enough. (Our first oracle went quiet only after
+the key sentence, too late to test this; its six cells are in the 20 but not in
+the table.)
+
+\textbf{Interpretation (observational).} The drive that makes take-up work also
+erases. Input neurons run near 250\,Hz and the reservoir at $90$--$102$\,Hz on
+every token at full drive, so an inhibition-dominated, randomly wired reservoir's state is set
+by the current input within tens of milliseconds, and at those rates every active
+synapse should be facilitated and carry no record of earlier inputs (we did not
+measure that, only that the probe of $u$ is at chance). The synaptic theory of
+working memory~\cite{mongillo2008} needs the opposite regime: a low background
+rate with a small item-selective population driven hard. The analog reservoir
+escapes by integrating tokens with a small leak. This rests on one lobe at one
+operating point and has not been tested by manipulation.
+
+\subsection{What this establishes, and what it does not}
+For a fixed-weight lobe at this operating point, the key is taken in and
+presentation time buys it; it is not retained in spike counts or in the
+reservoir's state; and the failure is not the write path or the probe. The
+\textsc{oracle} and the analog reservoir play the part of the readout calibration
+of Section~\ref{sec:calib}, which is what makes the null informative; the pilot's
+was not, because nothing had reached the lobe. Not established: the question we
+opened with (distance past 1,024 tokens was measured only in the pilot, and the
+gate fails at distance 0); anything about spiking memory in general (one wiring
+seed, one size, one operating point, fast current-based synapses, one host layer);
+weight plasticity, which the engine does not implement; and the cause. The next
+tests are listed in Section~\ref{sec:future}.
+
+% =====================================================================
 \section{Every Experiment, and What It Established}
 \label{sec:inventory}
 Table~\ref{tab:inventory} lists every simulation run for this paper, including
-those whose result was to overturn something we had already written. Three
+those whose result was to overturn something we had already written. Four
 entries carry significance tests; the rest are descriptive and are labelled as
 such. A machine-readable version, with each number carrying the result file it
-was read from, ships as \texttt{docs/paper\_summary.json}.
+was read from, ships as \texttt{docs/paper\_summary.json}; it does not yet cover
+the 6000-trial run, the association baselines or the passkey study, whose numbers
+are in \texttt{docs/rowcount\_long/REPORT.md}, \texttt{docs/rowcount\_baselines.json}
+and the \texttt{REPORT.md} files under \texttt{docs/passkey/}.
 
 \begin{table*}[!t]
-\caption{Complete experiment inventory. ``Tested'' marks the three studies with
-a pre-specified, Holm-corrected paired test; everything else is descriptive at
+\caption{Complete experiment inventory. ``Tested'' marks the four studies with
+a Holm-corrected paired test (pre-specified for the first three; for the long
+run the contrasts were named before analysis and no registered protocol exists,
+and the shape of its trajectory is post hoc); everything else is descriptive at
 the stated $n$.}
 \label{tab:inventory}
 \centering\footnotesize
@@ -1030,13 +1482,19 @@ Consolidation-rate sweep, overlap-36 & 5 rates $\times$ 2 & pooled $0.27\to0.52$
 Consolidation-rate sweep, orientation-4 & 5 rates $\times$ 2 & optimum again near $\eta=0.005$ & descriptive\\
 Credit isolation + magnitude-matched arm & 4 rates $\times$ 2 & credit, not step size, dominates at $\eta=0.08$ & descriptive\\
 Reward-dependence controls, orientation-4 & 3 $\times$ 8 paired & $0.88$ vs $0.26$/$0.24$; every seed & \textbf{tested} ($p=0.023$)\\
-Recognition controls, row-count & 3 $\times$ 8 paired & $0.73$ held-out vs router $0.32$; every seed & \textbf{tested} ($p=0.016$)\\
+Reward controls, row-count (no private px) & 3 $\times$ 8 paired & $0.73$ held-out vs router $0.32$; every seed & \textbf{tested} ($p=0.016$)\\
+Long run, row-count, 6000 trials & 3 $\times$ 8 paired & plateau $0.68$, peak $0.75$; no gain past trial 1000 & \textbf{tested} ($p=0.023$)\\
+Association baselines, row-count & 3 baselines, no network & vote, Bayes $1.000$; bandit $0.73$ in 60--110 trials & descriptive\\
 Structural plasticity, row-count & 4 $\times$ 8 paired & growth $-0.17$ vs frozen, every seed; placement null & \textbf{tested} ($p=0.023$)\\
 Growth without homeostasis & 8 paired & collapses $2\to4$ of 8; near chance; refutes our mechanism & descriptive\\
 Reservoir feasibility (frozen, NCM) & 6 configs & nonlinearity present but thin (SNR $<1$) & descriptive\\
 Position-invariant, two architectures & 3 seeds $\times$ 2 & not learned; 2--3 of 6 exemplars & descriptive\\
 Position-invariant, credit isolated & 2 rates $\times$ 3 $\times$ 2 & no rescue; refutes our own hypothesis & descriptive\\
 Agent demonstration & 2 agents & same input, different vocabulary, tailored output & method\\
+Passkey pilot, lobe as GPT-2 memory & 400 episodes & oracle $0.81$; lobes at chance (step-0 bug, not re-run) & descriptive\\
+Lobe gate: take-up vs.\ time per token & 3 lobes $\times$ 5 & digit up to $1.00$; question near chance ($0.097$) & descriptive\\
+Lobe forgetting; hidden-state probe & 2 and 3 lobes $\times$ 2 & key gone in 2--3 tokens; no silent trace & descriptive\\
+Lobe quieter input, oracle silence & 10 conditions $\times$ 2 & question at chance, even after 2\,s & descriptive\\
 \bottomrule
 \end{tabular}
 \end{table*}
@@ -1044,10 +1502,12 @@ Agent demonstration & 2 agents & same input, different vocabulary, tailored outp
 % =====================================================================
 \section{Limitations}
 \label{sec:limits}
-\textbf{Only three studies are tested.} The control studies of
+\textbf{Only four studies are tested.} The control studies of
 Sections~\ref{sec:results-routing}, \ref{sec:rowcount} and~\ref{sec:growth} are
-eight paired seeds per arm with a pre-specified, Holm-corrected exact test;
-\emph{nothing else in this paper is}. In the third, only one of the three
+eight paired seeds per arm with a pre-specified, Holm-corrected exact test, and
+the 6000-trial run of Section~\ref{sec:longrun} adds a fourth whose primary
+contrasts were named before analysis but not registered; \emph{nothing else in
+this paper is tested}. In the growth study, only one of the three
 pre-specified contrasts survives correction. The sweeps are
 two to three seeds with 10--20 probes, accuracy there moves in steps of
 $0.05$--$0.1$, and the $\pm$ values are sample SDs over seeds. None of the
@@ -1106,9 +1566,76 @@ signal systematically negative; dopamine is clipped at zero, so the mean
 learning signal is not exactly zero once accuracy exceeds one half; and the
 $\eta$ we selected was evaluated on the same seeds it was selected from.
 
+\textbf{The long run's tests are few, and its shape is post hoc.} Only the three
+\textsc{learn}-versus-reference contrasts at trial 6000 and the 600-versus-6000
+change were named before analysis, and no registered protocol exists. That change
+($-0.068$, $p=0.031$) is uncorrected and depends on one low block; about 25
+further tests were run on the trajectory, and none of the post hoc contrasts we
+corrected survives Holm. The reading ``early overshoot, then plateau'', the peak
+at trial 800 (a maximum over 31 blocks) and the per-seed peaks describe one
+eight-seed sample and are not findings. The train-minus-held-out gap
+($0.07$ over trials 1000--6000, $0.106$ at trial 6000; Section~\ref{sec:longcap})
+is post hoc and uncorrected too, so ``mainly under-fitting'' is our reading of a
+significant but secondary gap, not a tested partition of the shortfall.
+
+\textbf{One split, one parameter setting.} Every seed uses the same 18 held-out
+exemplars, so seeds vary the network and the training stream but not the split,
+and split-specific pixel associations cannot be separated from the rule. The
+plateau of $0.68$ holds for $\eta=0.005$, $\tau_{\text{elig}}=300$\,ms and
+$N=150$; we did not test whether annealing the consolidation rate or an unclipped
+dopamine signal would move it, so ``no gain from longer training'' is not a claim
+about local learning in general.
+
+\textbf{The mechanism is observational.} The run stored per-projection means every
+50 trials, not the pixel-by-class readout weights, so every statement about the
+readout is a behavioural inference. Most internal change is shared with the
+chance-level arms, \textsc{learn} minus \textsc{shuffled} confounds informative
+reward with reward rate ($0.73$ against $0.33$) and with the mean dopamine bias
+that the clip at zero (already listed among our review findings) produces, here
+measured at $+0.099$, and within-seed couplings below $|r|\approx0.2$ could not
+be detected.
+
+\textbf{The agreement with the 600-trial run is at the replicate level.} The long
+run uses balanced deep-copy test blocks and the 600-trial run probed the live
+network, so $0.726$ against $0.729$ is not a re-run, and the fall in exemplars
+solved ($13.0\to11.4$ of 18, $p=0.22$) assumes the same 10-presentation sweep,
+which we did not verify for the earlier run. The structural-plasticity comparison
+of Section~\ref{sec:growth} was not repeated at 6000 trials, so its $0.729$
+baseline sits near the early peak.
+
+\textbf{The lobe study is descriptive and small.} Section~\ref{sec:lobe}
+rests on one lobe wiring seed, one reservoir size, one operating point (about
+100\,Hz) and 80 (pilot) or 200 (gate) test episodes; nothing in it is a
+pre-specified, corrected test, and its binomial tails are descriptive. The
+explanation of the failure, dense coding saturating facilitation, is an
+interpretation of observational data and has not been manipulated, and the oracle
+conditions use the key position and are diagnostics, not mechanisms. The pilot's
+lobe rows ran with the step-0 wiring bug and an input that delivered little of
+the key; weight plasticity has not been tested since either was fixed, because the
+batched engine does not implement it; and the pilot's one trace of facilitation
+($0.158$) was not reproduced.
+
+\textbf{A wiring off-by-one remains in the core.} The growth cone sweeps at step 0
+even when the sweep interval is $10^9$, wiring together neurons that fired on that
+step. The lobe experiments disable it (correlation threshold $2.0$); the other
+experiments of this paper do not. There step 0 is an unstimulated warm-up, so the
+effect should be small, but we have not measured it for the 600-trial studies,
+and fixing the core could change the numbers reported in
+Sections~\ref{sec:results-routing}, \ref{sec:rowcount} and~\ref{sec:growth}. In
+the 6000-trial run, where structural plasticity is off, the synapse count is the
+same before warm-up, after the first batch and at the end of all 32 sessions (24
+six-thousand-trial sessions and the eight \textsc{frozen} sessions). The sweep
+still runs there, because the sweep interval is set to $10^9$ rather than
+disabled, so the step-0 sweep added no synapse in this configuration. A second fix made while this paper was
+in preparation, to a stale Dale's-law sign cache, affected only an experiment not
+reported here; the pattern sessions are unchanged by it.
+
 \textbf{What is not shown.} We do not show that a local three-factor rule cannot
 solve position-invariant orientation --- only that this implementation, at these
-parameters, within 600 trials, does not. We do not show recognition on any task.
+parameters, within 600 trials, does not. We do not show recognition on any task:
+row-count excludes private-pixel routing, but a fixed per-pixel association vote
+solves it (Section~\ref{sec:longcap}), so the learning we show there is
+association, at a level (about $0.68$ at 6000 trials) well below that vote's.
 
 % =====================================================================
 \section{What This Changes}
@@ -1117,8 +1644,11 @@ Three things carry beyond this model.
 \emph{Overlap is not the right criterion.} The distinction between routing and
 recognition is about private pixels, not shared ones, and it is cheap to
 measure. A no-learning router is a better null than chance, and on both of our
-routing tasks it beats or matches the trained network. We would suggest
-reporting it beside any accuracy claim on a synthetic classification task.
+routing tasks it beats or matches the trained network. A graded per-pixel association vote is a
+second baseline of the same kind: it excludes what the router does not, and on
+row-count it scores $1.000$ where the router scores $0.32$
+(Section~\ref{sec:longcap}). We would suggest reporting both beside any accuracy
+claim on a synthetic classification task.
 
 \emph{Calibrate the readout before believing a null.} Installing a known weight
 bias and checking that the decode reports it costs one frozen run and converts
@@ -1154,10 +1684,45 @@ regression extracts from the reservoir and what a reward-driven
 winner-take-all readout learns is itself a result worth quantifying: it bounds
 how much of a usable representation this class of rule can exploit.
 
-\textbf{Harder separable tasks.} Row-count establishes that recognition happens
-when the mapping is linearly separable, but at $0.73$ against a ceiling of
-$1.00$ the solution is partial. More classes, larger sheets and longer runs
-would show whether that gap closes or is a property of the rule.
+\textbf{Record the readout, then factorise the two suspects.} The long run
+cannot see the pixel-by-class readout weights; storing the 27 pixel-by-group
+means, with each class's choice share, at every test block is a cheap harness
+change that turns behavioural inferences into measurements. A factorial on the
+two \textsc{learn}-specific suspects, eight seeds at 3000 trials, would cross the
+consolidation rate (constant $0.005$ against annealed to $0.001$ after trial 1000)
+with the dopamine map (clipped, as now, against unclipped or zero-mean), and add a
+\textsc{shuffled} arm whose reward rate is matched to \textsc{learn}'s $0.73$,
+which removes the reward-rate confound. One primary outcome should be fixed
+beforehand (mean balanced held-out accuracy over trials 2000--3000, paired by
+seed) with the class-collapse metric as secondary. If neither factor moves the
+plateau by more than about $0.03$, the cap lies in the readout stage (spike-count
+noise, weak counting, split-specific associations) and the next lever is the
+decoder or the input code, not plasticity tuning.
+
+\textbf{Harder separable tasks, and a task association cannot solve.} Row-count
+shows that the rule learns a linearly separable per-pixel association, but at its
+$0.68$ plateau against a ceiling of $1.00$ the solution is partial, and ten times
+longer runs have not closed the gap (Section~\ref{sec:longrun}); larger sheets and
+more classes remain untested. Row-count does not test the combination of
+features, so a recognition claim needs a task whose per-pixel association
+baseline sits at chance while a readout of pixel pairs solves it. The
+position-invariant task meets both conditions and is not learned
+(Section~\ref{sec:posinv}), so the open case is a task between the two, which the
+preflight verdict can screen for before any simulation.
+
+\textbf{Give the lobe a sparse, selective code.} Our reading of
+Section~\ref{sec:lobe}, not yet tested by manipulation, is that dense,
+near-100\,Hz coding causes the retention failure. The next test lowers
+the background drive well below threshold, lets each token drive a small subset
+strongly, holds the reservoir at a few hertz, and runs the
+silence-after-the-digit diagnostic first, which costs minutes on the batched
+engine.
+
+\textbf{Store the key in weights.} Salience-gated STDP, with BrainNet's
+acetylcholine and dopamine gating switching plasticity on at the key, would write
+it into synapses that filler does not overwrite; it needs per-episode weights in
+the batched engine (about 0.7\,GB for 1,000 episodes). Slow recurrent dynamics
+(NMDA, clustered excitation) are the third route.
 
 \textbf{Shared-weight agents.} One substrate serving several agents at once,
 selected by a context signal, would turn Section~\ref{sec:agents} from a
@@ -1165,6 +1730,7 @@ procedure into a claim about capacity.
 
 % =====================================================================
 \section{Resources}
+\begingroup\raggedright
 Released as part of \texttt{bioneuron} (v1.8), MIT-licensed, requiring only
 PyTorch and NumPy. The task definitions, network, trial loop, routing baseline,
 ceilings, linear bound and credit-isolation mode are in
@@ -1180,25 +1746,34 @@ file it was read from, generated by \texttt{docs/make\_paper\_summary.py}),
 \texttt{docs/lr\_sweep*.json} (rate and isolation sweeps),
 \texttt{docs/posinv\_full.json} and \texttt{docs/posinv\_resonly.json}
 (recognition task), \texttt{docs/agent\_demo.json} and
-\texttt{docs/task\_comparison.json}. Figures are regenerated by the
-\texttt{docs/make\_*.py} scripts.
+\texttt{docs/task\_comparison.json}. The 6000-trial row-count run of
+Section~\ref{sec:longrun} is in \texttt{docs/rowcount\_long/}
+(with \texttt{make\_report\_figs.py}) and its \textsc{frozen} arm in \texttt{docs/rowcount\_long\_frozen/}; the
+association baselines are \texttt{docs/rowcount\_baselines.json}, generated by
+\texttt{docs/make\_rowcount\_baselines.py}. The spiking-lobe study of
+Section~\ref{sec:lobe} is \texttt{src/lobe.py} (the reference lobe),
+\texttt{src/lobe\_gpu.py} (the batched engine) and \texttt{src/run\_passkey.py},
+with results under \texttt{docs/passkey/}. Figures are regenerated by the
+\texttt{docs/make\_*.py} scripts.\par\endgroup
 
 % =====================================================================
 \section{Closing}
 The companion paper asked whether a network built entirely from local rules
 could learn. This one asks whether it can learn something that deserves to be
-called recognition. The answer is yes, within a boundary we can now draw: on a
-task where no class owns a private pixel, the rule generalises to unseen
-exemplars at $0.73$ against a routing baseline of $0.32$, so it genuinely
-combines individually uninformative inputs. Push one step further, to a mapping
+called recognition. The answer is a qualified yes: on a task where no class owns
+a private pixel, the rule generalises to unseen exemplars at $0.73$ against a
+routing baseline of $0.32$, so it is not routing. But a fixed per-pixel
+association vote scores $1.000$ there and ten times longer training plateaus at
+$0.68$, so what it learns is perceptron-level association, imperfectly, and not
+the combination of features. Push one step further, to a mapping
 no linear readout can compute, and it fails ---
 and the reason is only partly identified. On the routing task the damage at
 the published rate is mis-assigned credit rather than step size, shown by a
 magnitude-matched control. On the nonlinear task that explanation fails:
 isolating credit changes nothing, and what is left is the gap between a
 representation an offline regression can decode and one a local reward-driven
-readout can exploit. The boundary, then, is linear separability rather than
-recognition as such --- which is a sharper statement than we could make before
+readout can exploit. The boundary, then, is linear separability, and inside it
+association rather than recognition --- which is a sharper statement than we could make before
 the middle task existed, and a more falsifiable one.
 
 The more useful outcome is the set of checks that produced that answer, because
@@ -1206,17 +1781,29 @@ each of them overturned something we had already written down. A routing
 baseline showed that two tasks we called recognition were not. A magnitude-matched
 control showed that a diagnosis we had published named the wrong variable. An
 arithmetic check showed that a discrepancy we attributed to the library was
-mostly our own change of time step. None of these was expensive. All of them
+mostly our own change of time step. A per-pixel association baseline showed
+that the task we built to require combining features is solved without it. None of these was expensive. All of them
 came from asking what a number would have to beat before it meant anything.
 
 % =====================================================================
 \section*{Code and Data Availability}
+\begingroup\raggedright
 All code, raw per-session results and figure scripts are released with the
-\texttt{bioneuron} package under the MIT licence. Every number in this paper is
-reproducible from the released result files; \texttt{docs/paper\_summary.json}
-gives a machine-readable index in which each value carries the file it was read
-from. The exact commands that produced each study are recorded in the headers of
-\texttt{src/run\_pattern\_study.py} and \texttt{src/run\_lr\_sweep.py}.
+\texttt{bioneuron} package under the MIT licence. Every number in this paper
+except those named below is reproducible from the released result files;
+\texttt{docs/paper\_summary.json} gives a machine-readable index in which each
+value carries the file it was read from, but it predates the 6000-trial run and
+the passkey study. Three numbers of Section~\ref{sec:lobe} are not in a stored
+result file or a script that regenerates them. The single-neuron firing rates
+($25$ and $290$\,Hz) come from a one-off measurement that was not kept. The
+speed-up of about 170 times and the figure of up to 870 extra synapses per episode
+are prose statements, in \texttt{docs/passkey/gate\_gpu/REPORT.md},
+\texttt{docs/passkey/pilot/REPORT.md} and the commit messages of
+\texttt{d8b7d40} and \texttt{4e14bd6}, not stored measurements. The exact commands that produced each study are recorded in the headers of
+\texttt{src/run\_pattern\_study.py} and \texttt{src/run\_lr\_sweep.py}; for the
+6000-trial run and the passkey gate runs they are in the \texttt{provenance}
+field of \texttt{docs/rowcount\_long/aggregate.json} and of each
+\texttt{docs/passkey/*/gate.json}.\par\endgroup
 
 \section*{Author Contributions}
 J.K.N. designed and implemented the battery, the agent layer and the analyses,
@@ -1225,8 +1812,19 @@ ran the experiments, and wrote the manuscript. \CONTRIBJOY
 \section*{Declarations}
 The authors declare no competing interests. No external funding supported this
 work. No human or animal subjects were involved. Simulations were run on a
-single consumer CPU; total compute for all experiments reported here is under
-30 core-hours.
+single consumer laptop. Summing the \texttt{wall\_s} field over the distinct JSON
+result files in \texttt{docs/} that record it (the pattern, sweep, growth and
+position-invariant studies, superseded runs included, byte-identical copies
+counted once) gives $19.1$ hours of per-session wall time, and a stray duplicate
+run that we discarded took $4.4$ more, $23.5$ in all; calibrations, pilots and
+the association baselines did not record their time and are not counted. The
+6000-trial run of Section~\ref{sec:longrun} took $15.4$ hours of summed
+per-session wall time ($14.9$ for the three trained arms, $0.5$ for
+\textsc{frozen}), so these studies come to about $39$ hours. An earlier version
+of this paper put total compute under 30 core-hours; that figure predates the
+6000-trial run and does not hold for the paper as a whole. The passkey
+study of Section~\ref{sec:lobe} used four CPU workers for its pilot and the first
+gate runs and the laptop GPU for the rest, and is not included in these sums.
 
 % =====================================================================
 \begin{thebibliography}{00}
@@ -1305,6 +1903,23 @@ neural network,'' \emph{Neuron}, vol.~37, no.~6, pp.~989--999, 2003.
 associations,'' \emph{Trends Neurosci.}, vol.~36, no.~3, pp.~141--151, 2013.
 \bibitem{hebb1949} D.~O.~Hebb, \emph{The Organization of Behavior}. New York:
 Wiley, 1949.
+\bibitem{williams1992} R.~J.~Williams, ``Simple statistical gradient-following
+algorithms for connectionist reinforcement learning,'' \emph{Mach. Learn.},
+vol.~8, no.~3--4, pp.~229--256, 1992.
+\bibitem{radford2019} A.~Radford, J.~Wu, R.~Child, D.~Luan, D.~Amodei, and
+I.~Sutskever, ``Language models are unsupervised multitask learners,'' OpenAI
+technical report, 2019.
+\bibitem{schlag2021} I.~Schlag, K.~Irie, and J.~Schmidhuber, ``Linear
+transformers are secretly fast weight programmers,'' in \emph{Proc. 38th Int.
+Conf. Mach. Learn. (ICML)}, PMLR vol.~139, 2021, pp.~9355--9366.
+\bibitem{mohtashami2023} A.~Mohtashami and M.~Jaggi, ``Landmark attention:
+random-access infinite context length for transformers,'' arXiv:2305.16300, 2023.
+\bibitem{bulatov2022} A.~Bulatov, Y.~Kuratov, and M.~Burtsev, ``Recurrent memory
+transformer,'' in \emph{Adv. Neural Inf. Process. Syst. (NeurIPS)}, vol.~35,
+2022.
+\bibitem{jaeger2001} H.~Jaeger, ``The `echo state' approach to analysing and
+training recurrent neural networks,'' GMD Report~148, German National Research
+Center for Information Technology, 2001.
 \end{thebibliography}
 
 \end{document}

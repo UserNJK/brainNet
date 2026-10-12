@@ -74,7 +74,7 @@ probe of the key (10 keys, chance 0.10) from reservoir spike counts:
 
 - **at the digit**: the 4 tokens starting at the digit;
 - **end of chunk**: the chunk's last 4 tokens;
-- **at the question**: a read of the 9-token question after the chunk. This is the gate, bar 0.7.
+- **at the question**: a read of the 10-token question after the chunk. This is the gate, bar 0.7.
 
 1,000 episodes per run (600 train / 200 validation / 200 test; the standard error near chance
 is about 0.02). The digit sits between token 25 and 52, so 11 to 38 tokens follow it.

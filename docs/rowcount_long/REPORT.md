@@ -148,7 +148,7 @@ The defensible reading is a modest decline of about 0.04 (plausible range about 
   - Plateau (1000-6000): SHUFFLED 0.323 +- 0.042, HOMEO 0.348 +- 0.030; FROZEN (its 4 blocks) 0.359 +- 0.067.
   - HOMEO slope 600-6000 is 0.0000 per 1000 trials (p = 0.99) **[A-traj]**.
   - SHUFFLED shows a non-significant late upward wobble with growing seed spread: SD about 0.05 early and 0.10-0.14 at 5200-6000, one seed rising to about 0.5 and one falling to 0.125. Its slope over 3000-6000 is +0.020 per 1000 trials (p = 0.17) **[A-traj]**.
-  - LEARN exceeds the three references in 240 of 240 seed-block cells over the 30 trained blocks **[A-traj]**. The LEARN sag is therefore not generic estimator drift: the controls do not sag.
+  - LEARN exceeds both trained controls (SHUFFLED and HOMEO) in 240 of 240 seed-block cells over the 30 trained blocks (FROZEN has only four blocks) **[A-traj]**. The LEARN sag is therefore not generic estimator drift: the controls do not sag.
 - **Association baseline = 1.000.**
   - Every pixel leans toward its own row (P(own row | pixel on) = 0.67 over the 54 patterns).
   - A fixed per-pixel vote scores 1.000 on all 54 patterns and on the held-out split. Naive Bayes and the held-out logistic fit also score 1.000 (`docs/rowcount_baselines.json`).
