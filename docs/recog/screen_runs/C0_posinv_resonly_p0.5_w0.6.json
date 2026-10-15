@@ -1,0 +1,157 @@
+{
+ "task": "posinv",
+ "arch": "resonly",
+ "p_pix_res": 0.5,
+ "w_ff": 0.6,
+ "seed": 0,
+ "noise_seed": null,
+ "order_seed": 0,
+ "settle": 0,
+ "order_mode": "shuffled",
+ "N": 200,
+ "net_kw": {
+  "w_pix_out": 0.8,
+  "p_pix_out": 0.0,
+  "p_pix_res": 0.5,
+  "w_ff": 0.6,
+  "w_res_out": 1.0,
+  "k_res_out": 30
+ },
+ "n_res": 151,
+ "collect_wall_s": 94.45266509056091,
+ "stim": {
+  "window": "stim",
+  "K": 5,
+  "n_per": 50,
+  "n_presentations": 300,
+  "n_exemplars": 6,
+  "mean_spikes": 4.17644591611479,
+  "mean_spikes_stim": 4.17644591611479,
+  "mean_spikes_all": 7.298300220750552,
+  "frac_active": 1.0,
+  "frac_neurons_active": 1.0,
+  "ncm_reservoir": 0.6,
+  "ncm_reservoir_argmin": 0.6,
+  "ncm_pixels": 0.5,
+  "ncm_pixels_argmin": 0.5,
+  "ncm_exemplar": [
+   0.84,
+   0.16,
+   0.68,
+   0.66,
+   0.56,
+   0.7
+  ],
+  "ncm_exemplars_solved": 5,
+  "lin_reservoir": 0.57,
+  "lin_pixels": 0.5,
+  "per_exemplar": [
+   0.6,
+   0.6,
+   0.46,
+   0.62,
+   0.6,
+   0.54
+  ],
+  "exemplars_solved": 5,
+  "pix_per_exemplar": [
+   1.0,
+   1.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0
+  ],
+  "exemplar_snr": 0.861716109982382,
+  "exemplar_snr_neuron": 0.8372086060260231,
+  "eta2": 0.4628611770408629,
+  "eta2_neuron": 0.39532478804217436,
+  "snr_between": 31.420455555555556,
+  "snr_within": 36.462653061224486,
+  "class_snr": 0.0031029785874229676,
+  "variants": {
+   "ncm_insample": 0.7666666666666667,
+   "ncm_randomcv": 0.5166666666666667,
+   "ncm_zscore": 0.6066666666666667
+  },
+  "motor_mean": [
+   193.78666666666666,
+   187.36666666666667
+  ],
+  "motor_silent_frac": 0.0,
+  "choice_share": [
+   0.99,
+   0.01
+  ],
+  "decode_acc_frozen": 0.5033333333333333
+ },
+ "all": {
+  "window": "all",
+  "K": 5,
+  "n_per": 50,
+  "n_presentations": 300,
+  "n_exemplars": 6,
+  "mean_spikes": 7.298300220750552,
+  "mean_spikes_stim": 4.17644591611479,
+  "mean_spikes_all": 7.298300220750552,
+  "frac_active": 1.0,
+  "frac_neurons_active": 1.0,
+  "ncm_reservoir": 0.5833333333333334,
+  "ncm_reservoir_argmin": 0.5833333333333334,
+  "ncm_pixels": 0.5,
+  "ncm_pixels_argmin": 0.5,
+  "ncm_exemplar": [
+   0.82,
+   0.44,
+   0.52,
+   0.56,
+   0.92,
+   0.24
+  ],
+  "ncm_exemplars_solved": 4,
+  "lin_reservoir": 0.5733333333333334,
+  "lin_pixels": 0.5,
+  "per_exemplar": [
+   0.64,
+   0.48,
+   0.58,
+   0.56,
+   0.6,
+   0.58
+  ],
+  "exemplars_solved": 5,
+  "pix_per_exemplar": [
+   1.0,
+   1.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0
+  ],
+  "exemplar_snr": 0.804770139368158,
+  "exemplar_snr_neuron": 0.7647155604265421,
+  "eta2": 0.44591281837691776,
+  "eta2_neuron": 0.37788880582214013,
+  "snr_between": 42.12183333333334,
+  "snr_within": 52.34020408163265,
+  "class_snr": 0.002668009564869973,
+  "variants": {
+   "ncm_insample": 0.7033333333333334,
+   "ncm_randomcv": 0.5266666666666666,
+   "ncm_zscore": 0.5866666666666667
+  },
+  "motor_mean": [
+   193.78666666666666,
+   187.36666666666667
+  ],
+  "motor_silent_frac": 0.0,
+  "choice_share": [
+   0.99,
+   0.01
+  ],
+  "decode_acc_frozen": 0.5033333333333333
+ },
+ "wall_s": 94.54588079452515,
+ "id": "C0_posinv_resonly_p0.5_w0.6",
+ "label": "C0"
+}

@@ -1,0 +1,180 @@
+{
+ "posinv": {
+  "task": "posinv",
+  "n_exemplars": 6,
+  "k_on": 3,
+  "n_pixels": 9,
+  "noise_levels": [
+   0.0,
+   0.3333333333333333
+  ],
+  "chance": 0.5,
+  "routing": {
+   "0.00": 0.491,
+   "0.33": 0.50775
+  },
+  "association": {
+   "0.00": 0.5,
+   "0.33": 0.5
+  },
+  "naive_bayes": {
+   "0.00": 0.5,
+   "0.33": 0.5
+  },
+  "nonlinear_ceiling": {
+   "0.00": 1.0,
+   "0.33": 0.66875
+  },
+  "linear_bound_exact": [
+   5,
+   6
+  ],
+  "linear_bound_scipy": [
+   -1,
+   6
+  ],
+  "max_pixel_mi_bits": 0.0,
+  "preflight_verdict": "requires-nonlinear",
+  "preflight_calibrate": {
+   "skipped": true,
+   "reason": "a linear bias on class pathways cannot express a mapping that no linear readout can compute; use the reservoir feasibility probe (nearest-class-mean on reservoir activity) instead"
+  },
+  "pass1": true,
+  "pass2": true,
+  "pass3": true,
+  "pass4": true,
+  "meets_1_4": true,
+  "label": "C0"
+ },
+ "hv4": {
+  "task": "hv4",
+  "n_exemplars": 8,
+  "k_on": 4,
+  "n_pixels": 16,
+  "noise_levels": [
+   0.0,
+   0.25
+  ],
+  "chance": 0.5,
+  "routing": {
+   "0.00": 0.491,
+   "0.25": 0.50775
+  },
+  "association": {
+   "0.00": 0.5,
+   "0.25": 0.5
+  },
+  "naive_bayes": {
+   "0.00": 0.5,
+   "0.25": 0.5
+  },
+  "nonlinear_ceiling": {
+   "0.00": 1.0,
+   "0.25": 1.0
+  },
+  "linear_bound_exact": [
+   7,
+   8
+  ],
+  "linear_bound_scipy": [
+   -1,
+   8
+  ],
+  "max_pixel_mi_bits": 0.0,
+  "preflight_verdict": "requires-nonlinear",
+  "preflight_calibrate": {
+   "skipped": true,
+   "reason": "a linear bias on class pathways cannot express a mapping that no linear readout can compute; use the reservoir feasibility probe (nearest-class-mean on reservoir activity) instead"
+  },
+  "pass1": true,
+  "pass2": true,
+  "pass3": true,
+  "pass4": true,
+  "meets_1_4": true,
+  "label": "C1"
+ },
+ "adjpair3": {
+  "task": "adjpair3",
+  "n_exemplars": 18,
+  "k_on": 2,
+  "n_pixels": 9,
+  "noise_levels": [
+   0.0
+  ],
+  "chance": 0.5,
+  "routing": {
+   "0.00": 0.491
+  },
+  "association": {
+   "0.00": 0.5
+  },
+  "naive_bayes": {
+   "0.00": 0.5
+  },
+  "nonlinear_ceiling": {
+   "0.00": 1.0
+  },
+  "linear_bound_exact": [
+   13,
+   18
+  ],
+  "linear_bound_scipy": [
+   -1,
+   18
+  ],
+  "max_pixel_mi_bits": 0.0,
+  "preflight_verdict": "requires-nonlinear",
+  "preflight_calibrate": {
+   "skipped": true,
+   "reason": "a linear bias on class pathways cannot express a mapping that no linear readout can compute; use the reservoir feasibility probe (nearest-class-mean on reservoir activity) instead"
+  },
+  "pass1": true,
+  "pass2": true,
+  "pass3": true,
+  "pass4": true,
+  "meets_1_4": true,
+  "label": "C2"
+ },
+ "adjpair4": {
+  "task": "adjpair4",
+  "n_exemplars": 32,
+  "k_on": 2,
+  "n_pixels": 16,
+  "noise_levels": [
+   0.0
+  ],
+  "chance": 0.5,
+  "routing": {
+   "0.00": 0.491
+  },
+  "association": {
+   "0.00": 0.5
+  },
+  "naive_bayes": {
+   "0.00": 0.5
+  },
+  "nonlinear_ceiling": {
+   "0.00": 1.0
+  },
+  "linear_bound_exact": [
+   24,
+   32
+  ],
+  "linear_bound_scipy": [
+   -1,
+   32
+  ],
+  "max_pixel_mi_bits": 0.0,
+  "preflight_verdict": "requires-nonlinear",
+  "preflight_calibrate": {
+   "skipped": true,
+   "reason": "a linear bias on class pathways cannot express a mapping that no linear readout can compute; use the reservoir feasibility probe (nearest-class-mean on reservoir activity) instead"
+  },
+  "pass1": true,
+  "pass2": true,
+  "pass3": true,
+  "pass4": true,
+  "meets_1_4": true,
+  "label": "C3"
+ }
+}

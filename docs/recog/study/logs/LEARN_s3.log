@@ -1,0 +1,25 @@
+# 2026-10-14T14:39:13+00:00 start LEARN_s3 pid 29664 attempt 1 n_trials 600 block_mode balanced
+[BrainNet] Initializing 200 neurons on cpu
+[BrainNet] Initial synapses: 1935
+[BrainNet] Inhibitory neurons: 40
+[BrainNet] Ready.
+
+block trial      0 | held-out 0.550 | train-sweep 0.500 | silent 0 tied 5 | rate n/a Hz | readout w n/a | 30.8 s
+batch trial     50 | train acc 0.480 | held-out 0.550 (trial 0) | train-sweep 0.500 | rate 4.78 Hz (stim 53.56) | readout w 0.3991 | 61.3 s
+batch trial    100 | train acc 0.440 | held-out 0.550 (trial 0) | train-sweep 0.500 | rate 3.81 Hz (stim 34.50) | readout w 0.2905 | 93.2 s
+block trial    120 | held-out 0.487 | train-sweep 0.500 | silent 0 tied 2 | rate 3.81 Hz | readout w 0.2905 | 134.9 s
+batch trial    150 | train acc 0.500 | held-out 0.487 (trial 120) | train-sweep 0.500 | rate 4.31 Hz (stim 30.46) | readout w 0.2436 | 154.1 s
+batch trial    200 | train acc 0.460 | held-out 0.487 (trial 120) | train-sweep 0.500 | rate 4.80 Hz (stim 25.03) | readout w 0.2320 | 186.6 s
+block trial    240 | held-out 0.525 | train-sweep 0.625 | silent 0 tied 3 | rate 4.80 Hz | readout w 0.2320 | 237.8 s
+batch trial    250 | train acc 0.560 | held-out 0.525 (trial 240) | train-sweep 0.625 | rate 3.13 Hz (stim 30.76) | readout w 0.2391 | 243.2 s
+batch trial    300 | train acc 0.460 | held-out 0.525 (trial 240) | train-sweep 0.625 | rate 6.23 Hz (stim 24.68) | readout w 0.2439 | 269.4 s
+batch trial    350 | train acc 0.560 | held-out 0.525 (trial 240) | train-sweep 0.625 | rate 5.80 Hz (stim 33.80) | readout w 0.2715 | 297.5 s
+block trial    360 | held-out 0.450 | train-sweep 0.500 | silent 0 tied 10 | rate 5.80 Hz | readout w 0.2715 | 329.4 s
+batch trial    400 | train acc 0.460 | held-out 0.450 (trial 360) | train-sweep 0.500 | rate 1.87 Hz (stim 28.25) | readout w 0.1821 | 352.9 s
+batch trial    450 | train acc 0.520 | held-out 0.450 (trial 360) | train-sweep 0.500 | rate 2.72 Hz (stim 23.77) | readout w 0.2348 | 382.0 s
+block trial    480 | held-out 0.463 | train-sweep 0.500 | silent 0 tied 8 | rate 2.72 Hz | readout w 0.2348 | 432.4 s
+batch trial    500 | train acc 0.580 | held-out 0.463 (trial 480) | train-sweep 0.500 | rate 3.35 Hz (stim 32.17) | readout w 0.3009 | 446.1 s
+batch trial    550 | train acc 0.360 | held-out 0.463 (trial 480) | train-sweep 0.500 | rate 2.08 Hz (stim 27.78) | readout w 0.2581 | 478.5 s
+batch trial    600 | train acc 0.580 | held-out 0.463 (trial 480) | train-sweep 0.500 | rate 2.30 Hz (stim 39.37) | readout w 0.2988 | 519.6 s
+block trial    600 | held-out 0.463 | train-sweep 0.375 | silent 0 tied 6 | rate 2.30 Hz | readout w 0.2988 | 551.3 s
+# 2026-10-14T14:49:15+00:00 done LEARN_s3 in 602.1 s | final nu0.00=0.463

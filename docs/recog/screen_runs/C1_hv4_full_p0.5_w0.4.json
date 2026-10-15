@@ -1,0 +1,167 @@
+{
+ "task": "hv4",
+ "arch": "full",
+ "p_pix_res": 0.5,
+ "w_ff": 0.4,
+ "seed": 0,
+ "noise_seed": null,
+ "order_seed": 0,
+ "settle": 0,
+ "order_mode": "shuffled",
+ "N": 200,
+ "net_kw": {
+  "w_pix_out": 0.6,
+  "p_pix_out": 1.0,
+  "p_pix_res": 0.5,
+  "w_ff": 0.4
+ },
+ "n_res": 144,
+ "collect_wall_s": 134.218980550766,
+ "stim": {
+  "window": "stim",
+  "K": 5,
+  "n_per": 50,
+  "n_presentations": 400,
+  "n_exemplars": 8,
+  "mean_spikes": 1.4884375,
+  "mean_spikes_stim": 1.4884375,
+  "mean_spikes_all": 1.7568229166666667,
+  "frac_active": 1.0,
+  "frac_neurons_active": 1.0,
+  "ncm_reservoir": 0.6725,
+  "ncm_reservoir_argmin": 0.6725,
+  "ncm_pixels": 0.5,
+  "ncm_pixels_argmin": 0.5,
+  "ncm_exemplar": [
+   0.14,
+   0.98,
+   0.68,
+   0.98,
+   0.96,
+   0.42,
+   0.92,
+   0.3
+  ],
+  "ncm_exemplars_solved": 5,
+  "lin_reservoir": 0.695,
+  "lin_pixels": 0.5,
+  "per_exemplar": [
+   0.74,
+   0.76,
+   0.64,
+   0.72,
+   0.72,
+   0.62,
+   0.66,
+   0.7
+  ],
+  "exemplars_solved": 8,
+  "pix_per_exemplar": [
+   1.0,
+   1.0,
+   1.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0
+  ],
+  "exemplar_snr": 1.3668152317857283,
+  "exemplar_snr_neuron": 1.389926130061918,
+  "eta2": 0.5774913112902715,
+  "eta2_neuron": 0.5427381903193043,
+  "snr_between": 39.283525,
+  "snr_within": 28.740918367346936,
+  "class_snr": 0.00308045297952379,
+  "variants": {
+   "ncm_insample": 0.74,
+   "ncm_randomcv": 0.5425,
+   "ncm_zscore": 0.7
+  },
+  "motor_mean": [
+   26.41,
+   32.1075
+  ],
+  "motor_silent_frac": 0.0,
+  "choice_share": [
+   0.1575,
+   0.8425
+  ],
+  "decode_acc_frozen": 0.5225
+ },
+ "all": {
+  "window": "all",
+  "K": 5,
+  "n_per": 50,
+  "n_presentations": 400,
+  "n_exemplars": 8,
+  "mean_spikes": 1.7568229166666667,
+  "mean_spikes_stim": 1.4884375,
+  "mean_spikes_all": 1.7568229166666667,
+  "frac_active": 1.0,
+  "frac_neurons_active": 1.0,
+  "ncm_reservoir": 0.6775,
+  "ncm_reservoir_argmin": 0.6775,
+  "ncm_pixels": 0.5,
+  "ncm_pixels_argmin": 0.5,
+  "ncm_exemplar": [
+   0.04,
+   0.96,
+   0.76,
+   0.98,
+   0.94,
+   0.8,
+   0.76,
+   0.18
+  ],
+  "ncm_exemplars_solved": 6,
+  "lin_reservoir": 0.7075,
+  "lin_pixels": 0.5,
+  "per_exemplar": [
+   0.7,
+   0.8,
+   0.66,
+   0.7,
+   0.7,
+   0.68,
+   0.76,
+   0.66
+  ],
+  "exemplars_solved": 8,
+  "pix_per_exemplar": [
+   1.0,
+   1.0,
+   1.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0
+  ],
+  "exemplar_snr": 1.4935554534619968,
+  "exemplar_snr_neuron": 1.5246534505084819,
+  "eta2": 0.5989662076246902,
+  "eta2_neuron": 0.5625606027544151,
+  "snr_between": 49.55213125,
+  "snr_within": 33.17729591836735,
+  "class_snr": 0.0025141943704138953,
+  "variants": {
+   "ncm_insample": 0.7275,
+   "ncm_randomcv": 0.515,
+   "ncm_zscore": 0.735
+  },
+  "motor_mean": [
+   26.41,
+   32.1075
+  ],
+  "motor_silent_frac": 0.0,
+  "choice_share": [
+   0.1575,
+   0.8425
+  ],
+  "decode_acc_frozen": 0.5225
+ },
+ "wall_s": 134.40117025375366,
+ "id": "C1_hv4_full_p0.5_w0.4",
+ "label": "C1"
+}

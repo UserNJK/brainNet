@@ -1,0 +1,144 @@
+{
+ "id": "C1_hv4_full_p0.5_w0.6",
+ "task": "hv4",
+ "arch": "full",
+ "p_pix_res": 0.5,
+ "w_ff": 0.6,
+ "reps": 120,
+ "window": "all",
+ "gains": [
+  1.0,
+  1.8,
+  4.0,
+  16.0
+ ],
+ "results": [
+  {
+   "id": "C1_hv4_full_p0.5_w0.6",
+   "gain": 1.0,
+   "subset": "sign",
+   "acc": 0.5197916666666667,
+   "n": 960,
+   "groups_used": 2,
+   "silent": 0.0,
+   "choice_share": [
+    0.08229166666666667,
+    0.9177083333333333
+   ],
+   "ncm_fresh": 0.7114583333333333,
+   "n_pref": [
+    68,
+    76
+   ]
+  },
+  {
+   "id": "C1_hv4_full_p0.5_w0.6",
+   "gain": 1.8,
+   "subset": "sign",
+   "acc": 0.5583333333333333,
+   "n": 960,
+   "groups_used": 2,
+   "silent": 0.0,
+   "choice_share": [
+    0.09375,
+    0.90625
+   ],
+   "ncm_fresh": 0.7020833333333334,
+   "n_pref": [
+    68,
+    76
+   ]
+  },
+  {
+   "id": "C1_hv4_full_p0.5_w0.6",
+   "gain": 4.0,
+   "subset": "sign",
+   "acc": 0.5770833333333333,
+   "n": 960,
+   "groups_used": 2,
+   "silent": 0.0,
+   "choice_share": [
+    0.10208333333333333,
+    0.8979166666666667
+   ],
+   "ncm_fresh": 0.7083333333333333,
+   "n_pref": [
+    68,
+    76
+   ]
+  },
+  {
+   "id": "C1_hv4_full_p0.5_w0.6",
+   "gain": 16.0,
+   "subset": "sign",
+   "acc": 0.49583333333333335,
+   "n": 960,
+   "groups_used": 2,
+   "silent": 0.0,
+   "choice_share": [
+    0.00625,
+    0.99375
+   ],
+   "ncm_fresh": 0.634375,
+   "n_pref": [
+    68,
+    76
+   ]
+  },
+  {
+   "id": "C1_hv4_full_p0.5_w0.6",
+   "gain": 1.8,
+   "subset": "top20",
+   "acc": 0.5333333333333333,
+   "n": 960,
+   "groups_used": 2,
+   "silent": 0.0,
+   "choice_share": [
+    0.14375,
+    0.85625
+   ],
+   "ncm_fresh": 0.7,
+   "n_pref": [
+    10,
+    10
+   ]
+  },
+  {
+   "id": "C1_hv4_full_p0.5_w0.6",
+   "gain": 4.0,
+   "subset": "top20",
+   "acc": 0.5583333333333333,
+   "n": 960,
+   "groups_used": 2,
+   "silent": 0.0,
+   "choice_share": [
+    0.21458333333333332,
+    0.7854166666666667
+   ],
+   "ncm_fresh": 0.7177083333333333,
+   "n_pref": [
+    10,
+    10
+   ]
+  },
+  {
+   "id": "C1_hv4_full_p0.5_w0.6",
+   "gain": 16.0,
+   "subset": "top20",
+   "acc": 0.590625,
+   "n": 960,
+   "groups_used": 2,
+   "silent": 0.0,
+   "choice_share": [
+    0.3489583333333333,
+    0.6510416666666666
+   ],
+   "ncm_fresh": 0.6885416666666666,
+   "n_pref": [
+    10,
+    10
+   ]
+  }
+ ],
+ "wall_s": 541.1467387676239
+}

@@ -921,11 +921,14 @@ def build_meta(a, td, plan, conds, sessions):
         'class_union_overlap': (U.astype(int) @ U.astype(int).T).tolist(),
         'n_synapses': sessions[0]['n_synapses'],
     }
-    if a.task == 'posinv':
+    if a.task == 'posinv' or a.task in pb.RECOG_TASKS:
         # The logistic fit is degenerate by symmetry on this task (see
         # pattern_battery.logreg_ceiling), so report the exact linear bound and
-        # a nonlinear ceiling instead of a misleading "linear ceiling".
-        best, total = pb.linear_bound(td.exemplars)
+        # a nonlinear ceiling instead of a misleading "linear ceiling". The
+        # hv4/adjpair tasks use the scipy-free exact bound (this environment
+        # has no scipy, where pb.linear_bound would return -1).
+        best, total = (pb.linear_bound_exact(td.exemplars) if a.task in pb.RECOG_TASKS
+                       else pb.linear_bound(td.exemplars))
         meta['linear_bound'] = {'best': best, 'total': total,
                                 'clean_accuracy': best / total}
         meta['nonlinear_ceiling'] = pb.nonlinear_ceiling(
@@ -933,6 +936,16 @@ def build_meta(a, td, plan, conds, sessions):
         meta['logreg_ceiling'] = {}
     else:
         meta['logreg_ceiling'] = pb.logreg_ceiling(td.exemplars, td.noise_levels)
+    if a.task in pb.RECOG_TASKS:
+        # the screening criteria 1-2 of docs/recog/PLAN.md, stored with the study
+        # (own key: print_summary reads 'association_baseline' only alongside a
+        # held-out split, which these tasks do not have)
+        info = pb.pixel_class_information(td)
+        meta['recog_baselines'] = dict(
+            routing=pb.routing_baseline(td.exemplars, td.noise_levels),
+            association=pb.association_baseline(td)['by_noise'],
+            naive_bayes=pb.naive_bayes_baseline(td)['by_noise'],
+            max_pixel_mi_bits=info['max_mi_bits'])
     if td.holdout is not None:
         # meta['logreg_ceiling'] above is fit AND scored on the training
         # exemplars (and fit at the default 0.25 corruption, not td.train_noise);
@@ -988,7 +1001,8 @@ def main():
     ap.add_argument('--workers', type=int, default=6)
     ap.add_argument('--blocks', type=int, default=10)
     ap.add_argument('--probes', type=int, default=20)
-    ap.add_argument('--task', default='random', choices=['random', 'shapes', 'posinv', 'rowcount'])
+    ap.add_argument('--task', default='random',
+                    choices=['random', 'shapes', 'posinv', 'rowcount'] + list(pb.RECOG_TASKS))
     ap.add_argument('--lr', type=float, default=0.08,
                     help='consolidation rate; 0.005 is the corrected value')
     ap.add_argument('--group-size', type=int, default=20)
@@ -996,7 +1010,8 @@ def main():
                     help="seeds per condition, e.g. 'LEARN:3,SHUFFLED:1,FROZEN:1' "
                          "(HOMEO is opt-in: name it here)")
     ap.add_argument('--posinv-net', default='',
-                    help='JSON dict of build_pattern_net overrides for the posinv arm')
+                    help='JSON dict of build_pattern_net overrides for the posinv arm '
+                         '(also the input/architecture overrides of hv4, adjpair3, adjpair4)')
     ap.add_argument('--k-res-out', type=int, default=None)
     ap.add_argument('--exemplar-reps', type=int, default=10)
     ap.add_argument('--no-homeo', action='store_true',

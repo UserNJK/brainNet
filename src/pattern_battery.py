@@ -278,6 +278,113 @@ POSINV_NET = dict(p_pix_res=0.5, w_ff=0.4)
 
 
 # ═════════════════════════════════════════════════════════════════
+#  Between row-count and position-invariant: pair-conjunction candidates
+# ═════════════════════════════════════════════════════════════════
+# docs/recog/PLAN.md. The ladder so far: routing (a private pixel) < association
+# (a fixed per-pixel vote; rowcount) < nonlinear (posinv). posinv is the only
+# rung that needs feature combination, but its reservoir representation is thin
+# (nearest-class-mean 0.687, exemplar SNR < 1) and the rule does not learn it.
+# These three tasks keep posinv's logic and change the stimulus geometry:
+#
+#   hv4       4x4 sheet. Class 0 = a horizontal line of 4 in ANY row, class 1 =
+#             a vertical line of 4 in ANY column (4 exemplars per class).
+#   adjpair3  3x3 TORUS. Two active pixels, adjacent horizontally (class 0, with
+#             wraparound, 9 exemplars) or vertically (class 1, 9 exemplars).
+#   adjpair4  the same on a 4x4 torus (16 exemplars per class).
+#
+# Why no pixel carries marginal class information. In hv4 every pixel lies in
+# exactly one row and one column, so P(pixel on | class) = 1/4 in BOTH classes
+# at EVERY pixel. In adjpair every pixel belongs to exactly two horizontal and
+# two vertical adjacent pairs (that is what the torus is for: no edge pixel is
+# in fewer), so P(pixel on | class) = 2/9 (3x3) or 2/16 (4x4) in both classes.
+# Every class therefore uses every pixel (routing sits at chance), the counted
+# per-pixel vote and Bernoulli naive Bayes see identical evidence for the two
+# classes and tie on every input (exactly chance), and pixel_class_information
+# is exactly 0 bits.
+#
+# Why they are not linearly separable. Equal per-pixel rates mean the two class
+# means coincide, so the class convex hulls intersect and no hyperplane puts all
+# of class 0 above and all of class 1 below it. The exact linear bound (the most
+# exemplars any linear readout classifies, linear_bound_exact) is 7/8 for hv4,
+# 13/18 for adjpair3 and 24/32 for adjpair4; posinv's is 5/6.
+#
+# Why a pairwise-product readout solves them. Two pixels in the same row (hv4),
+# or horizontally adjacent (adjpair), are both on only in class 0 exemplars; the
+# vertical analogue is only in class 1. The product x_i*x_j of such a pair is a
+# class detector, so the quadratic ceiling is 1.0. hv4 has 6 within-line pixel
+# pairs per stimulus against posinv's 3; on a 3-torus any two pixels of a row
+# are adjacent, so adjpair3 is "both active pixels in one row" against "both in
+# one column", and adjpair4 has 16 local pairs per class.
+#
+# Corruption. Swapping one of adjpair's 2 pixels deletes the pair that defines
+# the class and leaves a pattern with no label, so adjpair is probed clean only
+# (as rowcount is). hv4 keeps posinv's m=1 level (noise 1/4): a line with one
+# pixel moved still has three same-line pixels.
+RECOG_TASKS = ('hv4', 'adjpair3', 'adjpair4')
+RECOG_GRID = {'hv4': 4, 'adjpair3': 3, 'adjpair4': 4}          # sheet side
+
+
+def _recog_sets(task: str) -> List[List[List[int]]]:
+    """Per-class exemplar pixel lists (row-major) for one of RECOG_TASKS."""
+    n = RECOG_GRID[task]
+    if task == 'hv4':
+        return [[[r * n + c for c in range(n)] for r in range(n)],     # rows
+                [[r * n + c for r in range(n)] for c in range(n)]]     # columns
+    return [[sorted([r * n + c, r * n + (c + 1) % n])                  # horizontal
+             for r in range(n) for c in range(n)],
+            [sorted([r * n + c, ((r + 1) % n) * n + c])                # vertical
+             for r in range(n) for c in range(n)]]
+
+
+RECOG_SETS: Dict[str, List[List[List[int]]]] = {t: _recog_sets(t) for t in RECOG_TASKS}
+RECOG_NAMES: Dict[str, List[str]] = {
+    'hv4': ['0:horizontal-line', '1:vertical-line'],
+    'adjpair3': ['0:horizontal-pair', '1:vertical-pair'],
+    'adjpair4': ['0:horizontal-pair', '1:vertical-pair'],
+}
+RECOG_NOISE: Dict[str, List[float]] = {'hv4': [0.0, 0.25], 'adjpair3': [0.0],
+                                       'adjpair4': [0.0]}
+RECOG_TRAIN_NOISE = 0.0
+# Net overrides, on top of SMALL_SHEET_NET + POSINV_NET (exactly posinv's).
+# Only pixel->motor weight is adapted: SMALL_SHEET_NET's w_pix_out=0.8 was set by
+# the readout-gain calibration for 3 active pixels (total pixel drive onto a
+# motor neuron k*w = 2.4); 4-pixel or 2-pixel stimuli would otherwise move the
+# motor groups to a different operating point, so w_pix_out = 0.8*3/k holds k*w
+# fixed (hv4 k=4 -> 0.6, adjpair k=2 -> 1.2). The pixel->reservoir input needs no
+# k-scaling in the wiring: pix->res is a probability (p_pix_res), not a fan-in,
+# so a reservoir neuron's expected number of ACTIVE inputs is p*k whatever the
+# sheet size; how that input should change with k is what the screen's
+# (p_pix_res, w_ff) grid explores. stim_amp stays at SMALL_SHEET_AMP (current
+# per active pixel does not depend on the sheet).
+RECOG_NET: Dict[str, Dict] = {'hv4': dict(w_pix_out=0.6),
+                              'adjpair3': dict(w_pix_out=1.2),
+                              'adjpair4': dict(w_pix_out=1.2)}
+
+
+def make_recog_novel(task: str, n: int = 2, seed: int = 777) -> np.ndarray:
+    """
+    Specificity control for RECOG_TASKS: `n` patterns with the task's number of
+    active pixels that belong to NO class (not a line, not an adjacent pair), so
+    a confident, consistent answer on them is a false positive.
+    """
+    side = RECOG_GRID[task]
+    P = side * side
+    members = {frozenset(p) for cls in RECOG_SETS[task] for p in cls}
+    k = len(RECOG_SETS[task][0][0])
+    rng = np.random.default_rng(seed)
+    out, seen = [], set()
+    while len(out) < n:
+        p = frozenset(rng.choice(P, size=k, replace=False).tolist())
+        if p in members or p in seen:
+            continue
+        seen.add(p)
+        t = np.zeros(P, dtype=bool)
+        t[list(p)] = True
+        out.append(t)
+    return np.array(out)
+
+
+# ═════════════════════════════════════════════════════════════════
 #  The middle rung: recognition without nonlinearity
 # ═════════════════════════════════════════════════════════════════
 # Every other task here is either solvable by routing (each class owns a private
@@ -453,7 +560,21 @@ def task_def(task: str = 'random', shape_variant: str = 'orient4',
                        make_nonline_templates(len(ex), seed=777),
                        net, SMALL_SHEET_AMP,
                        list(POSINV_NAMES[posinv_variant]), f'posinv/{posinv_variant}')
-    raise ValueError(f"unknown task {task!r}; pick 'random', 'shapes' or 'posinv'")
+    if task in RECOG_TASKS:
+        # net = posinv's operating point + the k-adapted pixel->motor weight
+        # (RECOG_NET), then any caller override (the screen's input grid and the
+        # reservoir-only architecture arrive here as `posinv_net`).
+        ex = make_exemplar_sets(RECOG_SETS[task], RECOG_GRID[task] ** 2)
+        net = dict(SMALL_SHEET_NET)
+        net.update(POSINV_NET)
+        net.update(RECOG_NET[task])
+        net.update(posinv_net or {})
+        return TaskDef(ex, list(RECOG_NOISE[task]), RECOG_TRAIN_NOISE,
+                       make_recog_novel(task, len(ex)),
+                       net, SMALL_SHEET_AMP,
+                       list(RECOG_NAMES[task]), task)
+    raise ValueError(f"unknown task {task!r}; pick 'random', 'shapes', 'rowcount', 'posinv' "
+                     f"or one of {list(RECOG_TASKS)}")
 
 
 def linear_bound(exemplars: Sequence[np.ndarray]) -> Tuple[int, int]:
@@ -487,6 +608,115 @@ def linear_bound(exemplars: Sequence[np.ndarray]) -> Tuple[int, int]:
     for k in range(n, 0, -1):
         if any(separable(S) for S in itertools.combinations(range(n), k)):
             return (k, n)
+    return (0, n)
+
+
+def linear_bound_exact(exemplars: Sequence[np.ndarray]) -> Tuple[int, int]:
+    """
+    `linear_bound` without scipy. Exact number of CLEAN exemplars a single
+    hyperplane can classify correctly (two classes; returns (total, total) for
+    other class counts, as `linear_bound` does), in exact rational arithmetic.
+
+    A subset is linearly separable iff the convex hulls of its two classes are
+    disjoint. Whether they meet is a small feasibility LP (find lambda, mu >= 0
+    summing to 1 per class with sum lambda_i x_i = sum mu_j x_j), solved by a
+    Bland-rule phase-I simplex over fractions; when the hulls meet, the support
+    of the solution is a set of exemplars that cannot all be classified
+    correctly. The answer is total minus the size of a MINIMUM hitting set of
+    such conflict sets, found by iterative deepening: once a hitting set of that
+    size leaves a separable remainder it is optimal, because every conflict
+    found is genuine. Agrees with `linear_bound` where scipy exists (posinv 5/6)
+    and with brute force on random small sets (tests/test_recog_tasks.py).
+    """
+    from fractions import Fraction
+    X, y = [], []
+    for c, E in enumerate(exemplars):
+        for row in E:
+            X.append([int(v) for v in row]); y.append(1 if c == 0 else -1)
+    n = len(y)
+    if len(exemplars) != 2:
+        return (n, n)
+    d = len(X[0])
+
+    def hulls_meet(S):
+        """Support of a common point of the two class hulls on S, or None."""
+        cols = [i for i in sorted(S) if y[i] > 0] + [i for i in sorted(S) if y[i] < 0]
+        if all(y[i] > 0 for i in cols) or all(y[i] < 0 for i in cols):
+            return None
+        m_, R = len(cols), d + 2
+        # rows: d coordinate equations (sum lam x - sum mu x = 0), sum lam = 1,
+        # sum mu = 1; unknowns z = (lam, mu) >= 0; artificials start the basis
+        T = [[Fraction(0)] * (m_ + R + 1) for _ in range(R)]
+        for c_, i in enumerate(cols):
+            for k_ in range(d):
+                T[k_][c_] = Fraction(y[i] * X[i][k_])
+            T[d if y[i] > 0 else d + 1][c_] = Fraction(1)
+        for r in range(R):
+            T[r][m_ + r] = Fraction(1)
+        T[d][m_ + R] = T[d + 1][m_ + R] = Fraction(1)
+        basis = [m_ + r for r in range(R)]
+        z = [Fraction(0)] * m_ + [Fraction(1)] * R + [Fraction(0)]
+        for r in range(R):
+            z = [a - b for a, b in zip(z, T[r])]
+        while True:
+            e = next((c_ for c_ in range(m_ + R) if z[c_] < 0), None)   # Bland
+            if e is None:
+                break
+            lv = None
+            for r in range(R):
+                if T[r][e] > 0:
+                    q = T[r][m_ + R] / T[r][e]
+                    if lv is None or q < lv[0] or (q == lv[0] and basis[r] < basis[lv[1]]):
+                        lv = (q, r)
+            if lv is None:
+                break
+            r0 = lv[1]
+            pv = T[r0][e]
+            T[r0] = [v / pv for v in T[r0]]
+            for r in range(R):
+                if r != r0 and T[r][e] != 0:
+                    f = T[r][e]
+                    T[r] = [a - f * b for a, b in zip(T[r], T[r0])]
+            f = z[e]
+            z = [a - f * b for a, b in zip(z, T[r0])]
+            basis[r0] = e
+        if z[m_ + R] != 0:
+            return None                      # artificials cannot be driven out
+        return frozenset(cols[basis[r]] for r in range(R)
+                         if basis[r] < m_ and T[r][m_ + R] != 0)
+
+    conflicts: List[frozenset] = []
+    cache: Dict[frozenset, Optional[frozenset]] = {}
+    everyone = frozenset(range(n))
+
+    def conflict_of(removed):
+        keep = everyone - removed
+        if keep not in cache:
+            cache[keep] = hulls_meet(keep)
+        return cache[keep]
+
+    def hit(chosen, banned, left):
+        unhit = [c for c in conflicts if not (c & chosen)]
+        if not unhit:
+            c = conflict_of(chosen)
+            if c is None:
+                return chosen                # the remainder is separable
+            conflicts.append(c)
+            unhit = [c]
+        if left == 0:
+            return None
+        c = min(unhit, key=len)
+        opts = [e for e in sorted(c) if e not in banned]
+        for e in opts:
+            got = hit(chosen | {e}, banned | {x for x in opts if x < e}, left - 1)
+            if got is not None:
+                return got
+        return None
+
+    for k in range(n + 1):
+        h = hit(frozenset(), frozenset(), k)
+        if h is not None:
+            return (n - len(h), n)
     return (0, n)
 
 
