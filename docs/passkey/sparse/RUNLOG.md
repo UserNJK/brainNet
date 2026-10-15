@@ -91,3 +91,15 @@ Sequential driver `scratchpad/sparse-runner/run_seq.py jobsB.json` (PID 2748; st
 --target-hz 3 --inherit-weight-scale --calib-scan --u-offsets 0,1,2,3,4,6,8,12,16 --decay-offsets
 0,1,2,3,4,6,8,12,16 --hidden-probe --ping-amps 0.8,1.65,3.3 --ping-ms 50 --input-ceiling`;
 SILENCE adds `--drive-mode oracle --oracle-from last_digit --quiet 0`. Logs `docs/passkey/sparse/<run>.log`.
+
+## Phase B outcome, calibration fallback and post hoc rerun (orchestrator, 2026-10-15)
+
+- All four Phase B runs completed (silence_k4, filler_k4, silence_k8, filler_k8); numbers in table.md.
+- k = 4 STP_RES calibration: none of the nine scan points crossed FROZEN's 2.984 Hz (minimum 2.994 Hz at
+  rec_scale 3.36), so the code used its no-crossing fallback, the closer end of the range: rec_scale 0.25 at
+  3.318 Hz. PLAN_ADDENDUM item 3 does not cover the no-crossing case. k = 8: crossings at 2.909 and 8.470,
+  8.470 chosen (closer to 5 on a log scale).
+- POST HOC, after seeing the registered k = 4 runs: reran k = 4 with --fixed-scale STP_RES=3.36 (whole-chunk
+  rate then matched to FROZEN's) in both conditions, outputs in posthoc/. H1 probe 0.325 (SILENCE).
+- REPORT.md written by the orchestrator (the runner agent was cut off by a usage limit before writing it);
+  an independent audit's corrections applied the same day.

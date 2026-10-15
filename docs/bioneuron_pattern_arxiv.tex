@@ -19,6 +19,10 @@
 \usepackage{graphicx}
 \usepackage{url}
 \usepackage{booktabs}
+\usepackage{array}
+% File paths in running text: \url breaks at slashes, dots and underscores,
+% which a plain \texttt does not (it left the Section XV paragraph underfull).
+\newcommand{\fpath}[1]{\begingroup\urlstyle{tt}\url{#1}\endgroup}
 \graphicspath{{./pattern_figs/}{pattern_figs/}{./}}
 
 % ---- TO FILL BEFORE SUBMISSION -------------------------------------------
@@ -109,26 +113,45 @@ every seed. The training exemplars are only $0.75$ correct, so the plateau is
 mainly under-fitting; a post hoc train-minus-held-out gap of about $0.07$ is also
 present and grows. Learning is reward-dependent by the same test on the
 routing task ($0.88$ against $0.26$ and $0.24$, $p=0.023$). On a task requiring a
-nonlinearity it stays at chance in both architectures, even though a frozen
-nearest-class-mean readout of the reservoir separates the classes at $0.687$
-against exactly $0.507$ for any linear map of the pixels. The boundary is
-therefore linear separability, and inside it association rather than
-recognition. Along the way we correct five claims of our own: that bounded
+nonlinearity it stays at chance in both architectures. We then screened four
+nonlinear candidate tasks against registered criteria and ran the best,
+horizontal against vertical four-pixel lines on a $4\times4$ sheet. No
+configuration met the registered feasibility bar for the reservoir's
+representation, and across eight paired seeds the rule ends \emph{below} both
+controls and below chance ($0.359\pm0.126$ against $0.522$ for reward-shuffled
+and $0.497$ for frozen; every seed lower in both contrasts,
+$p_{\text{Holm}}=0.016$), with its own training reward falling too. The boundary
+we observe is therefore linear separability, and inside it association rather
+than recognition; on the nonlinear tasks the reservoir's representation was
+also thin, so this is a statement about this rule on these representations.
+Along the way we correct six claims of our own: that bounded
 overlap makes a recognition task, that the published consolidation rate is too
 large (mostly an artefact of our own presentation window), that credit
 mis-assignment explains the nonlinear failure (it does not), that row-count
-requires combining individually uninformative pixels (it does not), and that
+requires combining individually uninformative pixels (it does not), that
 growth lowers held-out accuracy in every seed ($p_{\text{Holm}}=0.023$; a fault in our
 probe harness, which left the growth cone running during tests, may have
 inflated it, and in the corrected reruns it is seven of eight seeds,
-$p_{\text{Holm}}=0.21$). In a separate
+$p_{\text{Holm}}=0.21$), and that a frozen nearest-class-mean readout of the
+reservoir separates the position-invariant classes at $0.687$ against $0.507$
+for the pixels (the pixel value is exactly $0.500$, and a re-implemented probe
+gives $0.543\pm0.027$ for the reservoir at that configuration; the original
+script is not in the repository). In a separate
 test, a fixed-weight BrainNet reservoir used as the external memory of a frozen
-GPT-2 takes a passkey in but cannot hold it: given 500\,ms per token the key is
+GPT-2 takes a passkey in but, with a dense input code, cannot hold it: given
+500\,ms per token the key is
 decodable while the digit is presented at up to $1.00$ ($0.995$ for the frozen
 lobe), and at the question it is near chance (mean $0.097$ over 15
 lobe-by-duration conditions, chance $0.10$), against $0.99$ for a non-spiking
-rate reservoir on the same stream. Two seconds of silence after the digit's last
-appearance do not change that. We close with a neurosymbolic procedure in which one substrate
+rate reservoir on the same stream. Two seconds of silence on average after the
+digit's last appearance do not change that, and the facilitation state is at chance too. A
+sparse k-winners code with the reservoir at about 3\,Hz changes the second
+part only: after about two seconds of silence on average the key can be read
+from the facilitation state at $0.285$--$0.315$ (chance $0.10$; registered bar
+$0.30$, met at one of two code sizes, and there at an operating point not
+matched to the control's rate; $0.325$ in a post hoc rate-matched rerun), but a
+uniform probe pulse and the question both read at chance ($0.06$--$0.14$)
+against a gate of $0.70$, so nothing reads the trace out. We close with a neurosymbolic procedure in which one substrate
 serves several agents defined by declarative specifications, each answering in
 its own vocabulary, with the calibration steps run automatically as
 preflight.
@@ -178,11 +201,14 @@ An earlier preliminary report~\cite{bioneuron2025} described the system and
 demonstrated named phenomena from single runs. This paper supersedes those
 demonstrations. Once we tried to state precisely what one of them had shown, the
 harder problem turned out to be deciding what would count as success at all ---
-and, five times, a claim we had already written down did not survive checking
+and, six times, a claim we had already written down did not survive checking
 (the fifth: that growth lowers held-out accuracy in every seed, a result that a
 fault in our own probe harness may have inflated and that the corrected
 reruns weaken to seven of eight seeds, $p_{\text{Holm}}=0.21$;
-Section~\ref{sec:growth}). The evaluation half of the paper is therefore
+Section~\ref{sec:growth}; the sixth: that a frozen reservoir separates the
+position-invariant classes at a nearest-class-mean accuracy of $0.687$, which a
+re-implemented probe does not reproduce, Section~\ref{sec:calib}). The
+evaluation half of the paper is therefore
 organised around a protocol, not a scoreboard:
 
 \emph{What must a task have before success on it counts as recognition?}
@@ -193,24 +219,31 @@ sufficient: a task can have no private pixel and still be solved by per-pixel
 association.
 
 \emph{Does the substrate learn?} Sections~\ref{sec:results-routing},
-\ref{sec:rowcount}, \ref{sec:longrun} and~\ref{sec:posinv} answer: yes,
+\ref{sec:rowcount}, \ref{sec:longrun}, \ref{sec:posinv} and~\ref{sec:recog}
+answer: yes,
 reward-dependently, on a task no router can solve --- but that task is solved
 by a fixed per-pixel association vote, so what is learned is association rather
 than the combination of features, and training ten times longer does not raise
-it --- and not on one that requires a nonlinearity.
+it --- and not on the two tasks that require a nonlinearity, on the larger of
+which (Section~\ref{sec:recog}, screened by registered criteria before it was
+run) it does worse than chance.
 
 \emph{Why does it fail where it fails?} Section~\ref{sec:diagnosis} localises
 the instability at the published consolidation rate to credit assignment rather
 than to step size, using an experiment that holds consolidation magnitude fixed,
 and Section~\ref{sec:posinv} shows that the same intervention does \emph{not}
-recover the nonlinear task, so the two failures are distinct.
+recover the nonlinear task, so the two failures are distinct. Whether the
+nonlinear failure belongs to the rule or to a thin reservoir representation
+Section~\ref{sec:recog} cannot separate, because no configuration it screened
+met the registered bar for the representation.
 
 Section~\ref{sec:agents} turns the calibration steps into a reusable procedure
 in which one substrate serves many declaratively specified agents.
 
 Section~\ref{sec:lobe} asks whether the substrate can serve as the external
-memory of a frozen transformer; it takes a key in but cannot hold it, and the
-section locates why.
+memory of a frozen transformer; with a dense input code it takes a key in but
+cannot hold it, with a sparse one the key survives in the synapses' facilitation
+state but nothing reads it out, and the section locates why.
 
 % =====================================================================
 \section{The BrainNet Architecture}
@@ -357,7 +390,9 @@ fall below $3t$, yet both sums equal the total weight. A linear readout can
 nonetheless classify five of the six --- weight only the right-hand column ---
 and we verified by linear programming over all exemplar subsets that five is
 exactly the maximum. \emph{The signature of nonlinear computation is therefore
-classifying all six, not scoring above chance.}
+classifying all six, not scoring above chance.} A fourth set, used only in
+Section~\ref{sec:recog}, is the same construction on a $4\times4$ sheet
+(\emph{hv4}: four horizontal against four vertical lines of four pixels).
 
 \subsection{Network and trial}
 A sensory sheet projects to $n$ motor groups of 20 neurons and to a recurrent
@@ -430,7 +465,12 @@ clean exemplars a linear readout can classify, found by LP over exemplar
 subsets. Pooled accuracy averages all corruption levels. The row-count entry is
 the 600-trial value; its 6000-trial plateau is $0.68\pm0.07$
 (Section~\ref{sec:longrun}). Zero private pixels excludes routing, not per-pixel
-association, which scores $1.00$ there (Section~\ref{sec:longcap}).}
+association, which scores $1.00$ on row-count (Section~\ref{sec:longcap}) and
+exactly $0.50$ on both nonlinear tasks. The hv4 row is from
+Section~\ref{sec:recog}: its routing entry is the maximum over its two noise
+levels ($0.49$ clean), its linear bound the exact solver's, its readout entry the
+pair-product ceiling, and its BrainNet entry the clean exemplars at trial 600
+(the study tests clean exemplars only; the endpoint is below chance).}
 \label{tab:tasks}
 \centering\footnotesize
 \begin{tabular}{@{}lccccccc@{}}
@@ -448,6 +488,8 @@ position-invariant (full) & 2 & $0.50$ & $\mathbf{0}$ & $0.50$ &
 $0.83$ (quadratic) & $5/6$ & $0.58 \pm 0.05$\\
 position-invariant (reservoir-only) & 2 & $0.50$ & $\mathbf{0}$ & $0.50$ &
 $0.83$ (quadratic) & $5/6$ & $0.58 \pm 0.06$\\
+hv4 ($4\times4$) & 2 & $0.50$ & $\mathbf{0}$ & $0.51$ &
+$1.00$ (pair product) & $7/8$ & $0.36 \pm 0.13$\\
 \bottomrule
 \end{tabular}
 \end{table*}
@@ -489,16 +531,44 @@ exactly one horizontal and one vertical exemplar, \emph{any} linear function of
 the pixels has identical class-conditional means. A nearest-class-mean (NCM)
 classifier on raw pixels is therefore exactly at chance, and any NCM accuracy
 above chance on reservoir activity is attributable to nonlinearity alone. With
-plasticity frozen and 50 presentations per exemplar, NCM on reservoir spike
-counts reaches $0.687$ against $0.507$ on pixels, and a cross-validated linear
-readout of the reservoir classifies all six exemplars above $0.5$. The margin is
-thin --- per-exemplar accuracy $0.62$--$0.74$, with between-exemplar variance
-below within-exemplar variance --- but the representation is usable. Sweeping
-the sensory$\rightarrow$reservoir projection shows why the setting matters: at
-probability $1.0$ and weight $0.25$ the exemplar signal-to-noise ratio collapses
-to $0.04$ and only 2 of 6 exemplars are decodable, while probability $0.5$ and
-weight $0.4$ --- which puts reservoir neurons near threshold for two-pixel
-conjunctions --- gives the best separation.
+plasticity frozen and 50 presentations per exemplar, a stored probe gave an NCM
+on reservoir spike counts of $0.687$ against $0.507$ on pixels, and a
+cross-validated linear readout of the reservoir that classified all six
+exemplars above $0.5$ (per-exemplar accuracy $0.62$--$0.74$, exemplar
+signal-to-noise ratio below one), and we called the representation usable.
+\textbf{Neither NCM figure stands as stated.} The pixel figure must be exactly
+$0.500$: the class pixel means are identical, so every held-out pixel vector is
+a tie, and $0.507$ ($=152/300$) can only be a tie broken by round-off. The
+reservoir figure did not reproduce. The script that produced the stored file
+is not in the repository, so we re-implemented the probe (50 clean
+presentations per exemplar in shuffled order, five-fold cross-validation
+stratified by exemplar, exact ties scored as chance; Section~\ref{sec:recog})
+and checked it against the stored sweep with six replicates per configuration.
+It reproduces the stored values at the weakest setting (probability $1.0$,
+weight $0.25$: NCM $0.494\pm0.046$ against $0.517$), but at the setting every
+position-invariant experiment above used (probability $0.5$, weight $0.4$) it
+gives NCM $0.543\pm0.027$ against the stored $0.687$ ($5.3$ SD higher than
+ours) and a logistic readout of $0.576\pm0.033$ against $0.670$. The number of
+exemplars that readout classifies above $0.5$ ($5.2\pm1.2$ of six, single
+runs) is compatible with the stored six but is not all six, and the stored
+signal-to-noise ratio ($0.445$) is reproduced by neither of the two definitions
+we can write down ($1.03$ as between- over within-exemplar variance, $0.507$ as
+$\eta^2$), so we can no longer assert that between-exemplar variance lies below
+within-exemplar variance. Four protocol variants (a settling interval between
+presentations; blocked or cyclic order) gave NCM $0.53$--$0.65$, and none
+reproduced $0.687$. We cannot say which probe is right. What the re-implemented
+probe supports is a nonlinear signal of about $0.04$ above chance in NCM at
+this operating point, not $0.19$: present, since pixels sit at exactly chance,
+but marginal, and a representation that is usable at best thinly.
+Sweeping the sensory$\rightarrow$reservoir projection showed in the stored
+sweep why the setting matters: at probability $1.0$ and weight $0.25$ the
+stored exemplar signal-to-noise ratio collapsed to $0.04$ (our definitions give
+$0.06$--$0.07$) and only 2 of 6 exemplars were decodable, while probability
+$0.5$ and weight $0.4$ --- which puts reservoir neurons near threshold for
+two-pixel conjunctions --- gave the best NCM. The re-implemented probe does not
+reproduce that ordering (one network seed per configuration, standard deviation
+$0.03$--$0.05$ per configuration: $0.577$ at weight $0.4$ against $0.657$ at
+weight $0.6$, probability $0.5$).
 
 \begin{figure}[!t]
 \centering
@@ -537,7 +607,8 @@ floor of what this design can show. (At the four seeds of our earlier draft the
 floor was $0.125$: no result could have been significant, whatever its size.)
 \textbf{Interpretation.} The gain is reward-dependent: identical plasticity with
 uninformative reward produces nothing. This is the control the companion paper
-lacked, and it is the one claim in this paper supported by a significance test.
+lacked, and the first of the five significance tests in this paper
+(Section~\ref{sec:limits} lists them).
 It does not show recognition --- the task's routing baseline is $1.00$ on clean
 prototypes, above the $0.88$ the network reaches, and $0.61$ pooled against its
 $0.56$.
@@ -804,8 +875,10 @@ no mechanism for the cap. The comparison of Section~\ref{sec:growth} was run at
 % =====================================================================
 \section{The Nonlinear Task Is Not Learned}
 \label{sec:posinv}
-\textbf{Question.} On the task routing cannot solve, and for which the reservoir
-supplies a usable nonlinear representation, does the rule learn?
+\textbf{Question.} On the task routing cannot solve, and for which a stored
+feasibility probe suggested that the reservoir supplies a nonlinear
+representation (a suggestion Section~\ref{sec:calib} now weakens), does the rule
+learn?
 \textbf{Method.} Position-invariant orientation, $N=200$, $\eta=0.005$, 600
 trials, three \textsc{learn} seeds plus one \textsc{shuffled} and one
 \textsc{frozen} per arm. Two architectures: the \emph{full} network, and a
@@ -830,8 +903,10 @@ accident, so ``exemplars solved'' means something only against its own controls.
 
 \textbf{Is it the credit assignment?} Section~\ref{sec:diagnosis} shows that
 mis-assigned credit is what breaks learning at the published rate on the routing
-task, and Section~\ref{sec:calib} shows that a frozen readout of this reservoir
-decodes all six exemplars. The obvious hypothesis is that the same
+task, and Section~\ref{sec:calib} reported that a frozen readout of this
+reservoir decodes all six exemplars (a figure the re-implemented probe supports
+only weakly: $5.2\pm1.2$ of six, at an overall accuracy of $0.576$). The
+obvious hypothesis is that the same
 credit-assignment failure blocks this task. It does not. Re-running both arms
 with credit isolated (three seeds each, at $\eta=0.005$ and $\eta=0.02$) leaves
 the result where it was: clean accuracy $0.497\to0.519$ in the full arm with
@@ -845,12 +920,17 @@ Section~\ref{sec:diagnosis}.
 
 The remaining suspect is the representational margin, and our earlier standard
 for ``the representation is adequate'' was too generous. The readout that
-decodes all six exemplars is a cross-validated logistic regression over 150
-reservoir dimensions, with per-exemplar accuracy only $0.62$--$0.74$ and
-between-exemplar variance below within-exemplar variance. A reward-driven
+decoded all six exemplars in the stored probe is a cross-validated logistic
+regression on the reservoir's spike counts (151 neurons in the network of the
+re-implemented probe; the stored file does not record its own dimension), with
+per-exemplar accuracy only
+$0.62$--$0.74$, and the re-implemented probe puts the same readout at $0.576$
+overall, with between-exemplar variance about equal to within-exemplar
+variance ($1.03$). A reward-driven
 spiking winner-take-all readout is a far weaker learner than that. ``An offline
 linear readout can decode it'' bounds the representation from below; it does not
-establish that a local rule can find the same solution.
+establish that a local rule can find the same solution. Section~\ref{sec:recog}
+screens a second nonlinear task for exactly this margin before training on it.
 
 \begin{figure}[!t]
 \centering
@@ -860,6 +940,281 @@ condition solves the six exemplars; the untrained network answers a single class
 for everything.}
 \label{fig:posinv}
 \end{figure}
+
+% =====================================================================
+\section{A Screened Nonlinear Task: The Rule Does Worse Than Chance}
+\label{sec:recog}
+Section~\ref{sec:posinv} leaves a gap. Row-count is learned, but a fixed
+per-pixel vote solves it. Position-invariant orientation needs a nonlinearity
+and is not learned, but it was run on three seeds, and its reservoir
+representation was thinner than we had said (Section~\ref{sec:calib}). A
+recognition claim needs the case between the two: a task whose per-pixel
+association baseline is at chance while a readout of pixel pairs solves it, run
+on a reservoir whose representation has been shown to be usable first. We wrote
+a plan for that case before any code or run (\texttt{docs/recog/PLAN.md},
+committed as \texttt{c5698ca} on 2026-10-14; the screen and the study enter
+version control only later) fixing the screening criteria, the selection rule,
+a feasibility bar for the representation, the endpoint, the tests and two bars.
+This section reports the plan applied as written; anything not in it is labelled
+post hoc. The outcome is negative on every bar.
+
+\subsection{The screen}
+Four candidate tasks, each in two architectures (the full network, and the
+reservoir-only readout of Section~\ref{sec:posinv}) and at three
+sensory$\rightarrow$reservoir settings, make 24 configurations, one network
+seed each. The tasks are the position-invariant reference; \emph{hv4},
+horizontal against vertical lines of four pixels on a $4\times4$ sheet (four
+exemplars per class, six within-line pixel pairs per stimulus against three in
+the reference); and \emph{adjpair3} and \emph{adjpair4}, two active pixels
+adjacent horizontally against vertically on a $3\times3$ and a $4\times4$ torus.
+Four task-level criteria were registered and all had to hold: a routing
+baseline within $0.05$ of chance; a graded per-pixel vote and naive Bayes
+within $0.05$ of chance; no linear readout classifying every exemplar (the exact
+linear bound below the number of exemplars; the LP routine behind the bound of
+Section~\ref{sec:method} needs \texttt{scipy}, which is absent in this
+environment and makes it return $-1$, so a scipy-free exact solver was added,
+which reproduces the $5/6$ of the position-invariant task and agrees with brute
+force on small cases); and a
+pair-product readout at or above $0.99$. All four tasks meet all four
+(Table~\ref{tab:recog_screen}); the vote and naive Bayes score exactly $0.50$
+because every clean input is a tie. Among the eligible configurations the plan
+chose the one with the highest frozen-reservoir NCM (ties broken on exemplar
+signal-to-noise ratio), and set a feasibility bar of NCM $\ge0.75$ and exemplar
+SNR $\ge1$. A configuration that missed the bar was still to be run, and the
+report was then to name the representation, not the rule, as the first suspect.
+
+\begin{table}[!t]
+\caption{Screen of four candidate tasks, 24 configurations (six per task: two
+architectures, three input settings; one network seed each). Columns: number of
+exemplars; routing baseline; per-pixel vote (equal to naive Bayes; both are
+maxima over a task's noise levels, and exactly $0.50$ on every clean input);
+exact linear bound; pair-product readout; NCM, the frozen-reservoir
+nearest-class-mean accuracy at 50 clean presentations per exemplar; and
+``Read.'', an offline cross-validated logistic readout of the same counts. Each of
+the last two columns is the maximum over the task's six configurations (two
+architectures by three input settings, one network seed each), so both are
+biased upward, and the two maxima can come from different configurations: for
+the position-invariant task the NCM is from the full architecture and the
+readout from the reservoir-only one, and likewise for the two pair tasks; for
+hv4 both are from the chosen configuration. One configuration's NCM has a
+standard deviation of $0.03$--$0.05$. The bar (NCM $\ge0.75$ and SNR $\ge1$) is
+met by none of the 24.}
+\label{tab:recog_screen}
+\centering\footnotesize
+\setlength{\tabcolsep}{2.6pt}
+\begin{tabular}{@{}lccccccc@{}}
+\toprule
+Task & Ex. & Rout. & Vote & Lin. & Pair & NCM & Read.\\
+\midrule
+posinv $3{\times}3$ & 6 & $0.51$ & $0.50$ & $5/6$ & $1.00$ & $0.657$ & $0.743$\\
+hv4 $4{\times}4$ & 8 & $0.51$ & $0.50$ & $7/8$ & $1.00$ & $\mathbf{0.680}$ & $0.748$\\
+adjpair3 & 18 & $0.49$ & $0.50$ & $13/18$ & $1.00$ & $0.544$ & $0.607$\\
+adjpair4 & 32 & $0.49$ & $0.50$ & $24/32$ & $1.00$ & $0.535$ & $0.590$\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Result.} No configuration meets the bar. The registered rule chooses hv4
+in the full architecture at probability $0.5$ and weight $0.6$: NCM $0.680$
+(272 of 400 presentations), exemplar SNR $2.75$, and an offline linear readout
+of the reservoir counts at $0.748$ that classifies all eight exemplars above
+$0.5$. That NCM is the highest of the 24, $0.07$ short of the bar, and one
+presentation ahead of the runner-up. Three caveats. The plan does not name the
+spike-count window; we fixed the full 120 steps before the screen, and under the
+60-step stimulus window the rule would have chosen the position-invariant
+reference (NCM $0.737$ at an SNR of $0.69$). The exemplar SNR is the
+between- over within-exemplar variance, our own definition, because no earlier
+one survives. And the probe is the re-implementation of
+Section~\ref{sec:calib}, which does not reproduce the stored position-invariant
+value, so the bar is applied on our measurement scale; on the stored scale it
+might be nearer, and that cannot be checked. Post hoc, on the study's own eight
+network seeds, the chosen configuration's NCM is $0.597\pm0.058$ (range
+$0.507$--$0.680$, the screened seed being the highest of the eight), its offline
+linear readout $0.691\pm0.044$, and none of the eight meets the bar: the
+screen's $0.680$ is the best of eight draws.
+
+\textbf{What the screen says about the representation (observational).} The
+reservoir tells the eight exemplars apart (exemplar SNR $2.71\pm0.07$ over the
+eight seeds, range $2.60$--$2.79$) but barely separates the two classes (class SNR
+$0.002$). Both the nearest-class-mean and the logistic readout are consistent
+with working by telling exemplars apart and assigning each its class, which is
+the situation the study creates by training and testing on the same eight
+exemplars. That is a harder job for a reward-driven winner-take-all readout
+than for an offline fit.
+
+\textbf{Readout-gain calibration (a diagnostic, not in the plan).} The gain
+calibration of Section~\ref{sec:calib} installs a bias on class-exclusive
+pixels, which these tasks do not have, so we moved it to where a solution must
+live: each reservoir neuron's measured class preference, installed as a
+multiplier $b$ on its existing synapses to the preferred motor group. The
+frozen decode reports it only weakly. At $b=1$ it answers one group for
+$91$--$92\%$ of presentations and scores $0.52$ (class-balanced, 960
+presentations, SE $0.016$); the best cells reach $0.577$ (all 144 neurons,
+$b=4$) and $0.591$ (the 20 most informative, $b=16$), against $0.50$--$0.55$ for
+the same gains on randomly permuted preferences (two permutations; gaps of
+$0.04$--$0.09$ in those two cells, $1.6$ to $4.1$ SE), with the offline ceiling
+on the same presentations at $0.69$--$0.72$. A solution held in these synapses
+would therefore be visible to the decode only weakly, which leaves two suspects
+before the rule: the thin class-level signal in the reservoir and a decode that
+reads a reservoir-borne solution poorly.
+
+\subsection{The study}
+\textbf{Design (registered).} Eight paired seeds of \textsc{learn},
+\textsc{shuffled} and \textsc{frozen} on the chosen configuration ($N=200$,
+$\eta=0.005$, 600 trials, as in Section~\ref{sec:posinv}). Training and testing
+both use the eight clean exemplars: a pair-conjunction learner cannot generalise
+to an exemplar it never saw, so the plan used no held-out split, and every
+accuracy below is a training-set accuracy. Test blocks at trials
+$0,120,\dots,600$ present each exemplar ten times (80 presentations, class
+balanced) on an isolated copy of the network, so testing cannot alter training;
+the ten repetitions are a precision choice the plan does not fix. The endpoint
+is clean accuracy in the trial-600 block, and the tests are exact two-sided
+sign-flip tests over the eight seeds, Holm-corrected over \textsc{learn}
+$-$ \textsc{shuffled} and \textsc{learn} $-$ \textsc{frozen}. Two bars: ``learned'',
+both contrasts positive with $p_{\text{Holm}}<0.05$; and ``beyond a linear
+readout'', \textsc{learn}'s mean endpoint above the task's linear bound
+($7/8=0.875$) and more exemplars solved than that bound in at least seven of
+eight seeds. Only both together support a recognition claim.
+
+\begin{table}[!t]
+\caption{hv4, eight paired seeds, $\eta=0.005$, 600 trials, clean exemplars;
+endpoint is accuracy in the trial-600 block, chance $0.50$; $\pm$ is the sample
+SD over seeds. ``Solved'' counts exemplars above $0.5$ in a 20-presentation
+sweep. Contrasts: exact two-sided sign-flip, $p=0.0078$ each before Holm; the
+registered bar asks for positive contrasts. The last row is post hoc: the mean
+over the eight network seeds of a cross-validated logistic readout of the frozen
+reservoir's counts, which solves all eight exemplars in every seed.}
+\label{tab:recog_study}
+\centering\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}lccc@{}}
+\toprule
+Condition & Endpoint & Solved/8 & Seeds $>$ chance\\
+\midrule
+\textsc{learn}    & $\mathbf{0.359 \pm 0.126}$ & $1.75$ ($1$--$3$) & $0/8$\\
+\textsc{shuffled} & $0.522 \pm 0.062$ & $3.6$ & $5/8$\\
+\textsc{frozen}   & $0.497 \pm 0.048$ & $3.75$ & $4/8$\\
+\midrule
+Contrast & Mean diff. & Seeds lower & $p_{\text{Holm}}$\\
+\midrule
+\textsc{learn} $-$ \textsc{shuffled} & $-0.162$ & $8/8$ & $0.016$\\
+\textsc{learn} $-$ \textsc{frozen}   & $-0.137$ & $8/8$ & $0.016$\\
+\midrule
+linear bound (pixels) & $0.875$ & $7$ & ---\\
+offline readout (frozen) & $0.691 \pm 0.044$ & $8$ & ---\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=\textwidth]{fig_recog_hv4.png}
+\caption{hv4, eight paired seeds. (a)~Clean accuracy in the balanced test blocks
+against training trial: means with $\pm1$ SEM bands, thin lines the eight seeds;
+the dashed line is the linear bound $7/8$. (b)~Endpoint at trial 600 per seed
+(grey lines join a seed) with the two registered contrasts. (c)~Exemplars solved
+per seed; the dashed line at $7$ is the number \textsc{learn} would have to
+exceed, and $4$ is what answering one class for everything gives.
+\textsc{learn} falls below both controls and below chance.}
+\label{fig:recog}
+\end{figure*}
+
+\textbf{Result.} Table~\ref{tab:recog_study} and Fig.~\ref{fig:recog}.
+\textsc{learn} ends at $0.359\pm0.126$ against $0.522\pm0.062$ for
+\textsc{shuffled} and $0.497\pm0.048$ for \textsc{frozen}. Both contrasts are
+negative in all eight seeds: $-0.162$ (bootstrap 95\% CI $-0.239$ to $-0.092$,
+$d_z=-1.41$) and $-0.137$ ($-0.208$ to $-0.073$, $d_z=-1.30$), each
+$p=0.0078$ exact, the floor at eight seeds, and $p_{\text{Holm}}=0.016$ (the
+bootstrap intervals under-cover at eight seeds, as before). The ``learned'' bar
+asks for positive contrasts, so it fails: the rule leaves the network
+significantly \emph{worse} than either control. The ``beyond a linear readout''
+bar fails too. \textsc{learn}'s mean endpoint is $0.359$ against $0.875$; no seed
+classifies all eight exemplars, and it solves one to three, against $3.6$ and
+$3.75$ on average for the controls. The outcome under the plan is ``not
+learned'', and no recognition claim is supported.
+
+\textbf{Secondary endpoint (named in the plan, outside the Holm family).} The
+mean of the last two blocks (trials 480 and 600) is $0.383\pm0.111$ for
+\textsc{learn}, $0.532\pm0.020$ for \textsc{shuffled} and $0.485\pm0.043$ for
+\textsc{frozen}. The unadjusted contrasts go the same way: $-0.149$ against
+\textsc{shuffled} (lower in 8 of 8 seeds, $p=0.0078$ exact) and $-0.102$ against
+\textsc{frozen} (7 of 8, $p=0.016$). They are descriptive here, and
+exemplars solved, the plan's other secondary, is in
+Table~\ref{tab:recog_study}.
+
+\textbf{Post hoc: below chance, and in the reward too.} \textsc{learn} is below
+$0.50$ in all eight seeds ($-0.141$, $p=0.0078$ two-sided), where
+\textsc{shuffled} ($+0.022$, $p=0.40$) and \textsc{frozen} ($-0.003$, $p=0.92$)
+cannot be told from it. A weak representation with unbiased learning would
+leave \textsc{learn} near chance, where the controls sit; going below chance
+needs a learning process that is systematically wrong (an inference, not a
+test). The decline is gradual:
+\textsc{learn}'s block means are $0.494$, $0.461$, $0.433$, $0.395$, $0.406$ and
+$0.359$ at trials 0 to 600, and its difference from \textsc{shuffled} grows from
+$0.000$ at trial 0 and $-0.008$ at trial 120 to $-0.066$, $-0.109$, $-0.136$
+and $-0.162$ at trials 240 to 600. It is in the training reward as well as in the test: accuracy on
+\textsc{learn}'s training trials, the reward it receives, falls from $0.46$ in
+the first 50-trial batch to $0.34$--$0.41$ in each of the last four, while those
+of \textsc{shuffled} and \textsc{frozen} stay near $0.5$. The last four
+batches' training accuracy is below $0.5$ in seven of the eight seeds and tracks
+the endpoint across seeds ($r=0.82$). Reward and test scoring share the label
+definition, so their agreement cannot by itself exclude a mapping error; what
+argues against one is that the same label and reward path learns orientation-4
+and row-count in the right direction. One integrity check failed: the trial-0 block is not identical across
+conditions in every seed. \textsc{learn} and \textsc{shuffled} are identical in
+all eight; \textsc{frozen} differs by one to three presentations of 80 in seeds
+0, 4 and 5, presumably because its warm-up runs with plasticity off. That does
+not touch the \textsc{learn}--\textsc{shuffled} contrast. All 24 sessions ran
+from one source version, then uncommitted and committed afterwards unchanged
+(every session's code hash matches): the new tasks and the exact linear-bound
+solver, the study runner's task options, and the sparse lobe code, which this
+study does not use.
+
+\subsection{A candidate explanation (observational, untested)}
+The task's geometry suggests why the rule could lower its own reward; nothing
+here was manipulated, and no weights by class were recorded. Two lines of the
+same class share no pixel, while each horizontal line shares exactly one pixel
+with each vertical line. A reward-driven update after a horizontal line
+strengthens that line's pixels, and their reservoir partners, toward
+``horizontal''. That does nothing for the other horizontal lines, and through
+the shared pixels it pushes every vertical line toward the wrong answer.
+Repeated over training, a per-pixel association learned from recent trials
+would generalise in the wrong direction, which is what a rule that lowers its
+own reward needs. The same geometry holds on the $3\times3$ sheet of
+Section~\ref{sec:posinv}, where \textsc{learn} was not below chance in three
+seeds; that study is too small to say whether the effect is new here. A test
+would record the pixel$\rightarrow$motor and reservoir$\rightarrow$motor weights
+by class over training, or remove the direct pixel$\rightarrow$motor pathway
+(the reservoir-only architecture, which the screen covered and the study did not
+run).
+
+\subsection{What this establishes, and what it does not}
+The plan names the representation as the first suspect when the feasibility bar
+is missed, and the bar was missed by every configuration. The study adds
+something the plan did not anticipate: the rule is below chance. The second
+bar also lies above every offline linear readout of the frozen reservoir that we
+measured, which the plan could not know when it was registered (post hoc:
+$0.691\pm0.044$ over the eight study seeds; for seed~0, $0.7475$ at the default
+penalty, the mean over five fold seeds of a five-fold cross-validated accuracy
+rising $0.68$, $0.72$, $0.75$, $0.76$ at 80, 160, 240 and 320 training
+presentations, and $0.78$ at the best of five penalties tuned on the same folds),
+all under the $0.875$ the bar asks of \textsc{learn}'s mean endpoint. A failure
+of that bar alone would therefore not separate the rule from the representation,
+and the wrong-way ``learned'' contrasts do not separate them either: a
+systematically wrong learning process could act on a weak representation.
+We did not measure whether a far larger training sample would lift the offline
+ceiling above $0.875$.
+
+Not established: that this rule cannot learn a nonlinear task (one task, one
+reservoir size, one operating point, one architecture, eight seeds, 600
+trials); the cause of the anti-learning, for which the account above is a
+reading; anything about generalisation, since the test exemplars are the
+training exemplars; and which of the representation and the decode is the
+binding limit. What the section does establish is narrower: the case between
+row-count and the position-invariant task, screened by criteria set beforehand,
+is a case on which this rule, on this representation, learns nothing and
+unlearns something, and the screen found no configuration at this reservoir size
+whose representation clears a bar set beforehand.
 
 % =====================================================================
 \section{Diagnosis: Mis-assigned Credit, Not Step Size}
@@ -1412,7 +1767,13 @@ not. Given
 100\,ms or more per token, the frozen and reservoir-only-facilitating lobes take
 the key in at $0.89$--$1.00$ (the lobe with facilitation on every axon does not,
 and nothing does at 10\,ms), and they lose it within a few tokens; at the
-question every variant and drive we tried is at or near chance. The lobe's
+question every variant and drive we tried is at or near chance. A sparse input
+code with the reservoir at a few hertz changes one part of that: the
+facilitation state then carries the key through about a second of silence (and,
+at a lower level, through the mean of about two seconds that remain at the end
+of the 64-token chunk) and through a few tokens of intervening input, but
+nothing we tried reads it out, so ``cannot hold it'' means, for that code,
+cannot hold it in a form the question can reach. The lobe's
 weights are fixed (one pilot variant aside), so this tests what the substrate's
 activity and short-term synaptic state retain, not the learning rules of the
 sections above.
@@ -1479,9 +1840,11 @@ receives none. Lobes now set the correlation threshold to $2.0$. The pilot's lob
 the first CPU gate runs had the bug (take-up at the digit $0.135$ and $0.417$ at
 10 and 50\,ms per token on the CPU, against $0.320$ and $0.755$ on the fixed
 engine); retention was absent either way. The off-by-one remains in the core and
-so in this paper's other experiments; we have not measured its effect on the
-600-trial studies (a separate measurement is under way), and in
-the 6000-trial run it added no synapse (Section~\ref{sec:limits}).
+so in this paper's other experiments. We measured it for the orientation-4,
+row-count and structural-plasticity studies: no neuron spiked at step 0, so it
+wired and pruned nothing, though in the grown arms it shifts the pruning
+schedule by one sweep (Section~\ref{sec:limits}); the stored files of the
+6000-trial run show no synapse change (a check of the files, not a re-run).
 
 \subsection{The key goes in and does not stay}
 \textbf{Gate.} Each of 1,000 episodes (600 train, 200 validation, 200 test; SE
@@ -1620,50 +1983,241 @@ measure that, only that the probe of $u$ is at chance). The synaptic theory of
 working memory~\cite{mongillo2008} needs the opposite regime: a low background
 rate with a small item-selective population driven hard. The analog reservoir
 escapes by integrating tokens with a small leak. This rests on one lobe at one
-operating point and has not been tested by manipulation.
+operating point and was not tested by manipulation; the next subsection does
+test it.
+
+\subsection{A sparse code puts the key in the facilitation state; nothing reads it}
+\label{sec:sparse}
+The interpretation above predicts that a sparse, low-rate code should let
+facilitation carry the key. We tested the prediction against bars registered in
+a committed plan (\fpath{docs/passkey/sparse/PLAN.md}, with an addendum that
+fixes the operating point; both were committed before the first run). Nothing in
+this subsection is a significance test: the bars are applied as written, and
+anything else is labelled post hoc.
+
+\textbf{Code and operating point.} For a token's standardised 64-channel vector
+$x$, the $k$ largest entries of $[x,-x]$ over the 128 sensory neurons are
+selected (ties to the lower index). A selected neuron receives the current
+$\max(3+3v_i,0)$, which drives a lone neuron at 100--200\,Hz ($93$--$98\%$ of
+selected neurons do, on GPT-2 token statistics); every other sensory neuron
+receives a background current of $0.15$ (a lone neuron fires at about
+$1.2$\,Hz; under the dense code every input neuron fires near $250$\,Hz); and a
+read's probe pulse
+adds a uniform current to all of them. The currents were read off the measured
+f--I curve of a lone sensory neuron; the committed addendum states the currents
+themselves, while the curve file it cites (\fpath{fI_curve.json}) is not in that
+commit and carries a later file time (16:25 against a 15:44 commit, still before
+the first run at about 20:15), so the registration is the addendum's text, not
+the curve file. The \textsc{frozen} lobe's global weight
+scale was calibrated so that its reservoir writes at 3\,Hz in the first 600\,ms
+(whole-chunk write rates $1.7$--$2.7$\,Hz, against $90$--$102$\,Hz for the dense
+code); \textsc{stp-res} takes \textsc{frozen}'s input weight scale, and its
+recurrent scale is matched to \textsc{frozen}'s rate. Everything else is as in
+the gate: 100\,ms per token, 1,000 episodes (600/200/200), GPT-2 layer 4, one
+lobe seed, 300 reservoir neurons, the batched engine.
+
+\textbf{Screen, on the frozen lobe.} $k\in\{4,8,16,32\}$. The registered rule
+keeps up to two code sizes whose input-code ceiling (the key read from the
+code of the digit token alone, without simulation) is at least $0.90$ and whose
+take-up is at least $0.50$, preferring the smaller. $k=4$ (ceiling $0.930$,
+take-up $0.725$) and $k=8$ ($1.000$, $0.800$) are kept; $k=16$ also qualifies
+(take-up $0.635$) but is not kept, and $k=32$ fails on take-up ($0.360$). The
+screen scored its probes on test episodes, because the plan has no separate
+screening split. The sparse code costs take-up: the best is $0.80$, against
+$0.89$ for the dense code at the same 100\,ms per token.
+
+\textbf{Main run.} For each kept $k$, the \textsc{frozen} and \textsc{stp-res}
+lobes under two conditions: SILENCE, a diagnostic that uses the key position
+(full drive through the digit's last appearance, then none), and FILLER (full
+drive on every token). Four registered bars, on 200 test episodes (SE about
+$0.021$ near chance): H1 (primary), \textsc{stp-res}'s facilitation-$u$ probe at
+the end of the chunk is at least $0.30$ in SILENCE; H1b, its uniform-pulse
+(``ping'') read is at least $0.30$ in SILENCE while \textsc{frozen}'s is below
+$0.20$; H2, its $u$-probe $\delta=4$ tokens after the digit is at least $0.30$
+in FILLER; and the gate, a question read of at least $0.70$. H1 passes if it
+passes at any kept $k$.
+
+\begin{table}[!t]
+\caption{Registered bars, sparse code (100\,ms per token; 200 test episodes;
+chance $0.10$). The gate row gives the range over the four lobe-by-condition
+cells. $^{\dagger}$At $k=4$ the registered \textsc{stp-res} run is not
+rate-matched (see text); a post hoc rate-matched rerun gives $0.325$.}
+\label{tab:lobe_sparse}
+\centering\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.36\columnwidth}cc@{}}
+\toprule
+Bar & $k=4$ & $k=8$\\
+\midrule
+H1: $u$-probe, end of chunk, SILENCE ($\ge0.30$) & $0.315$ pass$^{\dagger}$ & $0.285$ fail\\
+H1b: ping read, SILENCE ($\ge0.30$; \textsc{frozen} $<0.20$) & $0.120$ ($0.090$) fail & $0.105$ ($0.100$) fail\\
+H2: $u$-probe, $\delta=4$, FILLER ($\ge0.30$) & $0.405$ pass & $0.430$ pass\\
+Gate: question read ($\ge0.70$) & $0.080$--$0.100$ fail & $0.060$--$0.105$ fail\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=\textwidth]{fig_lobe_sparse.png}
+\caption{Sparse k-winners input code, 100\,ms per token, 1,000 episodes.
+(a)~Key decodable from the facilitation state $u$ of \textsc{stp-res} against
+tokens after the digit, with the input off after the digit's last appearance
+(SILENCE) and at full drive (FILLER), for $k=4$ (circles) and $k=8$ (squares);
+stars are the end of the 64-token chunk, the dashed line is the registered
+bar $0.30$ and the band is chance $\pm1.96$ SE. The jump at six tokens is the
+digit's second appearance in the key sentence, at token five.
+(b)~Take-up, ping read and question read for \textsc{frozen} (solid) and
+\textsc{stp-res} (hatched): only the take-up is above chance, and the dashed
+line is the gate bar $0.70$.}
+\label{fig:lobe_sparse}
+\end{figure*}
+
+\textbf{Result.} Table~\ref{tab:lobe_sparse} and Fig.~\ref{fig:lobe_sparse}. H1
+passes at $k=4$ ($0.315$) and fails at $k=8$ ($0.285$), H2 passes at both
+($0.405$ and $0.430$), and H1b and the gate fail at both. The plan's decision
+table, which treats H1 as passed when it passes at any kept $k$, then names the
+distance test and the GPT-2 memory-token pathway as the next step. It did not
+anticipate a trace that sits in the synapses and cannot be read by activity, and
+the memory-token pathway reads reservoir spike counts, which carry nothing at the
+question here; so that step waits (below).
+
+\textbf{The facilitation trace.} Probed from \textsc{stp-res}'s facilitation
+state the key reads at $0.41$--$0.61$ within the key sentence ($\delta=0$ to 4;
+this is before the silence starts, so the two conditions coincide) and at
+$0.80$--$0.86$ just after the digit's second appearance in the sentence
+($\delta=6$; the digit reappears at $\delta=5$, and a two-token spike-count
+read-out over tokens 4 and 5 recovers $0.81$--$0.88$, the re-presentation). H2's probe at $\delta=4$ lies
+before that second appearance, so it measures retention through four
+intervening tokens. In silence $u$ then decays slowly ($\tau_{\text{facil}}=1.5$\,s):
+$0.61$--$0.62$ sixteen tokens after the digit, about ten silent tokens or a
+second, and $0.29$--$0.32$ at the end of the chunk, against $0.065$ for the
+dense code in the same silence. The silence before that last read is not fixed:
+the key sits at a random position in the chunk, and the stored per-token drive
+arrays give $19.5$ silent tokens on average ($1.95$\,s at 100\,ms per token;
+standard deviation $8.0$ tokens, range $6$--$33$, or $0.6$--$3.3$\,s), the same
+episodes and drive as in the dense-code silence experiment. The end-of-chunk
+reads are therefore pooled over silences of that spread, and ``about two
+seconds'' is their mean. Filler
+erodes it faster (still $0.67$--$0.68$ eight tokens after the digit, then
+$0.31$--$0.37$ at twelve and $0.14$ at the
+end of the chunk, against $0.105$ for the dense code at full drive). Three
+tokens after the digit the
+spike-count read-out has fallen to $0.08$--$0.15$ while $u$ still reads
+$0.45$--$0.50$: the activity has moved on and the synapses have not. Every
+other hidden variable at the end of the chunk (depression, adaptation, voltage,
+conductances) reads $0.055$--$0.140$; a probe of all of them together, $u$
+included, reads $0.155$. \textsc{frozen} has no short-term plasticity, so its
+$u$ is constant and its $u$-probe is degenerate, at the tie-break level of
+$0.065$.
+
+\textbf{Nothing reads it out.} The ping read, at three amplitudes (a lone
+sensory neuron at about 20, 50 and 100\,Hz; the primary one is the best on
+validation), is at chance for every lobe and every $k$ ($0.080$--$0.135$ on
+test over the 24 registered cells), although the pulse evokes $0.14$--$4$ spikes
+per reservoir neuron. The
+question read is at chance in every cell ($0.060$--$0.105$).
+
+\textbf{The $k=4$ caveat, and a post hoc rerun.} At $k=4$ none of the nine
+scanned recurrent scales brings \textsc{stp-res} to \textsc{frozen}'s $2.98$\,Hz
+(a crossing between grid points cannot be excluded)
+(the rate is not monotonic in that scale, and the plan's addendum did not cover
+the case of no crossing). The code fell back to the end of the range, scale
+$0.25$ at $3.32$\,Hz, where recurrent synapses barely matter, so H1's pass at
+$k=4$ is at an unmatched operating point. A scanned interior point (scale
+$3.36$, $2.994$\,Hz) matches the rate. Rerun there (post hoc) the H1 probe gives
+$0.325$ in SILENCE and the curve is the same within noise ($0.440$, $0.780$,
+$0.701$, $0.551$ at $\delta=4,8,12,16$); whole-chunk write rates were $1.90$ and
+$2.59$\,Hz against \textsc{frozen}'s $1.88$ and $2.56$, and the ping and
+question reads stay at $0.065$ and $0.080$ (the validation-selected ping
+amplitude differs from the registered run's). One rerun, chosen after seeing the
+first, suggests but does not establish that the pass does not depend on the
+unmatched point. The difference between $k=4$ (pass) and $k=8$ (fail by $0.015$)
+is about one binomial SE, and both lie far above chance (descriptive).
+
+\textbf{Interpretation (observational).} The experiment was motivated by the
+idea that dense, near-100\,Hz coding saturates facilitation, and the data are
+consistent with it, although saturation itself was not measured: with a
+sparse code $u$ carries the key through about a second of silence (and, at a
+lower level, through the mean two seconds at the end of the chunk), and with the
+dense code it did not. The comparison changes selectivity, background drive and rate
+together, so it does not say which of them matters. Why no readout gets the
+trace out is a further reading. In the synaptic theory of working
+memory~\cite{mongillo2008} facilitation is read out because the facilitated
+synapses connect a selective population to itself, so a non-specific input
+preferentially reactivates that population. This reservoir is randomly wired
+with no item-selective recurrent structure: a facilitated synapse strengthens an
+arbitrary set of targets, and a uniform pulse or the question drives the network
+in a way that does not depend on which synapses are facilitated. That is a
+reading, not a test. It points to two untested remedies (Section~\ref{sec:future}):
+item-selective recurrent structure, and a readout that receives only
+facilitating synapses from the reservoir.
 
 \subsection{What this establishes, and what it does not}
-For a fixed-weight lobe at this operating point, the key is taken in and
-presentation time buys it; it is not retained in spike counts or in the
-reservoir's state; and the failure is not the write path or the probe. The
-\textsc{oracle} and the analog reservoir play the part of the readout calibration
-of Section~\ref{sec:calib}, which is what makes the null informative; the pilot's
-was not, because nothing had reached the lobe. Not established: the question we
-opened with (distance past 1,024 tokens was measured only in the pilot, and the
-gate fails at distance 0); anything about spiking memory in general (one wiring
-seed, one size, one operating point, fast current-based synapses, one host layer);
-weight plasticity, which the engine does not implement; and the cause. The next
-tests are listed in Section~\ref{sec:future}.
+For a fixed-weight lobe, the key is taken in and presentation time buys it. With
+the dense code it is not retained in spike counts or in the reservoir's state,
+and the failure is not the write path or the probe. With a sparse code at a few
+hertz it is retained in the facilitation state, through about a second of silence
+(at a lower level, $0.29$--$0.32$, through the mean two seconds at the end of the
+chunk) and through four tokens of intervening input, though full-drive filler
+erodes it (to $0.14$ by the end of the chunk), and still nothing reads it out: a uniform
+pulse and the question both read at chance. The
+lobe's failure therefore moves from ``nothing is stored'' to ``what is stored
+cannot be reached by activity'', which is where the synaptic theory would put a
+lobe without item-selective recurrence. The \textsc{oracle} and the analog
+reservoir play the part of the readout calibration of Section~\ref{sec:calib},
+which is what makes the null informative; the pilot's was not, because nothing
+had reached the lobe. Not established: the question we opened with (distance
+past 1,024 tokens was measured only in the pilot, and the gate fails at distance
+0); anything about spiking memory in general (one wiring seed, one size, two code
+sizes, one sparse operating point, fast current-based synapses, one host layer);
+weight plasticity, which the engine does not implement; whether a readout of
+$u$-dependent transmission, which we did not try, would succeed; and the cause of
+the unreadability, which is a reading. The next tests are listed in
+Section~\ref{sec:future}.
 
 % =====================================================================
 \section{Every Experiment, and What It Established}
 \label{sec:inventory}
 Table~\ref{tab:inventory} lists every simulation run for this paper whose output
 we kept, including those whose result was to overturn something we had already
-written. Four entries carry significance tests; the rest are descriptive and are
-labelled as such. A machine-readable index of the earlier studies, with each
-number carrying the result file it was read from, ships as
-\texttt{docs/paper\_summary.json}. It is a snapshot from before the structural-plasticity
+written. Five entries carry significance tests; the sparse-code lobe study has
+registered bars but no test, the step-0 check is a measurement, and the rest are
+descriptive; each is labelled as such. A machine-readable index of the earlier
+studies, with each number carrying the result file it was read from, ships as
+\fpath{docs/paper_summary.json}. It is a snapshot from before the structural-plasticity
 study (the reruns and the correction included), the 6000-trial run, the
-association baselines and the passkey study, and it covers none of them; its
-claim statuses are not kept in step with this paper's corrections. The numbers of
-the structural-plasticity study are in \texttt{docs/structure\_stats.json} and
-\texttt{docs/growth\_v2\_correction.md}, those of the others in
-\texttt{docs/rowcount\_long/REPORT.md}, \texttt{docs/rowcount\_baselines.json}
-and the \texttt{REPORT.md} files under \texttt{docs/passkey/}.
+association baselines, the passkey study, the sparse-code and hv4
+studies and the step-0 check, and it covers none of them; its
+claim statuses are not kept in step with this paper's corrections.
+
+{\raggedright
+The numbers of the structural-plasticity study are in
+\fpath{docs/structure_stats.json} and \fpath{docs/growth_v2_correction.md}, those
+of the others in \fpath{docs/rowcount_long/REPORT.md},
+\fpath{docs/rowcount_baselines.json}, the \fpath{REPORT.md} files under
+\fpath{docs/passkey/} (the sparse code: \fpath{docs/passkey/sparse/REPORT.md}),
+\fpath{docs/recog/REPORT.md}, \fpath{docs/recog/SCREEN.md} and
+\fpath{docs/recog/results.json} (Section~\ref{sec:recog}) and
+\fpath{docs/step0_check/REPORT.md}.\par}
 
 \begin{table*}[!t]
-\caption{Complete experiment inventory. ``Tested'' marks the four studies with
+\caption{Complete experiment inventory. ``Tested'' marks the five studies with
 a Holm-corrected paired test (pre-specified before the data for the two control
-studies; for growth, the contrasts come from a design note that cannot be shown to
+studies, and for the hv4 study in a plan committed before any run; for growth, the contrasts come from a design note that cannot be shown to
 predate the first runs' results; for the long
 run the contrasts were named before analysis and no registered protocol exists,
-and the shape of its trajectory is post hoc); everything else is descriptive at
+and the shape of its trajectory is post hoc). ``Registered bars'' marks the
+sparse-code lobe study, whose bars were set in a committed plan and applied
+literally, with no significance test; ``measurement'' marks the step-0 check
+(Section~\ref{sec:limits}); ``registered criteria'' marks the screen of
+Section~\ref{sec:recog}. Everything else is descriptive at
 the stated $n$. ``Rerun'' marks the two growth rows, whose first runs had a
-probe-harness fault (Section~\ref{sec:growth}).}
+probe-harness fault (Section~\ref{sec:growth}), and ``corrected'' the stored
+feasibility sweep (Section~\ref{sec:calib}).}
 \label{tab:inventory}
 \centering\footnotesize
-\begin{tabular}{@{}llll@{}}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.27\textwidth}>{\raggedright\arraybackslash}p{0.17\textwidth}>{\raggedright\arraybackslash}p{0.33\textwidth}>{\raggedright\arraybackslash}p{0.14\textwidth}@{}}
 \toprule
 Experiment & Scale & Outcome & Status\\
 \midrule
@@ -1680,14 +2234,23 @@ Long run, row-count, 6000 trials & 3 $\times$ 8 paired & plateau $0.68$, peak $0
 Association baselines, row-count & 3 baselines, no network & vote, Bayes $1.000$; bandit $0.73$ in 60--110 trials & descriptive\\
 Structural plasticity, row-count (rerun) & 4 $\times$ 8 paired & growth $-0.14$ vs frozen, 7/8; placement: weak null & \textbf{tested} ($p_{\text{Holm}}\geq0.21$)\\
 Growth without homeostasis (rerun) & 8 paired & collapses $0\to3$ of 8; at chance; not homeostasis-driven & descriptive\\
-Reservoir feasibility (frozen, NCM) & 6 configs & nonlinearity present but thin (SNR $<1$) & descriptive\\
+Reservoir feasibility (frozen, NCM), stored sweep & 6 configs & NCM $0.687$ not reproduced ($0.543\pm0.027$); pixel NCM exactly $0.500$ & descriptive (corrected)\\
 Position-invariant, two architectures & 3 seeds $\times$ 2 & not learned; 2--3 of 6 exemplars & descriptive\\
 Position-invariant, credit isolated & 2 rates $\times$ 3 $\times$ 2 & no rescue; refutes our own hypothesis & descriptive\\
+Feasibility probe, re-implemented, validation & 6 replicates $\times$ 2 configs & reproduces stored $0.517$, not $0.687$ & method\\
+Screen of four nonlinear tasks & 24 configs, 1 seed each & all pass criteria 1--4; none meets the NCM bar (best $0.680$) & registered criteria\\
+hv4 chosen configuration, 8 network seeds & 8 seeds & NCM $0.597\pm0.058$; none $\geq0.75$ & descriptive (post hoc)\\
+hv4 readout-gain calibration, reservoir$\rightarrow$motor & 2 neuron sets, 2 permuted nulls & decode $0.52\to\leq0.61$ against $0.50$--$0.55$ permuted & descriptive (not registered)\\
+hv4 reward controls (Section~\ref{sec:recog}) & 3 $\times$ 8 paired & \textsc{learn} $0.36$ against $0.52$/$0.50$: below both and below chance, 8/8 seeds & \textbf{tested} ($p_{\text{Holm}}=0.016$)\\
 Agent demonstration & 2 agents & same input, different vocabulary, tailored output & method\\
 Passkey pilot, lobe as GPT-2 memory & 400 episodes & oracle $0.81$; lobes at chance (step-0 bug, not re-run) & descriptive\\
 Lobe gate: take-up vs.\ time per token & 3 lobes $\times$ 5 & digit up to $1.00$; question near chance ($0.097$) & descriptive\\
 Lobe forgetting; hidden-state probe & 2 and 3 lobes $\times$ 2 & key gone in 2--3 tokens; no silent trace & descriptive\\
-Lobe quieter input, oracle silence & 10 conditions $\times$ 2 & question at chance, even after 2\,s & descriptive\\
+Lobe quieter input, oracle silence & 10 conditions $\times$ 2 & question at chance, even after 2\,s of silence on average & descriptive\\
+Lobe sparse code: screen & $k\in\{4,8,16,32\}$, frozen & $k=4,8$ kept (take-up $0.725$, $0.800$) & registered criteria\\
+Lobe sparse code: main run & 2 $k$ $\times$ 2 lobes $\times$ 2 conditions & $u$ holds the key ($0.29$--$0.32$ after silence); ping and question at chance & registered bars (no test)\\
+Lobe sparse code, $k=4$ rate-matched rerun & 2 conditions & $u$-probe $0.325$; same curve & descriptive (post hoc)\\
+Step-0 sweep check & 112 sessions & no step-0 spike; fixed-structure arms bit-identical (64/64); grown arms diverge (34/34), wiring-only skip identical (34/34) & measurement\\
 \bottomrule
 \end{tabular}
 \end{table*}
@@ -1695,15 +2258,18 @@ Lobe quieter input, oracle silence & 10 conditions $\times$ 2 & question at chan
 % =====================================================================
 \section{Limitations}
 \label{sec:limits}
-\textbf{Only four studies are tested.} The control studies of
+\textbf{Only five studies are tested.} The control studies of
 Sections~\ref{sec:results-routing} and~\ref{sec:rowcount} are
 eight paired seeds per arm with a pre-specified, Holm-corrected exact test; that
 of Section~\ref{sec:growth} is the same test with three contrasts from a
 design note that cannot be shown to predate the first runs' results
 (``pre-specified'' there means only that they stand in that note, which we take
-to have been fixed before the reruns; Section~\ref{sec:growth}, Design); and
-the 6000-trial run of Section~\ref{sec:longrun} adds a fourth whose primary
-contrasts were named before analysis but not registered; \emph{nothing else in
+to have been fixed before the reruns; Section~\ref{sec:growth}, Design); the
+6000-trial run of Section~\ref{sec:longrun} adds a fourth whose primary
+contrasts were named before analysis but not registered; and the hv4 study of
+Section~\ref{sec:recog} a fifth, with two contrasts in a plan committed before
+any run, whose contrasts go in the wrong direction (the rule is below both
+controls); \emph{nothing else in
 this paper is tested}. In the growth study, none of the three
 contrasts survives correction (smallest $p_{\text{Holm}}=0.21$). The sweeps are
 two to three seeds with 10--20 probes, accuracy there moves in steps of
@@ -1832,36 +2398,97 @@ which we did not verify for the earlier run. The structural-plasticity compariso
 of Section~\ref{sec:growth} was not repeated at 6000 trials, so its $0.729$
 baseline sits near the early peak.
 
-\textbf{The lobe study is descriptive and small.} Section~\ref{sec:lobe}
-rests on one lobe wiring seed, one reservoir size, one operating point (about
-100\,Hz) and 80 (pilot) or 200 (gate) test episodes; nothing in it is a
-pre-specified, corrected test, and its binomial tails are descriptive. The
-explanation of the failure, dense coding saturating facilitation, is an
-interpretation of observational data and has not been manipulated, and the oracle
-conditions use the key position and are diagnostics, not mechanisms. The pilot's
+\textbf{The hv4 study rests on a re-implemented probe and one reservoir.} The
+feasibility probe of Section~\ref{sec:recog} was written anew because the
+original is not in the repository, so its NCM scale differs from the stored one
+and the bar of $0.75$ is applied on ours; its exemplar SNR is our own
+definition. The screen has one network seed per configuration, and the chosen
+configuration's NCM ($0.680$) is the best of eight draws ($0.597\pm0.058$). The
+study tests the training exemplars, runs one architecture at one reservoir size
+and one operating point, and its account of the below-chance result is
+untested; that \textsc{learn} is below chance, the decline over blocks and the
+fall in training reward are post hoc. Its second bar lay above the
+representation's own linear ceiling, and its trial-0 blocks match across
+conditions in every seed except three \textsc{frozen} ones.
+
+\textbf{The lobe study is small, and mostly descriptive.} Section~\ref{sec:lobe}
+rests on one lobe wiring seed, one reservoir size, two operating points (about
+100\,Hz with the dense code, about 3\,Hz with the sparse one) and 80 (pilot) or
+200 (gate and sparse code) test episodes; nothing in it is a pre-specified,
+corrected test, and its binomial tails are descriptive. The sparse-code study
+(Section~\ref{sec:sparse}) has bars registered in a committed plan and applied
+literally, but no significance test. Its H1 pass at $k=4$ was at a
+rate-unmatched operating point (a post hoc rate-matched rerun agrees), the split
+between the pass at $k=4$ and the miss at $k=8$ ($0.015$) is within one SE, the
+screen chose $k$ on test-scored probes, and the facilitation-state probe is the
+only one of many state probes that exceeds chance. The comparison with the dense
+code changes selectivity, background drive and rate together, so the earlier
+explanation, dense coding saturating facilitation, is now supported
+but not isolated, and the explanation of why no readout reaches the trace (no
+item-selective recurrent structure) is a reading, not a test. No readout that
+receives only facilitating synapses was tried, so ``nothing reads it out'' means
+nothing we tried. The oracle and silence conditions use the key position and are
+diagnostics, not mechanisms. The pilot's
 lobe rows ran with the step-0 wiring bug and an input that delivered little of
 the key; weight plasticity has not been tested since either was fixed, because the
 batched engine does not implement it; and the pilot's one trace of facilitation
 ($0.158$) was not reproduced.
 
-\textbf{A wiring off-by-one remains in the core.} The growth cone sweeps at step 0
-even when the sweep interval is $10^9$, wiring together neurons that fired on that
-step. The lobe experiments disable it (correlation threshold $2.0$); the other
-experiments of this paper do not. We have not measured the effect of that sweep
-for the 600-trial studies (a separate measurement is under way), so we make no
-claim about its size, and fixing the core could change the numbers reported in
-Sections~\ref{sec:results-routing}, \ref{sec:rowcount} and~\ref{sec:growth}. In
-the 6000-trial run, where structural plasticity is off, the synapse count is the
-same before warm-up, after the first batch and at the end of all 32 sessions (24
-six-thousand-trial sessions and the eight \textsc{frozen} sessions). The sweep
-still runs there, because the sweep interval is set to $10^9$ rather than
-disabled, so the step-0 sweep added no synapse in this configuration. A second fix made while this paper was
-in preparation, to a stale Dale's-law sign cache, affected only an experiment not
-reported here; the pattern sessions are unchanged by it.
+\textbf{A wiring off-by-one remains in the core; we measured what it did.} The
+growth cone sweeps at step 0 even when the sweep interval is $10^9$, and with one
+column of spike history any two neurons that fired on that step would be wired
+together. The lobe experiments stop it from wiring anything (correlation
+threshold $2.0$), although the sweep still runs; the other experiments of this
+paper do not. We measured its effect for the
+orientation-4 (500 trials), row-count and structural-plasticity studies
+(\texttt{docs/step0\_check/}; the plan was committed before the measurement, and
+the result files these studies cite reproduce on the code measured, in block-0
+accuracy, first-batch accuracy and synapse counts, and over whole 600-trial runs
+for the four sessions checked; the
+superseded first growth runs do not, reproducing in 0 of 16 sessions at HEAD and
+in 16 of 16 once their probe-harness fault is restored, Section~\ref{sec:growth}).
+In all 112 sessions no neuron spiked at step 0, and the sweep added and removed
+no synapse. Skipping it leaves the first 50 trials of all 64 fixed-structure
+sessions (the orientation-4 and row-count controls and the two random-wiring
+arms) bit-identical, and so, post hoc, one whole 600-trial row-count session: in
+those arms the step-0 sweep is the only sweep that ever runs, and it is a
+no-op on every measured output. In the grown arms it is not inert. It advances the growth cone's
+sweep counter and so sets the pruning cadence: skipping it moves every later
+prune pass one sweep (50 steps) later, and the trajectories diverge within 21
+trials in 34 of 34 grown-arm sessions run (16 corrected reruns; 16
+reconstructions of the superseded first runs, with their probe-harness fault
+restored; and two seed-0 runs of the superseded first configuration under the
+current harness, which do not reproduce their stored files), while a post hoc variant that
+skips only the wiring and keeps the counter leaves the first 50 trials
+bit-identical in 34 of 34, so the wiring half is inert there. We did not measure the effect on the grown arms' population
+statistics (their mean, SD, collapse count or the \textsc{grown}--\textsc{frozen}
+contrast): only 50-trial trajectories and one whole 600-trial session exist, and
+that session ends at $0.556$ instead of $0.667$ held-out, $0.84$ of the
+between-seed SD, which cannot say whether the distribution moves. The
+position-invariant runs and their credit-isolation variants, the
+consolidation-rate and isolation sweeps, the per-pixel baselines, the agent
+demonstration, the passkey-lobe runs and the recognition-task screen and study
+were not measured; for them the right label is unmeasured, not
+unaffected. Zero spikes at step 0 is a measurement in 112 of 112 sessions, not a
+proof: the closest neuron at build is $8.2$\,mV below threshold against about
+$1$\,mV of per-step noise, at the default modulator levels these studies never
+change. The numbers of this paper come from the code as it is, step-0 sweep
+included, and are insensitive to the sweep's wiring half; for the grown arms,
+that no number needs a re-run is our judgement, since the registered bar there
+only asks for reporting. In the 6000-trial run,
+where structural plasticity is off, the synapse count is the same before
+warm-up, after the first batch and at the end of all 32 sessions (24
+six-thousand-trial sessions and the eight \textsc{frozen} sessions); that is a
+check of its stored files, not a re-run, and the sweep still runs there because
+the interval is set to $10^9$ rather than disabled. A second fix made while this
+paper was in preparation, to a stale Dale's-law sign cache, affected only an
+experiment not reported here; the pattern sessions are unchanged by it.
 
 \textbf{What is not shown.} We do not show that a local three-factor rule cannot
-solve position-invariant orientation --- only that this implementation, at these
-parameters, within 600 trials, does not. We do not show recognition on any task:
+solve position-invariant orientation or hv4 --- only that this implementation, at
+these parameters, within 600 trials, does not (on hv4 it does worse than chance,
+for a cause we have not isolated, on a representation that missed a feasibility
+bar). We do not show recognition on any task:
 row-count excludes private-pixel routing, but a fixed per-pixel association vote
 solves it (Section~\ref{sec:longcap}), so the learning we show there is
 association, at a level (about $0.68$ at 6000 trials) well below that vote's.
@@ -1884,7 +2511,13 @@ bias and checking that the decode reports it costs one frozen run and converts
 an uninterpretable null into a statement about credit assignment. The same logic
 extends to representations: because any linear map has identical class means on
 the position-invariant task, a nearest-class-mean test isolates the substrate's
-nonlinearity from its wiring.
+nonlinearity from its wiring, provided that exact ties score as chance (the
+pixel figure we first reported, $0.507$, was a tie broken by round-off; it is
+exactly $0.500$) and that the probe itself is checked against a re-run (the
+reservoir figure beside it, $0.687$, did not reproduce, and the re-implemented
+probe's $0.543$ leaves a margin of about $0.04$). A feasibility bar for a
+representation should be registered before the study, as Section~\ref{sec:recog}
+did, and it should be set on a scale that has been re-measured.
 
 \emph{Time constants relative to the trial, not learning rates, are the thing to
 tune.} Our first diagnosis named the step size. Holding consolidation magnitude
@@ -1897,11 +2530,18 @@ wrong reason.
 \section{Future Directions}
 \label{sec:future}
 \textbf{Raise the representational margin.} Since isolating credit does not
-recover the recognition task, the next variable is the reservoir's exemplar
-signal-to-noise, which our sweep left below one. Larger reservoirs, longer
-presentations, or an explicitly nonlinear dendrite~\cite{bioneuron2025} all
-raise it, and the nearest-class-mean statistic measures the effect in one frozen
-run without any training.
+recover the recognition task, the next variable is the reservoir's class-level
+signal. The stored sweep left the exemplar signal-to-noise below one; the
+re-implemented probe shows that this ratio is not the binding quantity. On hv4
+the exemplar SNR is $2.60$--$2.79$ across the eight seeds, above the registered
+threshold of one in every one,
+while the class SNR is $0.002$ and the frozen NCM about $0.60$ (no configuration
+of 24 reached the registered $0.75$): the reservoir tells exemplars apart and
+barely separates classes. Larger reservoirs, longer
+presentations, or an explicitly nonlinear dendrite~\cite{bioneuron2025} may
+raise it, and the nearest-class-mean statistic (with ties scored as chance, and
+the probe validated) measures the effect in one frozen run without any
+training.
 
 \textbf{Shorten the eligibility trace.} On the routing task, $\tau_{\text{elig}}$
 near the trial period should recover much of what credit isolation recovers,
@@ -1911,7 +2551,9 @@ without an unbiological intervention. This is now a question about the
 \textbf{A stronger readout, or a weaker claim.} The gap between what an offline
 regression extracts from the reservoir and what a reward-driven
 winner-take-all readout learns is itself a result worth quantifying: it bounds
-how much of a usable representation this class of rule can exploit.
+how much of a usable representation this class of rule can exploit. On hv4 the
+two numbers are $0.691\pm0.044$ offline and $0.359\pm0.126$ learned, the learned
+readout below chance (post hoc).
 
 \textbf{Record the readout, then factorise the two suspects.} The long run
 cannot see the pixel-by-class readout weights; storing the 27 pixel-by-group
@@ -1936,16 +2578,30 @@ more classes remain untested. Row-count does not test the combination of
 features, so a recognition claim needs a task whose per-pixel association
 baseline sits at chance while a readout of pixel pairs solves it. The
 position-invariant task meets both conditions and is not learned
-(Section~\ref{sec:posinv}), so the open case is a task between the two, which the
-preflight verdict can screen for before any simulation.
+(Section~\ref{sec:posinv}), and Section~\ref{sec:recog} is the open case between
+the two: hv4, chosen by registered criteria that the preflight verdict can
+evaluate before any simulation, also meets both and is not learned, the rule
+ending below chance. That leaves two things open. Whether the failure belongs
+to the representation or to the rule: no screened configuration met the
+registered feasibility bar, and the second bar lay above the representation's
+own linear ceiling, so a representation that clears the bar has to come before
+any further training study on these tasks. And whether the geometric account of
+the below-chance result (the pixel that a horizontal and a vertical line share)
+is right, which needs the pixel$\rightarrow$motor and reservoir$\rightarrow$motor
+weights by class over training, or the reservoir-only architecture, which was
+screened but not run.
 
-\textbf{Give the lobe a sparse, selective code.} Our reading of
-Section~\ref{sec:lobe}, not yet tested by manipulation, is that dense,
-near-100\,Hz coding causes the retention failure. The next test lowers
-the background drive well below threshold, lets each token drive a small subset
-strongly, holds the reservoir at a few hertz, and runs the
-silence-after-the-digit diagnostic first, which costs minutes on the batched
-engine.
+\textbf{Make the facilitation trace readable.} The sparse code of
+Section~\ref{sec:sparse} put the key into the facilitation state, and nothing we
+tried reads it out. Two routes follow from our reading of why, neither yet
+tried. One is structured, item-selective recurrence, so that a non-specific input
+reactivates the facilitated population as the synaptic theory requires: a few
+clusters wired more strongly inside than between, with a token's selected input
+neurons projecting into one cluster, or clusters learned by STDP from repeated
+exposure. The other is to read $u$-dependent transmission directly, with a
+readout population that receives only facilitating synapses from the reservoir.
+The distance tests and the GPT-2 memory-token pathway wait for a readable trace,
+because the spike counts they would read carry nothing at the question.
 
 \textbf{Store the key in weights.} Salience-gated STDP, with BrainNet's
 acetylcholine and dopamine gating switching plasticity on at the key, would write
@@ -1963,7 +2619,12 @@ procedure into a claim about capacity.
 Released as part of \texttt{bioneuron} (v1.8), MIT-licensed, requiring only
 PyTorch and NumPy. The task definitions, network, trial loop, routing baseline,
 ceilings, linear bound and credit-isolation mode are in
-\texttt{src/pattern\_battery.py}; the agent layer is \texttt{src/agents.py};
+\texttt{src/pattern\_battery.py}, which also holds the tasks of
+Section~\ref{sec:recog} (\texttt{hv4}, \texttt{adjpair3}, \texttt{adjpair4}) and
+\texttt{linear\_bound\_exact}, an exact linear bound that does not need
+\texttt{scipy} (the LP routine \texttt{linear\_bound} does, and returns $-1$
+without it; the new tasks are tested in \texttt{tests/test\_recog\_tasks.py});
+the agent layer is \texttt{src/agents.py};
 the multi-seed study runner is \texttt{src/run\_pattern\_study.py}, the
 consolidation-rate and isolation sweeps are \texttt{src/run\_lr\_sweep.py}, and
 the agent demonstration is \texttt{src/run\_agent\_demo.py}. Results quoted here
@@ -1972,11 +2633,14 @@ with the paired tests in \texttt{docs/analyze\_controls.py} and
 \texttt{docs/rowcount\_stats.json} (controls), \texttt{docs/paper\_summary.json} (a typed node/edge summary of the
 earlier studies, each number carrying the result file it was read from, generated
 by \texttt{docs/make\_paper\_summary.py}; it predates the structural-plasticity
-study, the 6000-trial run, the association baselines and the passkey study and
-does not cover them),
+study, the 6000-trial run, the association baselines, the passkey study, the
+sparse-code and hv4 studies and the step-0 check, and does not cover
+them),
 \texttt{docs/lr\_sweep*.json} (rate and isolation sweeps),
 \texttt{docs/posinv\_full.json} and \texttt{docs/posinv\_resonly.json}
-(recognition task), \texttt{docs/agent\_demo.json} and
+(position-invariant task; the stored feasibility sweep, whose generating script
+is not in the repository, is \texttt{docs/posinv\_feasibility.json}),
+\texttt{docs/agent\_demo.json} and
 \texttt{docs/task\_comparison.json}. The 6000-trial row-count run of
 Section~\ref{sec:longrun} is in \texttt{docs/rowcount\_long/}
 (with \texttt{make\_report\_figs.py}) and its \textsc{frozen} arm in \texttt{docs/rowcount\_long\_frozen/}; the
@@ -1997,8 +2661,24 @@ the superseded first runs are \texttt{docs/rowcount\_grown.json} and
 of the numbers that changed. The spiking-lobe study of
 Section~\ref{sec:lobe} is \texttt{src/lobe.py} (the reference lobe),
 \texttt{src/lobe\_gpu.py} (the batched engine) and \texttt{src/run\_passkey.py},
-with results under \texttt{docs/passkey/}. Figures are regenerated by the
-\texttt{docs/make\_*.py} scripts.\par\endgroup
+with results under \texttt{docs/passkey/}. The sparse-code study of
+Section~\ref{sec:sparse} (the \texttt{kwta} input code of those three files) is
+\texttt{docs/passkey/sparse/}: the registered \texttt{PLAN.md} and
+\texttt{PLAN\_ADDENDUM.md}, \texttt{REPORT.md}, \texttt{table.md} and
+\texttt{RUNLOG.md}, the f--I curve \texttt{fI\_curve.json}, one directory per
+run with its \texttt{gate.json}, the post hoc rate-matched rerun in
+\texttt{posthoc/}, and \texttt{make\_table.py} and \texttt{make\_figs.py}. The
+hv4 study of Section~\ref{sec:recog} is \texttt{docs/recog/}: the
+registered \texttt{PLAN.md}; \texttt{SCREEN.md}, with its probe
+(\texttt{feasibility.py}), screen (\texttt{screen.py}, \texttt{screen.json}),
+validation against the stored sweep (\texttt{validation.json}) and calibration
+files; \texttt{study/sessions/} (the 24 session files), \texttt{analyze.py} and
+the resulting \texttt{results.json}; and \texttt{REPORT.md}. The step-0 check of
+Section~\ref{sec:limits} is \texttt{docs/step0\_check/} (\texttt{PLAN.md},
+\texttt{REPORT.md}, \texttt{step0\_check.json}, \texttt{TABLES.md} and
+\texttt{check\_step0.py}). Figures are regenerated by the
+\texttt{docs/make\_*.py} scripts and, for the sparse-code and hv4
+studies, by the \texttt{make\_figs.py} scripts in their directories.\par\endgroup
 
 % =====================================================================
 \section{Closing}
@@ -2010,15 +2690,21 @@ routing baseline of $0.32$, so it is not routing. But a fixed per-pixel
 association vote scores $1.000$ there and ten times longer training plateaus at
 $0.68$, so what it learns is perceptron-level association, imperfectly, and not
 the combination of features. Push one step further, to a mapping
-no linear readout can compute, and it fails ---
+no linear readout can compute, and it fails: it stays at chance on the
+$3\times3$ task, and on a $4\times4$ task screened and registered beforehand it
+ends below both controls and below chance in every seed ---
 and the reason is only partly identified. On the routing task the damage at
 the published rate is mis-assigned credit rather than step size, shown by a
 magnitude-matched control. On the nonlinear task that explanation fails:
 isolating credit changes nothing, and what is left is the gap between a
-representation an offline regression can decode and one a local reward-driven
-readout can exploit. The boundary, then, is linear separability, and inside it
-association rather than recognition --- which is a sharper statement than we could make before
-the middle task existed, and a more falsifiable one.
+representation an offline regression decodes, less well than we first reported,
+and one a local reward-driven readout can exploit. We cannot yet separate the
+rule from the representation, because no configuration we screened met the
+feasibility bar we registered. The boundary we observe, then, is linear
+separability, and inside it association rather than recognition --- which is a
+sharper statement than we could make before the middle task existed, and a more
+falsifiable one, though on the nonlinear side it is a statement about this rule
+on a thin representation.
 
 The more useful outcome is the set of checks that produced that answer, because
 each of them overturned something we had already written down. A routing
@@ -2033,7 +2719,15 @@ claim, that growth lowers held-out accuracy in every seed
 probe harness had left the growth cone running during tests
 (Section~\ref{sec:growth}) and may have inflated it. In the corrected reruns it is
 seven of eight seeds, $p_{\text{Holm}}=0.21$, which removed the one significant
-result of that section.
+result of that section. A sixth, that a frozen nearest-class-mean readout of the
+reservoir separates the position-invariant classes at $0.687$, did not survive
+a re-implemented probe ($0.543\pm0.027$ at the same configuration): the script
+behind the stored value is not in the repository, the pixel value beside it
+($0.507$) was a tie broken by round-off and is exactly $0.500$, and the
+feasibility bar of our next experiment (Section~\ref{sec:recog}) had been set on
+the stored scale. That experiment missed its bar on every configuration, and then
+went the wrong way on its registered contrasts: a negative result against bars
+set beforehand, whose cause we know least.
 
 % =====================================================================
 \section*{Code and Data Availability}
@@ -2043,8 +2737,19 @@ All code, raw per-session results and figure scripts are released with the
 except those named below is reproducible from the released result files;
 \texttt{docs/paper\_summary.json} gives a machine-readable index in which each
 value carries the file it was read from, but it predates, and does not cover, the
-structural-plasticity study (reruns and correction included), the 6000-trial run
-and the passkey study. Three numbers of Section~\ref{sec:lobe} are not in a stored
+structural-plasticity study (reruns and correction included), the 6000-trial run,
+the passkey study, the sparse-code and hv4 studies and the step-0 check. The
+numbers of Section~\ref{sec:sparse} are in the \texttt{gate.json} files and
+\texttt{table.md} under \texttt{docs/passkey/sparse/}, those of
+Section~\ref{sec:recog} in \texttt{docs/recog/results.json} (written by
+\texttt{analyze.py} from the 24 session files) and the tables of
+\texttt{docs/recog/SCREEN.md} (generated by \texttt{screen\_tables.py} from the
+JSON files beside them), and those of the step-0 check in
+\texttt{docs/step0\_check/step0\_check.json}. One stored file cannot be
+regenerated: \texttt{docs/posinv\_feasibility.json}, the feasibility sweep of
+Section~\ref{sec:calib}, whose script is not in the repository, so its
+$0.687$ can be neither regenerated nor refuted, only not reproduced by
+the re-implemented probe \texttt{docs/recog/feasibility.py}. Three numbers of Section~\ref{sec:lobe} are not in a stored
 result file or a script that regenerates them. The single-neuron firing rates
 ($25$ and $290$\,Hz) come from a one-off measurement that was not kept. The
 speed-up of about 170 times and the figure of up to 870 extra synapses per episode
@@ -2054,7 +2759,14 @@ are prose statements, in \texttt{docs/passkey/gate\_gpu/REPORT.md},
 \texttt{src/run\_pattern\_study.py} and \texttt{src/run\_lr\_sweep.py}; for the
 6000-trial run and the passkey gate runs they are in the \texttt{provenance}
 field of \texttt{docs/rowcount\_long/aggregate.json} and of each
-\texttt{docs/passkey/*/gate.json}.\par\endgroup
+\texttt{docs/passkey/*/gate.json} (the sparse-code runs, including the post hoc
+rerun, in each \texttt{gate.json} under \texttt{docs/passkey/sparse/}); for the
+hv4 study they are in \texttt{provenance.argv} of
+\texttt{docs/recog/results.json}, and the screen's commands are in
+\texttt{docs/recog/SCREEN.md}. The hv4 sessions ran from a working tree with
+uncommitted, additive changes to \texttt{src/} (every session records the same
+source hash), and the sparse-code runs likewise from an uncommitted working
+tree.\par\endgroup
 
 \section*{Author Contributions}
 J.K.N. designed and implemented the battery, the agent layer and the analyses,
@@ -2079,7 +2791,12 @@ and $34.4$ without it. An earlier version
 of this paper put total compute under 30 core-hours; that figure predates the
 6000-trial run and does not hold for the paper as a whole. The passkey
 study of Section~\ref{sec:lobe} used four CPU workers for its pilot and the first
-gate runs and the laptop GPU for the rest, and is not included in these sums.
+gate runs and the laptop GPU for the rest, and is not included in these sums;
+nor are the sparse-code runs (laptop GPU). The hv4 study of
+Section~\ref{sec:recog} (24 sessions on four CPU workers, 63 minutes elapsed)
+took $4.1$ hours of summed per-session wall time and is not in the figures
+above, which would then come to $42.9$ hours with the discarded run and $38.5$
+without it; its screen and the step-0 check are not counted.
 
 % =====================================================================
 \begin{thebibliography}{00}
