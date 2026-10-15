@@ -10,6 +10,14 @@
   7
  ],
  "chance": 0.3333333333333333,
+ "provenance": {
+  "FROZEN-STRUCTURE": "rowcount_study.json",
+  "GROWN": "rowcount_grown_v2.json",
+  "RANDOM-PLATEAU": "rowcount_random.json",
+  "RANDOM-MEAN": "rowcount_random_mean.json",
+  "GROWN-NO-HOMEO": "rowcount_grown_nohomeo_v2.json"
+ },
+ "note": "GROWN / GROWN-NO-HOMEO are the corrected reruns (v2); the first runs left growth and pruning running during tests (superseded)",
  "endpoint": "accuracy on held-out exemplars, clean, plasticity frozen",
  "arms": {
   "FROZEN-STRUCTURE": {
@@ -64,6 +72,16 @@
     0.38497233390808105
    ],
    "collapse": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "drops": [
     0.0,
     0.0,
     0.0,
@@ -134,6 +152,16 @@
     0.0,
     0.0,
     0.0
+   ],
+   "drops": [
+    0.0,
+    1.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
    ]
   },
   "RANDOM-PLATEAU": {
@@ -188,6 +216,16 @@
     0.17657041549682617
    ],
    "collapse": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "drops": [
     0.0,
     0.0,
     0.0,
@@ -258,6 +296,16 @@
     0.0,
     0.0,
     0.0
+   ],
+   "drops": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
    ]
   },
   "GROWN-NO-HOMEO": {
@@ -320,6 +368,16 @@
     0.0,
     0.0,
     0.0
+   ],
+   "drops": [
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    3.0,
+    2.0,
+    0.0,
+    1.0
    ]
   }
  },

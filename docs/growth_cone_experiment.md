@@ -1,15 +1,46 @@
 # Does grown connectivity beat matched random wiring?
 
+> **Note, 2026-10-14 (read this first).** This is the design note of the study and
+> it has been corrected twice since it was written. The growth arms (GROWN,
+> GROWN-NO-HOMEO) were first run (2026-09-24, files `rowcount_grown.json`,
+> `rowcount_grown_nohomeo.json`) with a probe harness that left the growth cone
+> running during tests; they were rerun on 2026-09-25
+> (`rowcount_grown_v2.json`, `rowcount_grown_nohomeo_v2.json`), and the paper reports
+> the reruns. **`docs/growth_v2_correction.md` is the account of what changed**, with
+> every first-run number beside its corrected value. The results are reported in the
+> paper (section "Turning the Growth Cone On", label `sec:growth`), not here: Section 6
+> below was never filled in and is superseded. Statements below that were true only of
+> the first runs, or that the repair round found unsupported, are marked
+> **[Corrected 2026-10-14]**. Provenance of this note: its file time (2026-09-24
+> 15:29, read before the note was edited on 2026-10-14) falls after the four first
+> runs (result files 14:35 to 15:09) and before the reruns (result files 2026-09-25
+> 00:01 and 00:13). Version control first records the note on 2026-10-01 (commit
+> 308774b, with the data); that committed text is identical to the file as it stood
+> when the 2026-10-14 repair round began, which is the text the file time belongs to.
+> No earlier copy exists, and the text itself shows it was not written before the
+> first runs: it sizes RANDOM-MEAN by the first GROWN run's final synapse count,
+> names `rowcount_grown.json` (the first run) as the raw data, and already records
+> the harness fault and the reruns (in the past tense, although the rerun result
+> files are more than eight hours younger than the file time, so either that box was
+> written in anticipation or the file time is not reliable). So "set in advance"
+> below means at most "before the reruns", and the evidence for even that is a file
+> time.
+
 **Experiment log — structural plasticity on the row-count task**
-Run 2026-09-24. Analysis script: `docs/analyze_structure.py`. Raw data:
-`docs/rowcount_grown.json`, `docs/rowcount_random.json`, `docs/rowcount_study.json`.
+Run 2026-09-24 (first runs) and 2026-09-25 (reruns of the growth arms). Analysis
+script: `docs/analyze_structure.py`. Raw data: `docs/rowcount_grown_v2.json`
+(corrected rerun; the first run `docs/rowcount_grown.json` is superseded),
+`docs/rowcount_random.json`, `docs/rowcount_random_mean.json`,
+`docs/rowcount_study.json`.
 
 ---
 
 ## 1. Why this experiment exists
 
 Every learning result reported for BrainNet so far was produced with structural
-plasticity switched **off** (`seek_interval = 10**9`, i.e. never). The growth
+plasticity switched **off** (`seek_interval = 10**9`, i.e. never **[Corrected
+2026-10-14: almost never; the growth cone still sweeps at step 0, see the paper,
+Limitations, "A wiring off-by-one remains in the core"]**). The growth
 cone — connectivity that is itself an output of activity — is one of the two
 components that make the architecture unusual, and it had never been switched on
 in an evaluated run. A paper claiming the architecture as its contribution while
@@ -36,33 +67,61 @@ the *structure* differs.
 |---|---|---|
 | **FROZEN-STRUCTURE** | fixed at the initial microcircuit | ~2663, constant |
 | **RANDOM-MEAN** | +3868 random synapses added **before** training | ~6531, constant |
-| **RANDOM-PLATEAU** | +5023 random synapses added **before** training | ~7660, constant |
-| **GROWN** | growth cone forms synapses, pruning removes weak ones | rises to a ~7700 plateau |
+| **RANDOM-PLATEAU** | +5023 random synapses *requested*, added **before** training (realised 4961-5023, mean 4997) | ~7660, constant |
+| **GROWN** | growth cone forms synapses, pruning removes weak ones | rises to a ~7700 plateau **[Corrected 2026-10-14: the plateau is the out-degree cap, see below]** |
 | GROWN-NO-HOMEO *(post hoc)* | as GROWN, homeostatic scaling off | churns |
 
 FROZEN-STRUCTURE vs GROWN measures **growth**.
 RANDOM-PLATEAU vs GROWN measures **activity-dependent placement** at matched
 density, which is the claim that actually belongs to the architecture. Only that
-contrast can support it. RANDOM-MEAN is a second point on the density axis. (It
-was sized to GROWN's mean final count, but that count was read after testing, and
-in the first GROWN run the growth cone kept running during testing; against the
-true end-of-training mean it is about 2% too large. It is described here by its
-actual size, not as "mean-matched".) GROWN-NO-HOMEO was designed after seeing the
-data, to test a mechanism, and is reported descriptively.
+contrast can support it. **[Corrected 2026-10-14: it is a necessary contrast, not a
+sufficient one. See "What the arms do not hold fixed" below; the paper says the
+contrast is not a test of placement alone.]** RANDOM-MEAN is a second point on the
+density axis. (It was sized to GROWN's mean final count, but that count was read
+after testing, and in the first GROWN run the growth cone kept running during
+testing. **[Corrected 2026-10-14:** against the first run's end-of-training mean
+(6418, read from the last training-batch trace) it was about 2% too large; against
+the corrected rerun's end-of-training mean (7370) it is about 11% too small (6531
+against 7370). It is described by its actual size, not as "mean-matched".**]**)
+GROWN-NO-HOMEO was designed after seeing the data, to test a mechanism, and is
+reported descriptively.
 
 **The matching.** RANDOM-PLATEAU draws uniformly from the currently unconnected
 (pre, post) pairs and assigns each new synapse a weight drawn uniformly from
 0.035 to 0.1 — the range the growth cone itself produces, since it initialises
 `w = corr * 0.1` and only forms a synapse when `corr > 0.35`. The same
 per-neuron capacity limits apply (at most 50 outgoing, 100 incoming), so the
-degree distribution stays in the same regime.
+degree distribution stays in the same regime. **[Corrected 2026-10-14:** the limits
+are not applied the same way. The random arms enforce them per added synapse; the
+growth cone reads the counts once per sweep and then adds every candidate, so its
+peaks overshoot the cap by 0.4-1.1% (29-83 synapses). The requested +5023 is not
+what was placed: 4961-5023 per seed (mean 4997), because in six of eight seeds
+placement stopped when every neuron was at the outgoing cap.**]**
 
-**One asymmetry, stated rather than hidden.** RANDOM-PLATEAU holds its full
-synapse budget from trial 1; GROWN accumulates its budget over training. That
-gives the random control *more* wiring for *more* of the run, so it biases
-against the growth claim. This is deliberate — a conservative control is worth
-more than a flattering one — but it means a GROWN **loss** would be weaker
-evidence than a GROWN win.
+**What the arms do not hold fixed. [Added 2026-10-14, replacing "One asymmetry".]**
+GROWN and the random arms differ in more than placement, and the differences were
+not controlled:
+
+1. **Pruning.** Only GROWN prunes (a random synapse that decays below 0.005 stays in
+   the count).
+2. **Timing.** The random arms hold their full budget from trial 1; GROWN
+   accumulates it (about 5200 synapses after the first 50 trials, a near-full budget
+   by trial 350). The earlier version of this note called that a conservative bias
+   against the growth claim; that was **not supported**. On the study's own density
+   data (RANDOM-PLATEAU, 7660 synapses, sits 0.090 below FROZEN, 2663 synapses) an
+   early full budget could as easily hurt the control, so the direction is unknown and
+   no claim is made about it.
+3. **Pairs and weights.** Random pairs are uniform over all unconnected pairs, with
+   weights uniform on [0.035, 0.1]; growth connects pairs that fired together, at
+   0.1 x correlation. About 7% of RANDOM-PLATEAU's additions end on the sensory
+   pixels and about 20% join motor neurons to motor neurons, pathways the frozen
+   wiring does not contain (the pathway mix of the grown synapses was not measured).
+4. **The cap.** For each neuron the initial wiring leaves room up to max(50, its
+   initial out-degree); the sensory pixels start above 50 and so are never a
+   presynaptic partner in any arm. The capacity is 7645-7680 synapses by seed (mean
+   7666). RANDOM-PLATEAU fills it in six seeds; every GROWN peak is 0.4-1.1% above
+   it. The "~7700 plateau" of GROWN is therefore the cap, "matched density" means
+   "both at the cap", and no arm tests density above it.
 
 ---
 
@@ -141,10 +200,16 @@ anywhere.**
 from a 500-step history window are cross-correlated across all pairs; wherever
 `corr > 0.35`, no synapse exists, and neither capacity limit is hit, a synapse
 forms with `w = corr * 0.1`. Every 200 steps (100 ms) synapses that have decayed
-below `w = 0.005` are pruned. Growth runs from the first warmup step, so by the
-first test block (trial 0) the grown network already differs from the others.
-Over the 600 training trials plus warmup that is about 2890 growth sweeps and
-720 pruning passes. The random arms place their extra synapses once, before
+below `w = 0.005` are pruned. Growth runs from the first warmup step.
+**[Corrected 2026-10-14:** the sentence that stood here, "so by the first test block
+(trial 0) the grown network already differs from the others", describes the first run
+only. In the corrected reruns the trial-0 test block of GROWN, and of GROWN-NO-HOMEO,
+is identical to FROZEN's in all eight seeds (the same 18 scores per seed), so the
+growth cone had not changed the network's answers by then; the first run differed at
+trial 0 because its probes ran the growth cone. The result files do not record the
+synapse count after warmup, so whether any synapse formed during warmup is not known
+from them.**]** Over the 600 training trials plus warmup that is about 2890 growth
+sweeps and 720 pruning passes. The random arms place their extra synapses once, before
 warmup, and have **neither growth nor pruning** afterwards — so a random synapse
 that decays towards zero stays in the count, where a grown one would be pruned.
 
@@ -159,12 +224,25 @@ the consolidation rate, STDP amplitudes, inhibitory STDP and homeostasis are all
 set to zero, **the growth cone and pruning are suspended**, dopamine is pinned to
 baseline, and the eligibility trace is cleared afterwards — so probe activity can
 neither change the network while it is being measured nor be consolidated later
-by the next trial's reward.
+by the next trial's reward. **[Corrected 2026-10-14: that is the intent, not the
+whole truth.** The probes still run the live network. The spike-history buffer (500
+steps, which the growth cone reads), the STDP traces and the firing-rate average
+keep probe activity; the step counter that schedules homeostasis (every 500 steps)
+and growth sweeps (every 50) advances during probes, so the probe schedule changes
+when those passes fall in training; every probe step draws from the global noise
+stream that training uses; and these runs predate the deep-copy test blocks
+(`block_mode='balanced'`, added 2026-10-02), so all tests are live-network probes. The
+size of these effects was not measured.**]**
 
 > **Correction.** In the first run of the GROWN and GROWN-NO-HOMEO arms the probe
 > harness froze the weight rules but *not* the growth cone, so structure kept
 > changing during testing — by up to +757 synapses in a collapsed seed. About a
-> quarter of all simulated steps are probe steps. The harness now suspends growth
+> quarter of all simulated steps are probe steps **[derived 2026-10-14: 24.8%. Per
+> seed, 600 training trials of 240 steps (60 stimulus, 60 response, 120
+> consolidation) = 144000 steps, plus 300 warm-up steps; 396 probes of 120 steps (60
+> stimulus, 60 response) = 47520 steps, the 396 being 6 test blocks of 36 (18
+> held-out, 18 novel) plus the final sweep of 18 exemplars presented 10 times;
+> 47520 / 191820]**. The harness now suspends growth
 > and pruning too, and both growth arms were rerun. The frozen and random arms
 > have no structural plasticity at any time, so the fix changes nothing for them.
 
@@ -182,7 +260,12 @@ is a sample, not a pass over the held-out set: the class mix varies from block
 to block and one seed's score moves in steps of 1/18 = 0.056. The probe stream
 has its own random generator, so every arm sees the same 18 draws for a given
 seed and the comparison stays paired. This is the number every comparison below
-is run on, and it was fixed as the endpoint before the run.
+is run on, and it was set as the endpoint in this note. **[Corrected 2026-10-14: "before
+the run" is not shown. The note's file time follows the four first runs and precedes
+the reruns; no earlier copy exists, and the text shows parts of it were written after
+the first GROWN run (see the note at the top). Each score is a fraction of 18 probes, so its
+sampling noise (binomial SD about 0.11 if the draws were independent) is as large as
+the between-seed SDs.**]**
 
 ### Secondary
 
@@ -272,10 +355,23 @@ primary endpoint, controlling the family-wise error rate.
 
 **Cohen's dz** — mean paired difference divided by its standard deviation.
 
-**Bootstrap 95% CI** — 20000 resamples of the per-seed differences.
+**Bootstrap 95% CI** — 20000 resamples of the per-seed differences. **[Added
+2026-10-14: a percentile bootstrap of eight differences covers about 88% on normal
+data, so these intervals are descriptive and should not be read as tests. The three
+intervals the paper quotes equal the exact percentile intervals over all 8^8
+resamples to three decimals; the NO-HOMEO minus GROWN interval does not always, see
+`docs/growth_v2_correction.md`.]**
 
 ---
 
 ## 6. Results
 
-*(pending — filled from `structure_stats.json` once all three arms complete)*
+**Superseded, 2026-10-14.** This section was a placeholder ("pending — filled from
+`structure_stats.json` once all three arms complete") and was never filled in. The
+results are reported in the paper, section "Turning the Growth Cone On"
+(`docs/bioneuron_pattern_arxiv.tex`, label `sec:growth`), computed from
+`docs/structure_stats.json` and checked by `docs/verify_growth_numbers.py`; the
+first-run numbers and their corrected values are in `docs/growth_v2_correction.md`.
+The headline, from the corrected reruns: GROWN 0.590 +- 0.133 against FROZEN-STRUCTURE
+0.729 +- 0.055 held-out accuracy (seven of eight seeds lower, p_Holm = 0.21); GROWN
+against RANDOM-PLATEAU 0.049 lower, no detectable difference (p_Holm = 0.22).

@@ -69,14 +69,21 @@ types wired by the canonical cortical microcircuit; short-term plasticity is the
 synaptic basis of working memory; and a neurochemical layer gates plasticity through five
 modulatory axes. Connectivity is itself an output of activity: a growth cone
 forms synapses between correlated neurons and prunes weak ones. We evaluate that
-component rather than only describing it, and it does not survive the test: with
-the growth cone on, held-out accuracy at 600 trials falls from
-$0.73\pm0.06$ to $0.56\pm0.12$ while synapses rise from ${\sim}2660$ to ${\sim}7700$, and two of
-eight seeds lose most of their connectivity to a late pruning collapse, which
-disabling homeostatic scaling makes more frequent rather than less. No mechanism in
+component rather than only describing it, and find no demonstrated benefit from
+it: with
+the growth cone on, held-out accuracy at 600 trials is $0.59\pm0.13$ against
+$0.73\pm0.06$ with the structure frozen (seven of eight seeds lower, but
+$p_{\text{Holm}}=0.21$, so not distinguishable from no effect at eight seeds)
+while synapses rise from ${\sim}2660$ to ${\sim}7400$; against randomly placed
+synapses at nearly the same count ($7660$ against $7370$) we find no detectable
+difference (a weak null at eight seeds), one seed of eight loses more than a
+third of its
+connectivity late in training, and disabling homeostatic scaling makes such
+losses more frequent rather than less. No mechanism in
 this system is new to neuroscience; what the package contributes is that they
-run together, in one small dependency-light implementation, with structure and
-chemistry in the loop, and that no weight inside BrainNet is trained by backpropagation.
+run together, in one small dependency-light implementation that includes
+plastic connectivity (for which the one test here finds no benefit) and a
+neurochemical layer, and that no weight inside BrainNet is trained by backpropagation.
 The second half of this paper asks what such a substrate actually learns, and
 answers it with a protocol rather than a demonstration. We give an operational
 criterion for when a classification task is solvable by \emph{routing} --- every
@@ -106,11 +113,15 @@ nonlinearity it stays at chance in both architectures, even though a frozen
 nearest-class-mean readout of the reservoir separates the classes at $0.687$
 against exactly $0.507$ for any linear map of the pixels. The boundary is
 therefore linear separability, and inside it association rather than
-recognition. Along the way we correct four claims of our own: that bounded
+recognition. Along the way we correct five claims of our own: that bounded
 overlap makes a recognition task, that the published consolidation rate is too
 large (mostly an artefact of our own presentation window), that credit
-mis-assignment explains the nonlinear failure (it does not), and that row-count
-requires combining individually uninformative pixels (it does not). In a separate
+mis-assignment explains the nonlinear failure (it does not), that row-count
+requires combining individually uninformative pixels (it does not), and that
+growth lowers held-out accuracy in every seed ($p_{\text{Holm}}=0.023$; a fault in our
+probe harness, which left the growth cone running during tests, may have
+inflated it, and in the corrected reruns it is seven of eight seeds,
+$p_{\text{Holm}}=0.21$). In a separate
 test, a fixed-weight BrainNet reservoir used as the external memory of a frozen
 GPT-2 takes a passkey in but cannot hold it: given 500\,ms per token the key is
 decodable while the digit is presented at up to $1.00$ ($0.995$ for the frozen
@@ -139,8 +150,9 @@ assumptions at once. Every unit is a spiking neuron with biophysical dynamics,
 every weight change is driven by local spike timing and broadcast chemical
 signals, and the connectivity itself is grown and pruned by activity rather than
 fixed in advance. That last component is the one most easily asserted and least
-often measured, so Section~\ref{sec:growth} measures it, against a control that
-holds the synapse count fixed.
+often measured, so Section~\ref{sec:growth} measures it, against random wiring
+at a matched synapse count --- a control that, as that section lists, differs
+from growth in other ways as well.
 
 The architecture is the substance of the contribution, and
 Section~\ref{sec:architecture} sets it out in full. We want to be exact about
@@ -155,18 +167,23 @@ two-compartment active dendrite~\cite{poirazi2003,larkum2013}. Detailed
 simulators have long offered such components individually. What this system puts
 together is the combination: these mechanisms running simultaneously in one
 compact implementation that depends only on PyTorch and NumPy, with two
-additions that are usually absent --- connectivity that is itself plastic, in a
-constructive reading of the cell-assembly hypothesis~\cite{hebb1949}, and a
-neurochemical layer that gates plasticity rather than merely scaling it --- and
-with no backpropagation anywhere in the system.
+additions that are usually absent. The package contains both: connectivity that
+is itself plastic, in a constructive reading of the cell-assembly
+hypothesis~\cite{hebb1949} (Section~\ref{sec:growth} finds no benefit from it on
+the one task where we tested it), and a neurochemical layer that gates
+plasticity rather than merely scaling it. There is no backpropagation anywhere
+in the system.
 
 An earlier preliminary report~\cite{bioneuron2025} described the system and
 demonstrated named phenomena from single runs. This paper supersedes those
 demonstrations. Once we tried to state precisely what one of them had shown, the
 harder problem turned out to be deciding what would count as success at all ---
-and, four times, a claim we had already written down did not survive that
-standard. The evaluation half of the paper is therefore organised around a
-protocol, not a scoreboard:
+and, five times, a claim we had already written down did not survive checking
+(the fifth: that growth lowers held-out accuracy in every seed, a result that a
+fault in our own probe harness may have inflated and that the corrected
+reruns weaken to seven of eight seeds, $p_{\text{Holm}}=0.21$;
+Section~\ref{sec:growth}). The evaluation half of the paper is therefore
+organised around a protocol, not a scoreboard:
 
 \emph{What must a task have before success on it counts as recognition?}
 Section~\ref{sec:routing} answers with a measurable criterion and shows that two
@@ -948,89 +965,223 @@ a contribution that has been shown to work, so this section switches it on.
 The question has to be posed carefully. Growth adds synapses, and a network with
 more synapses may classify better for reasons that have nothing to do with where
 the growth cone put them. The claim belonging to the architecture is not
-\emph{growth helps} but \emph{activity-dependent placement helps}, and only a
-control that holds the synapse count fixed can separate the two.
+\emph{growth helps} but \emph{activity-dependent placement helps}, and a
+control that matches the synapse count is the minimum needed to separate the
+two. The control used here matches the count but, as the Design subsection
+lists, not everything else.
 
 \subsection{Design}
 Four arms, all on the row-count task of Section~\ref{sec:rowcount}, all with
-identical reward-modulated weight learning ($\eta=0.005$, 600 trials), differing
-only in how connectivity is determined, and paired across eight seeds so that a
-seed fixes the initial network, the training stream and the probe stream:
+identical reward-modulated weight learning ($\eta=0.005$, 600 trials), paired
+across eight seeds so that a seed fixes the initial network, the training
+stream and the probe stream. The arms differ in how connectivity is determined
+and, as set out below, in more than that:
 
 \begin{itemize}\itemsep2pt
 \item \textsc{frozen-structure} --- the arm used everywhere else in this paper;
       2596--2701 synapses depending on seed (mean 2663), fixed.
-\item \textsc{grown} --- the growth cone forms a synapse between any pair whose
-      z-scored spike trains correlate above $0.35$, at $w=0.1\,\mathrm{corr}$,
+\item \textsc{grown} --- the growth cone forms a synapse between any unconnected
+      pair, under the degree caps, whose z-scored spike trains correlate above
+      $0.35$, at $w=0.1\,\mathrm{corr}$,
       swept every 50 steps (25\,ms); synapses below $w=0.005$ are pruned every
       200 steps.
-\item \textsc{random-plateau} --- $5023$ extra synapses placed uniformly at
-      random \emph{before} training, weights drawn from $[0.035,0.1]$, the range
-      the growth cone itself produces, under the same per-neuron degree caps.
-\item \textsc{random-mean} --- the same construction with $3868$ extra synapses,
-      giving a second point on the density axis.
+\item \textsc{random-plateau} --- $5023$ extra synapses \emph{requested}, placed
+      uniformly at random \emph{before} training, weights drawn from
+      $[0.035,0.1]$, the range the growth cone itself produces, under per-neuron
+      degree caps (at most 50 outgoing and 100 incoming synapses). The count
+      realised is $4961$--$5023$ (mean $4997$): two seeds receive all $5023$ and,
+      in the other six, placement stops because every neuron is at the outgoing cap.
+\item \textsc{random-mean} --- the same construction with $3868$ extra synapses
+      (all placed, in every seed), giving a second point on the density axis.
 \end{itemize}
 
-The random arms hold their full budget from trial 1 whereas \textsc{grown}
-accumulates it, which favours the controls; we prefer a conservative control to
-a flattering one.
+\textbf{What the arms do not hold fixed.} \textsc{grown} and the random arms
+differ in more than placement, and we did not control the rest.
+(i)~Only \textsc{grown} prunes. The random arms neither grow nor prune, so a
+random synapse whose weight decays below the pruning threshold stays in the
+count, where a grown or original synapse would be removed. (ii)~The random arms
+hold their full budget from the first trial, whereas \textsc{grown} accumulates
+it: about $5200$ synapses after the first 50 trials and a near-full budget by
+trial 350. We do not know in which direction (i) and (ii) bias the comparison
+and make no claim about it. (iii)~The random arms draw pairs uniformly over all
+unconnected pairs, with uniform initial weights; the growth cone connects only
+neurons that fired together in its history window, at weights proportional to
+the correlation. About $7\%$ of the \textsc{random-plateau} additions end on
+the sensory pixels, which receive no synapse in the frozen wiring, and about
+$20\%$ connect motor neurons to motor neurons, which the frozen wiring does not
+do either; we did not measure the pathway mix of the grown synapses.
+(iv)~Both arms are bound by the same outgoing cap, which sets their density. For
+each neuron the initial wiring leaves room up to the larger of 50 and its initial
+out-degree (the sensory pixels start above 50, so no arm can add a synapse from
+one), a capacity of $7645$--$7680$ synapses by seed (mean $7666$).
+\textsc{random-plateau} fills it in six seeds. The grown counts level off at it:
+every seed's peak lies $0.4$--$1.1\%$ above it, because the growth cone reads the
+cap once per sweep and can overshoot. The ${\sim}7700$ plateau of \textsc{grown}
+is therefore the cap, not a density the growth cone settled at; ``matched
+density'' means that both arms are at the cap; and no arm tests density above it.
 
-\subsection{Growth makes the network worse}
-It is not close, and it is unanimous. \textsc{grown} reaches
-$0.562\pm0.124$ on held-out exemplars against $0.729\pm0.055$ for
-\textsc{frozen-structure}: a paired difference of $-0.167$
-(bootstrap 95\% CI $[-0.271,-0.076]$), with \emph{all eight} seeds favouring the
-frozen network, $p=0.0078$ by the exact sign-flip test --- the smallest value
-attainable at eight paired seeds --- and $d_z=-1.10$. Breadth falls with it:
-$10.1\pm3.1$ of 18 held-out exemplars solved against $13.0\pm3.1$. The
-between-seed SD more than doubles, so the growth cone also makes outcomes less
-reliable, not merely worse on average.
+\textbf{What ``pre-specified'' means here.} The endpoint (held-out accuracy at
+trial 600) and the family of three Holm-corrected contrasts --- \textsc{grown}
+against \textsc{frozen-structure}, \textsc{grown} against \textsc{random-plateau},
+\textsc{random-plateau} against \textsc{frozen-structure} --- are set down in a
+design note, \texttt{docs/growth\_cone\_experiment.md}. The note is not a
+registration. Version control first records it on 2026-10-01, together with the
+data, and no earlier copy exists. Its file time (2026-09-24, 15:29) falls after
+the four first runs (result files written 14:35 to 15:09) and before the corrected
+reruns (2026-09-25, 00:01 and 00:13), but a file time is weak evidence, and the
+text shows that parts of it were written after the first \textsc{grown} run: it
+sizes \textsc{random-mean} by that run's final synapse count and already records
+the harness fault and the reruns. We therefore cannot show that the endpoint and
+the contrasts predate any result. ``Pre-specified'' in this section means only
+that they stand in the note, which we take from its file time to have been fixed
+before the reruns, not before any data had been seen. The no-homeostasis arm was
+designed after seeing the first runs and lies outside the family.
 
-The deficit is late. At every intermediate test block, trials 120 to 480, the
-grown and frozen networks are within $0.07$ of each other with no consistent
-direction (two to four of eight seeds favour growth at each block); the whole
-gap opens in the final 120 trials. A run stopped at trial 480 would have found
-no effect. A single-seed probe we ran before the study, at 100 trials, had
-suggested the opposite ($0.67$ with growth against $0.33$ without); across eight
-seeds at trial 120 it does not replicate ($0.49$ against $0.51$). The 600-trial
-endpoint was fixed in advance to match Section~\ref{sec:rowcount}, but the result
+Tests should not change what they measure, and ours only partly achieve that.
+During every test block and the final exemplar sweep the consolidation rate,
+STDP amplitudes, inhibitory STDP, homeostasis and, in the growth arms, the
+growth cone and pruning are set to zero or suspended, dopamine is pinned to
+baseline, and the eligibility trace is cleared afterwards. The probes still run
+the live network, and probe activity reaches later training by four routes. The
+spike-history buffer, the STDP traces and the firing-rate average keep it. The
+step counter that schedules homeostatic scaling and growth sweeps advances
+during probes, so the probe schedule changes when those passes fall in training.
+Every probe step draws from the same global noise stream as training. And these
+runs predate the deep-copy test blocks used for the 6000-trial run of
+Section~\ref{sec:longrun}, so every test is a live-network probe of this kind.
+We have not measured how much any of this matters (Section~\ref{sec:limits}).
+
+\textbf{Correction to the first runs.} The first runs of the growth arms
+(\textsc{grown}, and \textsc{grown} without homeostasis below) used a probe
+harness that froze the weight rules during tests but not the growth cone or
+pruning, so structure kept changing while it was being measured: by up to $+757$
+synapses in one seed's final probes, in a design where about a quarter of all
+simulated steps are probe steps ($24.8\%$: per seed, $396$ probes of $120$ steps
+against $600$ training trials of $240$ steps and a $300$-step warm-up). We fixed the harness and reran both arms on the
+same eight seeds. Every growth number in this paper is from the reruns; the
+first runs are kept in \texttt{docs/} as superseded files. The
+\textsc{frozen-structure} and random arms have no structural plasticity and are
+unchanged. The correction is not cosmetic. It moves \textsc{grown} against
+\textsc{frozen-structure} from $-0.167$ in all eight seeds
+($p_{\text{Holm}}=0.023$) to $-0.139$ in seven of eight
+($p_{\text{Holm}}=0.21$), so the one contrast of this section that had reached
+significance does not survive. The reruns differ from the first runs in the fix
+and in the random trajectories that the fix produces, and they are a single
+replicate, so the shift cannot be assigned to the fault alone: the fault may
+have inflated the first result, and that is as far as we can go. Two seeds of
+the first runs kept about a third of their peak connectivity; one seed of the
+reruns keeps $64\%$ of it.
+
+\textbf{Measurement noise.} Each held-out accuracy is the fraction correct over
+18 probes drawn with replacement from the held-out exemplars, so one score moves
+in steps of $1/18=0.056$ and, if the probes were independent draws, would have a
+binomial SD of $0.11$--$0.12$ at accuracies of $0.6$--$0.7$. That is the size of
+the between-seed SDs compared below ($0.055$--$0.133$). The frozen arm's SD is
+smaller than the binomial figure, so the probes are not independent draws, and
+we cannot separate probe noise from seed-to-seed variation in these data. The
+probe draws are shared by the arms within a seed, which removes variation in
+which exemplars are drawn but not in how each network answers them. The effect
+sizes, the power figures and every statement below that two arms are not
+detectably different rest on scores with this noise.
+
+\subsection{No demonstrated benefit from growth, and a possible deficit}
+\textsc{grown} reaches $0.590\pm0.133$ on held-out exemplars against
+$0.729\pm0.055$ for \textsc{frozen-structure}: a paired difference of $-0.139$
+(bootstrap 95\% CI $[-0.243,-0.035]$, $d_z=-0.87$), with seven of eight seeds
+favouring the frozen network. The exact sign-flip test gives $p=0.070$
+uncorrected and $p_{\text{Holm}}=0.21$ across the three contrasts of the
+design note, so at eight seeds the deficit cannot be told from zero, although the
+point estimate is large; the bootstrap interval excludes zero, but percentile
+intervals at eight seeds are too narrow (about $88\%$ coverage in a simulation
+of ours on normal data), so this interval, and every other bootstrap interval in
+this section, should not be read as a test. Seed~2 runs the other way ($0.833$
+against $0.722$), the only seed in which growth beats frozen structure.
+Breadth is lower too: $11.5\pm1.8$ of 18 held-out exemplars solved against
+$13.0\pm3.1$. The between-seed SD is $0.133$, against $0.055$ for frozen
+structure and $0.084$--$0.096$ for the random arms; with eight seeds we do not
+read that as an effect on reliability.
+
+The deficit appears late, if single blocks are to be trusted. At every
+intermediate test block, trials 120 to 480, the grown and frozen networks are
+within $0.05$ of each other with no consistent direction (two to five of eight
+seeds favour growth at each block; at trial 120 the means are $0.53$ for
+\textsc{grown} and $0.51$ for \textsc{frozen-structure}). The difference is
+$-0.03$ at trial 480 and
+$-0.14$ at trial 600. A run stopped at trial 480 would have found a difference
+of $-0.03$. The plateau-matched random arm, which has no structural plasticity,
+also falls over those last 120 trials ($0.694\to0.639$), so the timing is not by
+itself evidence about growth, and this reading of single 18-probe blocks is post
+hoc and untested. The 600-trial
+endpoint was chosen to match Section~\ref{sec:rowcount}, but the result
 depends on it, and we do not know whether a longer run would widen the gap or
 close it. The \textsc{learn} arm of the 6000-trial row-count run, which has the
 same fixed structure as \textsc{frozen-structure}, peaks near trial 800 and
 plateaus lower (Section~\ref{sec:longrun}), so the $0.729$ at trial 600 is near
 an early peak, and the comparison has not been repeated at 6000 trials.
 
-\subsection{Placement neither rescues it nor explains it}
-Table~\ref{tab:growth} gives all four arms. The decisive contrast holds synapse
-count fixed: at matched density \textsc{random-plateau} reaches
-$0.639\pm0.084$ against $0.562\pm0.124$ for \textsc{grown}, a difference of
-$-0.076$ (95\% CI $[-0.160,+0.014]$, $p_{\text{Holm}}=0.19$). Five seeds favour
-the random wiring, one favours the grown, two tie. We cannot distinguish the two,
-and in particular find no evidence that choosing synapses by correlated activity
-is better than choosing them by chance.
+\subsection{Placement: no detectable difference from random wiring}
+Table~\ref{tab:growth} gives all four arms. The contrast built to isolate
+placement compares \textsc{grown} with random wiring at nearly the same final
+synapse count ($7660$ synapses against $7370$ on average for \textsc{grown},
+whose mean is pulled down by one seed): \textsc{random-plateau}
+reaches $0.639\pm0.084$ against $0.590\pm0.133$ for \textsc{grown}, a difference of
+$-0.049$ (95\% CI $[-0.104,+0.007]$, percentile bootstrap with the caveat above,
+$p_{\text{Holm}}=0.22$). Four seeds favour
+the random wiring, two favour the grown, two tie. We find no detectable
+difference between the two, and in particular no evidence that choosing synapses
+by correlated activity is better than choosing them by chance; at eight seeds
+this is a weak null (Section~\ref{sec:limits}). The contrast holds fixed the
+weight rule, the seed's initial network, the training and probe streams, the
+degree caps and, approximately, the final synapse count. It does not hold fixed
+the four things listed in the Design subsection --- pruning, when the synapses
+exist, which pairs and weights they get, and the shared cap --- so it compares
+the growth cone as shipped with the random wiring built here, and is not a test
+of placement alone.
 
-Density alone has a cost, but a small one that this sample cannot pin down.
-\textsc{random-plateau} sits $0.090$ below \textsc{frozen-structure} (six seeds
-lower, one tied, one higher; $p_{\text{Holm}}=0.19$), while \textsc{random-mean},
-with $6531$ synapses, is indistinguishable from it ($-0.014$, $p=0.81$). If there
-is a threshold, it lies between roughly $6500$ and $7700$ synapses, and eight
-seeds do not establish that it exists.
+Adding random synapses has a cost in these data, which we cannot attribute to
+density alone. \textsc{random-plateau} sits $0.090$ below
+\textsc{frozen-structure} (95\% CI $[-0.160,-0.014]$, same caveat; six seeds lower, one
+tied, one higher; $p_{\text{Holm}}=0.21$), about two thirds of the
+\textsc{grown} deficit, while \textsc{random-mean}, with $6531$ synapses, is not
+detectably different from it on this endpoint ($-0.014$, $p=0.81$). On the finer
+per-exemplar sweep (each held-out exemplar presented ten times; secondary, post
+hoc, uncorrected) the three fixed-structure arms order with the number of added
+synapses: $0.713$ for \textsc{frozen-structure}, $0.673$ for
+\textsc{random-mean} and $0.633$ for \textsc{random-plateau}, each step lower in
+seven of eight seeds ($p=0.125$, $0.039$, $0.016$ for \textsc{random-mean}
+against frozen, \textsc{random-plateau} against \textsc{random-mean}, and
+\textsc{random-plateau} against frozen). That looks like a graded cost rather
+than a threshold, and the random arms differ from frozen structure in more than
+the count: about $27\%$ of the \textsc{random-plateau} additions join pathways
+that the frozen wiring does not contain (Design). \textsc{grown}, which ends
+between the two at $7370$ synapses on average, is $0.125$ below
+\textsc{random-mean} (outside the family, so descriptive: $p=0.11$, five seeds
+lower, two higher, one tied), though that comparison is not matched for density.
+The cap ends the density axis at about $7700$ synapses, so we cannot say what
+happens above it.
 
-What remains is the collapse. Setting aside the two seeds that lost their
-connectivity --- a restriction chosen after seeing the data, so descriptive only
---- the six stable grown networks reach $0.620$ against $0.648$ for random wiring
-on the same seeds at essentially the same density ($7717$ against $7666$
-synapses): a difference of $-0.028$, $p=0.75$, with per-seed differences on both
-sides of zero. On those seeds the grown network behaves like a random one of the
-same size. The growth cone's deficit against frozen structure is therefore
-better described as \emph{added density plus an instability}, not as poor
-placement, and not as good placement either.
+Seed~1 is the one grown network that lost synapses (below). Setting it aside ---
+a restriction chosen after seeing the data, so descriptive only --- the other
+seven reach $0.611$ against $0.643$ for random wiring on the same seeds at
+essentially the same density ($7714$ against $7659$ synapses): a difference of
+$-0.032$ (exact sign-flip test on the seven pairs, $p=0.44$), and sit $0.119$
+below frozen structure on those seeds (six lower, one higher). Seed~1 therefore
+accounts for part of the gap to random wiring ($-0.049$ with all eight seeds,
+$-0.032$ without it) but not for the deficit against frozen structure
+($-0.139$ with all eight, $-0.119$ without). The point estimates order the three
+structures from best to worst as frozen, plateau-matched random, grown, with the
+grown--random gap the smallest and of mixed sign across seeds, and none of the
+three pairwise contrasts survives correction. The data are compatible with the
+added synapses, built as they were here, accounting for most of the deficit and
+with placement adding a little to it; eight seeds cannot tell these apart.
 
 \begin{table}[!t]
 \caption{Structure condition vs held-out accuracy on row-count. Eight paired
-seeds per arm, identical weight learning ($\eta=0.005$, 600 trials). Synapse
-counts are final. ``Collapse'' counts seeds whose final synapse count fell below
-60\% of their own peak; only structural plasticity can produce one.}
+seeds per arm, identical weight learning ($\eta=0.005$, 600 trials). Both
+\textsc{grown} rows are the corrected reruns (see the correction in the Design
+subsection). Synapse counts are final, read at the end of training. ``Collapse''
+counts seeds whose final synapse count fell below 60\% of their own peak; only
+structural plasticity can produce one.}
 \label{tab:growth}
 \centering\footnotesize
 \setlength{\tabcolsep}{3.5pt}
@@ -1041,18 +1192,20 @@ Arm & Held-out acc. & Exemplars/18 & Synapses & Collapse\\
 \textsc{frozen-structure} & $0.729\pm0.055$ & $13.0\pm3.1$ & 2663 & 0/8\\
 \textsc{random-mean}      & $0.715\pm0.096$ & $12.5\pm1.8$ & 6531 & 0/8\\
 \textsc{random-plateau}   & $0.639\pm0.084$ & $11.6\pm2.0$ & 7660 & 0/8\\
-\textsc{grown}            & $0.562\pm0.124$ & $10.1\pm3.1$ & 6547$^{\dagger}$ & 2/8\\
+\textsc{grown}            & $0.590\pm0.133$ & $11.5\pm1.8$ & 7370$^{\dagger}$ & 0/8\\
 \multicolumn{5}{@{}l@{}}{\emph{Mechanism probe (post hoc, descriptive)}}\\
-\textsc{grown}, no homeo. & $0.375\pm0.180$ & $5.9\pm3.8$ & 5124 & 4/8\\
+\textsc{grown}, no homeo. & $0.340\pm0.251$ & $5.5\pm4.8$ & 3798 & 3/8\\
 \midrule
-\multicolumn{5}{@{}l@{}}{\emph{Pre-specified contrasts (exact sign-flip, Holm, $n=8$)}}\\
-\multicolumn{2}{@{}l}{\textsc{grown} $-$ \textsc{frozen}} & $-0.167$ & \multicolumn{2}{c}{$p_{\text{Holm}}=0.023$}\\
-\multicolumn{2}{@{}l}{\textsc{grown} $-$ \textsc{random-plateau}} & $-0.076$ & \multicolumn{2}{c}{$p_{\text{Holm}}=0.19$}\\
-\multicolumn{2}{@{}l}{\textsc{random-plateau} $-$ \textsc{frozen}} & $-0.090$ & \multicolumn{2}{c}{$p_{\text{Holm}}=0.19$}\\
+\multicolumn{5}{@{}l@{}}{\emph{Contrasts of the design note (exact sign-flip, Holm, $n=8$)}}\\
+\multicolumn{2}{@{}l}{\textsc{grown} $-$ \textsc{frozen}} & $-0.139$ & \multicolumn{2}{c}{$p_{\text{Holm}}=0.21$}\\
+\multicolumn{2}{@{}l}{\textsc{grown} $-$ \textsc{random-plateau}} & $-0.049$ & \multicolumn{2}{c}{$p_{\text{Holm}}=0.22$}\\
+\multicolumn{2}{@{}l}{\textsc{random-plateau} $-$ \textsc{frozen}} & $-0.090$ & \multicolumn{2}{c}{$p_{\text{Holm}}=0.21$}\\
 \bottomrule
 \multicolumn{5}{@{}p{0.95\columnwidth}@{}}{\scriptsize $^{\dagger}$Mean of a
-bimodal distribution: six seeds end near 7700, the two collapsed seeds at 3471
-and 2602. Chance $0.333$; routing baseline $0.32$; logistic ceiling $1.00$.}
+skewed distribution: seven seeds end at 7666--7742, seed~1 at 4961 (64\% of its
+own peak, so not counted as a collapse). The random arms neither grow nor prune;
+their counts are as built (Design). Chance $0.333$; routing baseline
+$0.32$; logistic ceiling $1.00$.}
 \end{tabular}
 \end{table}
 
@@ -1060,74 +1213,106 @@ and 2602. Chance $0.333$; routing baseline $0.32$; logistic ceiling $1.00$.}
 \centering
 \includegraphics[width=\textwidth]{figS1_synapses.png}
 \caption{Synapse count over training for every seed of the two
-structural-plasticity arms on row-count. Trial 0 is the initial wiring, which a
-seed fixes identically in every arm; later points are sampled every 50 trials.
-(a)~With homeostatic scaling, growth plateaus at the density of the
-plateau-matched random control, and two seeds (vermilion) collapse in the final
-batch. (b)~Without it the collapse is not removed but multiplied: counts fall and
-recover throughout, with 16 drops of more than 1000 synapses between samples
-against 2, and four seeds ending below 60\% of their own peak. Dashed lines give
+structural-plasticity arms on row-count (corrected reruns). Trial 0 is the
+initial wiring, which a seed fixes identically in every arm; later points are
+sampled every 50 trials. (a)~With homeostatic scaling, growth levels off at the
+out-degree cap, which is also the density of the plateau-matched random control
+(Design); one seed (seed~1, labelled) loses
+2734 synapses in the final 50 trials and ends at 64\% of its peak, and no seed
+falls below 60\%. (b)~Without homeostatic scaling there are more losses, not
+fewer: counts fall and recover throughout, with 14 drops of more than 1000
+synapses between samples against 1 in panel~(a), and three seeds (vermilion)
+ending below 60\% of their own peak (two more end at 62\%). Dashed lines give
 the fixed densities of the frozen and plateau-matched random arms.}
 \label{fig:synapses}
 \end{figure*}
 
-\subsection{A pruning collapse, and the hypothesis it refuted}
-The synapse trajectories (Fig.~\ref{fig:synapses}a) explain part of the
-variance. All eight seeds plateau
-near $7700$ synapses by trial 300, but two lose most of that in the final batch:
-seed~1 falls $7693\to2714$ and seed~7 $7647\to2351$. These are exactly the two
-worst seeds, both at $0.389$ --- and at trial 480 they had been at $0.67$ and
-$0.89$, the latter tied for the best grown network. The collapse does not
-finish off networks that were failing; it destroys networks that had learned. They share a signature the six stable seeds do not:
-mean synaptic weight $0.074$ and $0.088$ against $0.17$--$0.22$, and in seed~7 a
-population rate of $10.7$\,Hz against the $5$\,Hz homeostatic target.
+\subsection{A late loss of synapses in one seed, and what removing homeostasis does}
+The synapse trajectories (Fig.~\ref{fig:synapses}a) are close to uniform. By
+trial 350 all eight seeds sit between $7570$ and $7730$ synapses, which is the
+out-degree cap of Design, and seven stay there. Seed~1 falls $7695\to4961$ in the final batch, a loss of $2734$ synapses,
+and ends at $64\%$ of its peak; no seed crosses the $60\%$ line, so the collapse
+column of Table~\ref{tab:growth} reads $0/8$. (The $60\%$ line is a descriptive
+cutoff of ours, and seed~1 sits just above it.) The first runs had looked worse:
+two seeds fell to about a third of their peaks, seed~1 from $7693$ to $2714$ and
+seed~7 from $7647$ to $2351$ in the final batch.
 
-That signature suggested an interaction. Growth raises the population rate
+Seed~1 finished at $0.444$, down from $0.667$ at trial 480. That fall is not
+specific to the synapse loss: seeds~4 and~7 lose exactly as much ($0.667\to0.444$
+and $0.722\to0.500$) with synapse counts that do not move. Nor does seed~1 carry
+the signature the first runs suggested: its mean synaptic weight is $0.167$,
+inside the $0.163$--$0.205$ range of the other seven, and its last
+population-rate snapshot is $3.0$\,Hz (its largest, $9.6$\,Hz, came at trial 350).
+Only part of the first runs' loss reappears: seed~1 loses $2734$ synapses in the
+rerun against $4979$ in the first run, and seed~7, which lost $5296$, loses
+none. Whether the
+first-run collapses were produced by the structure that kept growing during
+testing we did not isolate: the rerun differs in the fix and in the random
+trajectories the fix produces, and it is a single replicate, so a milder loss in
+seed~1 and none in seed~7 does not show that the fix removed the effect.
+
+The first runs also suggested an interaction. Growth raises the population rate
 above the homeostatic target; homeostatic scaling shrinks weights
 multiplicatively; the newly grown synapses, initialised near $0.035$--$0.1$
-against a mean of $0.20$, reach the $0.005$ pruning threshold first; mass
+against a mean of about $0.2$, reach the $0.005$ pruning threshold first; mass
 pruning follows. We wrote that explanation down, then tested it by rerunning
-\textsc{grown} with homeostatic scaling disabled on the same eight seeds.
+\textsc{grown} with homeostatic scaling disabled on the same eight seeds. Its
+premise does not hold in the corrected runs: the grown networks average
+$3.2$\,Hz over their 96 population-rate snapshots, with $5$ above the $5$\,Hz
+target against $7$ for \textsc{random-plateau}, which has no growth. And the test
+itself points the other way. Without homeostasis the instability is larger, not
+smaller (Fig.~\ref{fig:synapses}b). Losses of more than 1000 synapses between
+consecutive 50-trial samples rise from 1 across all eight homeostatic runs to 14,
+with seven of eight seeds showing at least one; synapse counts fall and recover
+repeatedly instead of plateauing; three of eight seeds end below 60\% of their
+own peak (two more at $62\%$); the population rate reaches $61.9$ and
+$46.5$\,Hz in two seeds; and held-out accuracy falls to $0.340\pm0.251$ with
+$5.5\pm4.8$ of 18 exemplars solved --- chance on average, with single seeds from
+$0.00$ to $0.78$ --- $0.250$ below \textsc{grown}, six of eight seeds lower
+($p=0.078$). (This probe was designed after seeing the first runs and sits
+outside the family of the design note; we report it descriptively.) Homeostatic
+scaling is therefore not what makes growth unstable: removing it increased the
+churn. That is a statement about this post hoc probe at eight seeds, which has
+no counterpart matched for synapse count or turnover (its counts average $3798$)
+and which also removes a regulator of weights and rates; it is not about the
+route by which any one seed loses its synapses, and one seed still loses
+synapses with homeostasis on.
 
-It is wrong. Without homeostasis the collapse is not removed but multiplied
-(Fig.~\ref{fig:synapses}b).
-Losses of more than 1000 synapses between consecutive 50-trial samples rise from
-2 across all eight homeostatic runs to 16, with every seed showing at least one;
-synapse counts fall and recover repeatedly instead of plateauing; four of eight
-seeds end below 60\% of their own peak; the population rate reaches $61.7$ and
-$65.1$\,Hz in two seeds; and held-out accuracy falls to $0.375\pm0.180$ with
-$5.9\pm3.8$ of 18 exemplars solved --- near chance, and $0.188$ below
-\textsc{grown}, seven of eight seeds lower. (This probe was designed after seeing
-the data and sits outside the pre-specified family; we report it
-descriptively.) Homeostatic scaling was containing the instability, not causing
-it.
-
-What does cause it we have not established. With homeostasis gone, growth,
-pruning and STDP remain, and the STDP rule depresses more than it potentiates
-($A_-=0.012$ against $A_+=0.010$). The traces are consistent with grown synapses
-being depressed below the pruning threshold and then re-formed, cycle after
-cycle, but we have not isolated that and state it as the next hypothesis, not as
-a finding. We record the refuted one because the earlier draft of this section
-stated it as the mechanism.
+What does cause the loss we have not established. With homeostasis gone, growth,
+pruning and reward-modulated consolidation remain. The traces are consistent with
+grown synapses being weakened below the pruning threshold and then re-formed,
+cycle after cycle, but we have not isolated that and state it as the next
+hypothesis, not as a finding. (An earlier draft pointed to the STDP asymmetry,
+$A_-=0.012$ against $A_+=0.010$; with reward learning on, the depressive STDP
+term is computed but never applied, so it cannot be the cause.) We record the
+refuted interaction because an earlier draft of this section stated it as the
+mechanism.
 
 \subsection{What this costs the paper}
 We introduced this system as an architecture whose distinguishing features
 include connectivity grown from activity. On the one task where we have a
-result beyond routing to compare against, that feature is a liability: it lowers
-accuracy on every seed, widens the spread, and in a quarter of runs collapses
-its own connectivity; without the homeostatic scaling that turns out to be
-holding it together, in half. We report it because the alternative is to keep
-claiming a component we had never switched on.
+result beyond routing to compare against, we have no evidence that feature
+helps: it ends
+below frozen structure in seven of eight seeds (mean $-0.139$, not significant
+after correction), is not detectably different from random synapses at nearly the
+same count (a weak comparison, with the confounds listed in Design), and in
+one run of eight loses more than a third of its connectivity in the last 50
+trials; with
+homeostatic scaling switched off (a post hoc probe), three of eight
+runs fall below 60\% of their peak and accuracy is at chance. We report it
+because the alternative is to keep claiming a component we had never switched on.
 
 This is a result about \emph{these defaults on this task}, not a refutation of
 structural plasticity. The correlation threshold, the sweep cadence, the pruning
-threshold and the homeostatic target were all taken as shipped. The probe above
-shows the growth--pruning cycle is unstable in its own right and that
-homeostatic scaling only partly contains it, which points at the structural
-parameters rather than at the idea --- but we have not found a setting that
-works, and until we do that is a conjecture.
-What the experiment does establish is that the growth cone cannot be advertised
-as a contribution until a setting is found in which it earns one.
+threshold, the degree caps and the homeostatic target were all taken as shipped.
+One grown network of eight loses synapses with homeostasis on, and the post hoc
+probe without it churns more. That is suggestive of a growth--pruning cycle that
+is unstable at these defaults, which would point at the structural parameters
+rather than at the idea, but it is a conjecture: the probe has no matched
+counterpart, and we have not found a setting that works.
+What the experiment does show is that we have no evidence for the growth cone as
+a contribution, and it cannot be advertised as one until a setting is found in
+which it earns one.
 
 \section{One Substrate, Many Agents: A Neurosymbolic Procedure}
 \label{sec:agents}
@@ -1294,8 +1479,8 @@ receives none. Lobes now set the correlation threshold to $2.0$. The pilot's lob
 the first CPU gate runs had the bug (take-up at the digit $0.135$ and $0.417$ at
 10 and 50\,ms per token on the CPU, against $0.320$ and $0.755$ on the fixed
 engine); retention was absent either way. The off-by-one remains in the core and
-so in this paper's other experiments, where step 0 is an unstimulated warm-up and
-the effect should be small; it was not measured for the 600-trial studies, and in
+so in this paper's other experiments; we have not measured its effect on the
+600-trial studies (a separate measurement is under way), and in
 the 6000-trial run it added no synapse (Section~\ref{sec:limits}).
 
 \subsection{The key goes in and does not stay}
@@ -1453,21 +1638,29 @@ tests are listed in Section~\ref{sec:future}.
 % =====================================================================
 \section{Every Experiment, and What It Established}
 \label{sec:inventory}
-Table~\ref{tab:inventory} lists every simulation run for this paper, including
-those whose result was to overturn something we had already written. Four
-entries carry significance tests; the rest are descriptive and are labelled as
-such. A machine-readable version, with each number carrying the result file it
-was read from, ships as \texttt{docs/paper\_summary.json}; it does not yet cover
-the 6000-trial run, the association baselines or the passkey study, whose numbers
-are in \texttt{docs/rowcount\_long/REPORT.md}, \texttt{docs/rowcount\_baselines.json}
+Table~\ref{tab:inventory} lists every simulation run for this paper whose output
+we kept, including those whose result was to overturn something we had already
+written. Four entries carry significance tests; the rest are descriptive and are
+labelled as such. A machine-readable index of the earlier studies, with each
+number carrying the result file it was read from, ships as
+\texttt{docs/paper\_summary.json}. It is a snapshot from before the structural-plasticity
+study (the reruns and the correction included), the 6000-trial run, the
+association baselines and the passkey study, and it covers none of them; its
+claim statuses are not kept in step with this paper's corrections. The numbers of
+the structural-plasticity study are in \texttt{docs/structure\_stats.json} and
+\texttt{docs/growth\_v2\_correction.md}, those of the others in
+\texttt{docs/rowcount\_long/REPORT.md}, \texttt{docs/rowcount\_baselines.json}
 and the \texttt{REPORT.md} files under \texttt{docs/passkey/}.
 
 \begin{table*}[!t]
 \caption{Complete experiment inventory. ``Tested'' marks the four studies with
-a Holm-corrected paired test (pre-specified for the first three; for the long
+a Holm-corrected paired test (pre-specified before the data for the two control
+studies; for growth, the contrasts come from a design note that cannot be shown to
+predate the first runs' results; for the long
 run the contrasts were named before analysis and no registered protocol exists,
 and the shape of its trajectory is post hoc); everything else is descriptive at
-the stated $n$.}
+the stated $n$. ``Rerun'' marks the two growth rows, whose first runs had a
+probe-harness fault (Section~\ref{sec:growth}).}
 \label{tab:inventory}
 \centering\footnotesize
 \begin{tabular}{@{}llll@{}}
@@ -1485,8 +1678,8 @@ Reward-dependence controls, orientation-4 & 3 $\times$ 8 paired & $0.88$ vs $0.2
 Reward controls, row-count (no private px) & 3 $\times$ 8 paired & $0.73$ held-out vs router $0.32$; every seed & \textbf{tested} ($p=0.016$)\\
 Long run, row-count, 6000 trials & 3 $\times$ 8 paired & plateau $0.68$, peak $0.75$; no gain past trial 1000 & \textbf{tested} ($p=0.023$)\\
 Association baselines, row-count & 3 baselines, no network & vote, Bayes $1.000$; bandit $0.73$ in 60--110 trials & descriptive\\
-Structural plasticity, row-count & 4 $\times$ 8 paired & growth $-0.17$ vs frozen, every seed; placement null & \textbf{tested} ($p=0.023$)\\
-Growth without homeostasis & 8 paired & collapses $2\to4$ of 8; near chance; refutes our mechanism & descriptive\\
+Structural plasticity, row-count (rerun) & 4 $\times$ 8 paired & growth $-0.14$ vs frozen, 7/8; placement: weak null & \textbf{tested} ($p_{\text{Holm}}\geq0.21$)\\
+Growth without homeostasis (rerun) & 8 paired & collapses $0\to3$ of 8; at chance; not homeostasis-driven & descriptive\\
 Reservoir feasibility (frozen, NCM) & 6 configs & nonlinearity present but thin (SNR $<1$) & descriptive\\
 Position-invariant, two architectures & 3 seeds $\times$ 2 & not learned; 2--3 of 6 exemplars & descriptive\\
 Position-invariant, credit isolated & 2 rates $\times$ 3 $\times$ 2 & no rescue; refutes our own hypothesis & descriptive\\
@@ -1503,12 +1696,16 @@ Lobe quieter input, oracle silence & 10 conditions $\times$ 2 & question at chan
 \section{Limitations}
 \label{sec:limits}
 \textbf{Only four studies are tested.} The control studies of
-Sections~\ref{sec:results-routing}, \ref{sec:rowcount} and~\ref{sec:growth} are
-eight paired seeds per arm with a pre-specified, Holm-corrected exact test, and
+Sections~\ref{sec:results-routing} and~\ref{sec:rowcount} are
+eight paired seeds per arm with a pre-specified, Holm-corrected exact test; that
+of Section~\ref{sec:growth} is the same test with three contrasts from a
+design note that cannot be shown to predate the first runs' results
+(``pre-specified'' there means only that they stand in that note, which we take
+to have been fixed before the reruns; Section~\ref{sec:growth}, Design); and
 the 6000-trial run of Section~\ref{sec:longrun} adds a fourth whose primary
 contrasts were named before analysis but not registered; \emph{nothing else in
-this paper is tested}. In the growth study, only one of the three
-pre-specified contrasts survives correction. The sweeps are
+this paper is tested}. In the growth study, none of the three
+contrasts survives correction (smallest $p_{\text{Holm}}=0.21$). The sweeps are
 two to three seeds with 10--20 probes, accuracy there moves in steps of
 $0.05$--$0.1$, and the $\pm$ values are sample SDs over seeds. None of the
 rankings between neighbouring rates, arms or conditions elsewhere should be read
@@ -1519,17 +1716,49 @@ seeds, so the test certifies direction and consistency rather than a small
 $p$.
 
 \textbf{The placement null is weak evidence.} Section~\ref{sec:growth} finds no
-detectable difference between grown and density-matched random wiring
-($d_z=-0.58$). At eight seeds the exact test has power of about $0.28$ against an
-effect that size, and roughly 26 seeds would be needed for $0.8$. ``Placement
+detectable difference between grown and random wiring at nearly the same density
+($d_z=-0.56$). At eight seeds the test has power of about $0.28$ against an
+effect that size (a paired $t$-test at an uncorrected $\alpha=0.05$; a
+simulation of the exact sign-flip test itself gives $0.26$, and about $0.12$ at
+the threshold $\alpha/3$ of the first Holm step),
+and roughly 27 seeds would be needed for $0.8$. The headline contrast is
+underpowered too: for the growth-versus-frozen $d_z=-0.87$ the power at eight
+seeds is about $0.56$ ($0.54$ for the exact test), so these data neither
+establish that growth hurts nor rule
+out a deficit of the size observed. All of these power figures are computed at
+the effect size observed, which is itself uncertain at eight seeds, from scores
+that carry the 18-probe noise of Section~\ref{sec:growth}. ``Placement
 made no detectable difference'' is the claim; ``placement does not matter'' is
-not. The random control also differs from growth in \emph{which} pairs it can
-reach --- uniformly over all pairs, where the growth cone is restricted to
-correlated ones --- which is the manipulation rather than a confound, but it
-means the comparison speaks to activity-chosen versus unbiased wiring, not to
+not. The random control also differs from growth in more than placement. It
+reaches pairs uniformly where the growth cone is restricted to correlated ones,
+which is the manipulation; but it also never prunes, holds its full budget from
+trial 1, adds pathways the frozen wiring lacks, and shares the outgoing cap that
+sets the density of both arms, and those are confounds
+(Section~\ref{sec:growth}, Design). The comparison therefore speaks to the growth cone as
+shipped against random wiring as built here, not to placement alone and not to
 every alternative placement rule. Finally, every structural parameter was taken
-at its library default; a different correlation threshold, sweep cadence or
-pruning threshold could change the result.
+at its library default; a different correlation threshold, sweep cadence,
+pruning threshold or degree cap could change the result.
+
+\textbf{The growth study was corrected after the fact.} The first runs of the two
+growth arms used a probe harness that left the growth cone and pruning running
+during tests (Section~\ref{sec:growth}); the numbers reported are from reruns
+with that fixed, on the same seeds, and the first runs are kept as superseded
+files. The correction moved the headline contrast from $p_{\text{Holm}}=0.023$ to
+$0.21$, which shows how much a conclusion in this section depended on a harness
+detail, and the corrected numbers have now been looked at twice, the second time
+with the first in view. The corrected harness still runs the live network, and
+probe activity still reaches training by four routes (Section~\ref{sec:growth},
+Design). The growth cone reads a 500-step spike-history buffer that is not
+cleared, so the sweeps in the next $500$ steps (about ten) after each test block
+still see probe-driven activity; the STDP traces and firing-rate average carry
+probe activity too; the step counter that schedules homeostasis and growth
+sweeps advances during probes, so the probe schedule moves those passes; and
+probe steps draw from the noise stream that training uses. The test blocks are
+the original live-network ones, not the deep-copy blocks of the 6000-trial run.
+We have not measured how much any of this matters. The rerun is a single
+replicate, and it differs from the first run in the fix and in the random
+trajectories the fix produces.
 
 \textbf{The orientation-4 test set is not held out.} On a $3\times3$ sheet with
 $k=3$ there are only 72 (class, mask) pairs at $m=1$, and in 500 trials the
@@ -1618,9 +1847,9 @@ batched engine does not implement it; and the pilot's one trace of facilitation
 \textbf{A wiring off-by-one remains in the core.} The growth cone sweeps at step 0
 even when the sweep interval is $10^9$, wiring together neurons that fired on that
 step. The lobe experiments disable it (correlation threshold $2.0$); the other
-experiments of this paper do not. There step 0 is an unstimulated warm-up, so the
-effect should be small, but we have not measured it for the 600-trial studies,
-and fixing the core could change the numbers reported in
+experiments of this paper do not. We have not measured the effect of that sweep
+for the 600-trial studies (a separate measurement is under way), so we make no
+claim about its size, and fixing the core could change the numbers reported in
 Sections~\ref{sec:results-routing}, \ref{sec:rowcount} and~\ref{sec:growth}. In
 the 6000-trial run, where structural plasticity is off, the synapse count is the
 same before warm-up, after the first batch and at the end of all 32 sessions (24
@@ -1740,9 +1969,11 @@ consolidation-rate and isolation sweeps are \texttt{src/run\_lr\_sweep.py}, and
 the agent demonstration is \texttt{src/run\_agent\_demo.py}. Results quoted here
 are \texttt{docs/pattern\_study8.json} and \texttt{docs/rowcount\_study.json},
 with the paired tests in \texttt{docs/analyze\_controls.py} and
-\texttt{docs/rowcount\_stats.json} (controls), \texttt{docs/paper\_summary.json} (a typed node/edge summary of every
-concept, task, experiment, claim and correction, each number carrying the result
-file it was read from, generated by \texttt{docs/make\_paper\_summary.py}),
+\texttt{docs/rowcount\_stats.json} (controls), \texttt{docs/paper\_summary.json} (a typed node/edge summary of the
+earlier studies, each number carrying the result file it was read from, generated
+by \texttt{docs/make\_paper\_summary.py}; it predates the structural-plasticity
+study, the 6000-trial run, the association baselines and the passkey study and
+does not cover them),
 \texttt{docs/lr\_sweep*.json} (rate and isolation sweeps),
 \texttt{docs/posinv\_full.json} and \texttt{docs/posinv\_resonly.json}
 (recognition task), \texttt{docs/agent\_demo.json} and
@@ -1750,7 +1981,20 @@ file it was read from, generated by \texttt{docs/make\_paper\_summary.py}),
 Section~\ref{sec:longrun} is in \texttt{docs/rowcount\_long/}
 (with \texttt{make\_report\_figs.py}) and its \textsc{frozen} arm in \texttt{docs/rowcount\_long\_frozen/}; the
 association baselines are \texttt{docs/rowcount\_baselines.json}, generated by
-\texttt{docs/make\_rowcount\_baselines.py}. The spiking-lobe study of
+\texttt{docs/make\_rowcount\_baselines.py}. The structural-plasticity study of
+Section~\ref{sec:growth} is \texttt{docs/rowcount\_grown\_v2.json} and
+\texttt{docs/rowcount\_grown\_nohomeo\_v2.json} (the corrected reruns),
+\texttt{docs/rowcount\_random.json}, \texttt{docs/rowcount\_random\_mean.json} and
+the \textsc{learn} arm of \texttt{docs/rowcount\_study.json}, analysed by
+\texttt{docs/analyze\_structure.py} into \texttt{docs/structure\_stats.json}, with
+\texttt{docs/verify\_growth\_numbers.py} recomputing the numbers quoted in that
+section from the result files and checking that the text prints them (as
+substring checks within the section, so it does not check the wording around a
+number) and \texttt{docs/make\_structure\_figs.py} drawing its figure;
+the superseded first runs are \texttt{docs/rowcount\_grown.json} and
+\texttt{docs/rowcount\_grown\_nohomeo.json}, and
+\texttt{docs/growth\_v2\_correction.md} gives the first-run and corrected values
+of the numbers that changed. The spiking-lobe study of
 Section~\ref{sec:lobe} is \texttt{src/lobe.py} (the reference lobe),
 \texttt{src/lobe\_gpu.py} (the batched engine) and \texttt{src/run\_passkey.py},
 with results under \texttt{docs/passkey/}. Figures are regenerated by the
@@ -1783,7 +2027,13 @@ control showed that a diagnosis we had published named the wrong variable. An
 arithmetic check showed that a discrepancy we attributed to the library was
 mostly our own change of time step. A per-pixel association baseline showed
 that the task we built to require combining features is solved without it. None of these was expensive. All of them
-came from asking what a number would have to beat before it meant anything.
+came from asking what a number would have to beat before it meant anything. A fifth
+claim, that growth lowers held-out accuracy in every seed
+($p_{\text{Holm}}=0.023$), was undone by a fault rather than by a baseline: our own
+probe harness had left the growth cone running during tests
+(Section~\ref{sec:growth}) and may have inflated it. In the corrected reruns it is
+seven of eight seeds, $p_{\text{Holm}}=0.21$, which removed the one significant
+result of that section.
 
 % =====================================================================
 \section*{Code and Data Availability}
@@ -1792,8 +2042,9 @@ All code, raw per-session results and figure scripts are released with the
 \texttt{bioneuron} package under the MIT licence. Every number in this paper
 except those named below is reproducible from the released result files;
 \texttt{docs/paper\_summary.json} gives a machine-readable index in which each
-value carries the file it was read from, but it predates the 6000-trial run and
-the passkey study. Three numbers of Section~\ref{sec:lobe} are not in a stored
+value carries the file it was read from, but it predates, and does not cover, the
+structural-plasticity study (reruns and correction included), the 6000-trial run
+and the passkey study. Three numbers of Section~\ref{sec:lobe} are not in a stored
 result file or a script that regenerates them. The single-neuron firing rates
 ($25$ and $290$\,Hz) come from a one-off measurement that was not kept. The
 speed-up of about 170 times and the figure of up to 870 extra synapses per episode
@@ -1812,15 +2063,19 @@ ran the experiments, and wrote the manuscript. \CONTRIBJOY
 \section*{Declarations}
 The authors declare no competing interests. No external funding supported this
 work. No human or animal subjects were involved. Simulations were run on a
-single consumer laptop. Summing the \texttt{wall\_s} field over the distinct JSON
-result files in \texttt{docs/} that record it (the pattern, sweep, growth and
-position-invariant studies, superseded runs included, byte-identical copies
-counted once) gives $19.1$ hours of per-session wall time, and a stray duplicate
-run that we discarded took $4.4$ more, $23.5$ in all; calibrations, pilots and
+single consumer laptop. Summing the \texttt{wall\_s} field over the top-level
+\texttt{docs/*.json} result files that record it (the pattern, sweep, growth and
+position-invariant studies, superseded runs included --- for growth, both the
+first runs and the corrected reruns --- with byte-identical copies counted once
+and the stray run below left out) gives $19.0$ hours of per-session wall time. A
+stray duplicate run that we discarded took $4.4$ more, $23.4$ in all.
+Calibrations, pilots and
 the association baselines did not record their time and are not counted. The
-6000-trial run of Section~\ref{sec:longrun} took $15.4$ hours of summed
+6000-trial run of Section~\ref{sec:longrun}, whose files are in subdirectories
+and which is therefore not in that sum, took $15.4$ hours of summed
 per-session wall time ($14.9$ for the three trained arms, $0.5$ for
-\textsc{frozen}), so these studies come to about $39$ hours. An earlier version
+\textsc{frozen}), so these studies come to $38.8$ hours with the discarded run
+and $34.4$ without it. An earlier version
 of this paper put total compute under 30 core-hours; that figure predates the
 6000-trial run and does not hold for the paper as a whole. The passkey
 study of Section~\ref{sec:lobe} used four CPU workers for its pilot and the first

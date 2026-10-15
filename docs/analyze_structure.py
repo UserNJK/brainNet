@@ -4,10 +4,15 @@ analyze_structure.py — does activity-grown connectivity beat matched random wi
 Four arms, all LEARN (reward-modulated weight learning identical), all on the
 row-count task, paired by seed:
 
-    FROZEN-STRUCTURE  structure fixed at the initial microcircuit (2679 syn)
-    GROWN             growth cone + pruning on        (plateaus ~7700 syn)
-    RANDOM-PLATEAU    +5023 random synapses pre-placed (~7670 syn)  <- density match
-    RANDOM-MEAN       +3868 random synapses pre-placed (~6547 syn)  <- dose-response
+    FROZEN-STRUCTURE  structure fixed at the initial microcircuit (mean 2663 syn)
+    GROWN             growth cone + pruning on        (plateaus ~7700 syn; mean 7370)
+    RANDOM-PLATEAU    +5023 random synapses pre-placed (mean 7660 syn)  <- density match
+    RANDOM-MEAN       +3868 random synapses pre-placed (mean 6531 syn)  <- dose-response
+
+GROWN and GROWN-NO-HOMEO are read from the CORRECTED reruns (*_v2.json). The first
+runs (rowcount_grown.json, rowcount_grown_nohomeo.json) used a probe harness that
+left the growth cone and pruning running during tests and are superseded; see
+docs/growth_v2_correction.md for the v1 -> v2 mapping.
 
 The decisive contrast is GROWN vs RANDOM-PLATEAU: it holds synapse count fixed,
 so a difference there is about WHERE the synapses went, not how many there are.
@@ -101,9 +106,13 @@ def main():
         for s in seeds:
             t = arms[n][s].get('syn_trace') or []
             coll.append(bool(t) and t[-1] < 0.6 * max(t))
+        # drops = losses of >1000 synapses between consecutive 50-trial samples
+        drp = [int((np.diff(np.array(arms[n][s].get('syn_trace') or [0, 0], float))
+                    < -1000).sum()) for s in seeds]
         stat[n] = dict(acc=acc, ex=g('exemplars_solved'), syn=g('n_synapses'),
                        rate=g('rate_max'), w=g('weight_mean'),
-                       collapse=np.array(coll, float))
+                       collapse=np.array(coll, float),
+                       drops=np.array(drp, float))
         print(f"{n:18s} {acc.mean():7.3f}+-{acc.std(ddof=1):.3f} "
               f"{stat[n]['ex'].mean():8.1f}+-{stat[n]['ex'].std(ddof=1):.1f} "
               f"{stat[n]['syn'].mean():10.0f} {stat[n]['rate'].mean():8.1f} "
@@ -112,6 +121,9 @@ def main():
         print(f"{'':18s} per-seed syn {stat[n]['syn'].astype(int).tolist()}")
         if any(coll):
             print(f"{'':18s} collapsed seeds {[s for s, c in zip(seeds, coll) if c]}")
+        if sum(drp):
+            print(f"{'':18s} drops of >1000 synapses {int(sum(drp))} "
+                  f"(per seed {drp})")
     print(f"\nchance {CHANCE:.3f} | routing baseline 0.32 | logistic ceiling 1.00")
 
     def compare(a, b):
@@ -140,6 +152,9 @@ def main():
         show(r)
 
     out = {'seeds': seeds, 'chance': CHANCE,
+           'provenance': {n: fn for n, fn in ARMS},
+           'note': 'GROWN / GROWN-NO-HOMEO are the corrected reruns (v2); the first '
+                   'runs left growth and pruning running during tests (superseded)',
            'endpoint': 'accuracy on held-out exemplars, clean, plasticity frozen',
            'arms': {n: {k: v.tolist() for k, v in stat[n].items()} for n in names},
            'family': [{**{k: r[k] for k in ('contrast', 'p', 'dz', 'lo', 'hi')},
