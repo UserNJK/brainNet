@@ -42,7 +42,8 @@ import torch
 HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
-from lobe import Lobe, LobeConfig, VARIANTS, calibrate_scale, write_rate_hz, bisect_scale  # noqa: E402
+from lobe import (Lobe, LobeConfig, VARIANTS, calibrate_scale, write_rate_hz, bisect_scale,  # noqa: E402
+                  bisect_scale_scan)
 from run_pattern_study import provenance, _atomic_json                         # noqa: E402
 
 MODEL_ID = 'openai-community/gpt2'
@@ -131,14 +132,25 @@ def ridge_fit(X, y, n_cls, lam):
     return np.linalg.solve(X.T @ X + lam * len(X) * np.eye(X.shape[1]), X.T @ Y)
 
 
-def ridge_probe(Xtr, ytr, Xva, yva, Xte, yte, n_cls, lams=(1e-4, 1e-3, 1e-2, 1e-1, 1.0)):
-    """Standardise on train, choose lambda on val, refit on train+val, score test."""
+def ridge_probe_ex(Xtr, ytr, Xva, yva, Xte, yte, n_cls, lams=(1e-4, 1e-3, 1e-2, 1e-1, 1.0)):
+    """Standardise on train, choose lambda on val, refit on train+val, score test.
+    Returns (test accuracy, chosen lambda, validation accuracy at that lambda).
+    EVERY probe of the gate (references, take-up, u-probes, ping reads, input
+    ceiling) goes through this one function, so 'fitted on train' in PLAN.md means
+    this: lambda is selected on validation, the final fit also sees the validation
+    episodes, and the 200 test episodes are never used for fitting or selection."""
     mu, sd = Xtr.mean(0), Xtr.std(0) + 1e-6
     f = lambda X: (X - mu) / sd
-    best = max(lams, key=lambda l: np.mean(
-        np.argmax(f(Xva) @ ridge_fit(f(Xtr), ytr, n_cls, l), 1) == yva))
+    val = {l: float(np.mean(np.argmax(f(Xva) @ ridge_fit(f(Xtr), ytr, n_cls, l), 1) == yva))
+           for l in lams}
+    best = max(lams, key=val.get)                  # first maximum, as before
     W = ridge_fit(f(np.r_[Xtr, Xva]), np.r_[ytr, yva], n_cls, best)
-    return float(np.mean(np.argmax(f(Xte) @ W, 1) == yte)), float(best)
+    return float(np.mean(np.argmax(f(Xte) @ W, 1) == yte)), float(best), val[best]
+
+
+def ridge_probe(Xtr, ytr, Xva, yva, Xte, yte, n_cls, lams=(1e-4, 1e-3, 1e-2, 1e-1, 1.0)):
+    """Standardise on train, choose lambda on val, refit on train+val, score test."""
+    return ridge_probe_ex(Xtr, ytr, Xva, yva, Xte, yte, n_cls, lams)[:2]
 
 
 @torch.no_grad()
@@ -601,6 +613,77 @@ def parse_fixed_scale(spec, variants):
     return out
 
 
+# The gate's dense near-threshold input code (the argparse defaults of --bias / --gain);
+# --input-ceiling always scores this code as the reference.
+DEFAULT_BIAS, DEFAULT_GAIN = 18.0, 16.0
+# the range of scales the GPU rate matching tries (the CPU engine's calibrate_scale: hi 256)
+CALIB_LO, CALIB_HI = 0.25, 256.0
+# --calib-scan picks, among several rec_scale crossings, the one closest to this on a log scale:
+# 1/U = 5 for BrainNet's default U_stp = 0.2 (PLAN_ADDENDUM item 3; where a resting recurrent
+# synapse has FROZEN's efficacy)
+STP_PREFER_SCALE = 5.0
+
+
+def parse_num_list(spec, kind, flag):
+    """'0,1,2' -> [0, 1, 2] (kind int or float), sorted and de-duplicated; empty -> []."""
+    out = set()
+    for item in (x.strip() for x in str(spec).split(',')):
+        if not item:
+            continue
+        try:
+            out.add(kind(item))
+        except ValueError:
+            raise SystemExit(f"{flag}: {item!r} is not a valid {kind.__name__}")
+    out = sorted(out)
+    if any(v < 0 for v in out):
+        raise SystemExit(f"{flag}: values must be non-negative")
+    return out
+
+
+def primary_amp(amps, val_acc):
+    """The ping amplitude with the best validation accuracy (val_acc: {amp: acc});
+    on a tie the smaller amplitude, so the choice never depends on test data."""
+    return max(sorted(amps), key=lambda q: val_acc[q])
+
+
+def rows_constant(F):
+    """True if the feature matrix F [E, d] (rows with a NaN ignored) is the same in
+    every episode, i.e. a probe has nothing to read (a lobe without STP never moves u)."""
+    F = F[~np.isnan(F).any(1)]
+    return bool(len(F) == 0 or np.all(F.max(0) == F.min(0)))
+
+
+def input_vectors(cfg, Zdig, mu, sd):
+    """[n, 2K] sensory-sheet input current of each row of Zdig (n host vectors)
+    under cfg's input code (no ping): exactly what Lobe.encode presents."""
+    with _quiet():
+        lobe = Lobe(cfg, mu, sd)
+    return np.stack([lobe.encode(z).numpy()[:cfg.n_sensory] for z in Zdig])
+
+
+def input_ceiling(Zdig, y, sp, n_cls, mu, sd, cfgs):
+    """How much of the key the INPUT CODE alone carries: the gate's ridge probe (see
+    ridge_probe_ex: standardised on train, lambda chosen on validation, refit on
+    train+val, scored on test; no simulation) of the key from the sensory-sheet
+    current vector of the digit token, once per named lobe config in `cfgs`
+    ({name: LobeConfig}). Zdig [n, K] are the digit tokens' host vectors, y [n] the
+    keys, sp the train/val/test index arrays. Test data never enter a fit or the
+    choice of lambda."""
+    out = {}
+    for name, cfg in cfgs.items():
+        X = input_vectors(cfg, Zdig, mu, sd)
+        acc, lam, val = ridge_probe_ex(X[sp['train']], y[sp['train']], X[sp['val']], y[sp['val']],
+                                       X[sp['test']], y[sp['test']], n_cls)
+        out[name] = dict(code=cfg.code, bias=cfg.bias, gain=cfg.gain,
+                         k_active=cfg.k_active if cfg.code == 'kwta' else None,
+                         sel_bias=cfg.sel_bias if cfg.code == 'kwta' else None,
+                         acc=acc, val_acc=val, lam=lam, n_features=int(X.shape[1]),
+                         n_test=int(len(sp['test'])),
+                         mean_current_per_neuron=float(X.mean()),
+                         mean_neurons_above_bias=float((X > cfg.bias + 1e-6).sum(1).mean()))
+    return out
+
+
 def _gate_init(cfg_dict, arrays):
     torch.set_num_threads(1)
     _G.update(arrays)
@@ -649,27 +732,51 @@ HIDDEN = ('stp_u', 'stp_x', 'w_adapt', 'V', 'g_e', 'g_i')
 
 
 def _gpu_gate_variant(cfg, Z, Zq, kpos, mu, sd, batch, seed, offsets=(), hidden=False,
-                      drive=None):
+                      drive=None, u_offsets=(), ping_amps=(), ping_steps=100, device='cuda'):
     """Run every episode of one lobe variant on the batched GPU engine.
-    Returns ENC, END, READ [E, n_res], per-episode write rates, and DEC
+    Returns ENC, END, READ [E, n_res], per-episode write rates, DEC
     [E, len(offsets), n_res]: counts over the 2 tokens starting k tokens after
-    the digit (NaN where that window runs past the chunk). drive [E, L] is the
-    per-token input gain of the writes (None: gain 1); reads are always at 1."""
+    the digit (NaN where that window runs past the chunk), HID (the end-of-chunk
+    hidden state, or None) and `extra`, a dict with
+      'uoff'  [E, len(u_offsets), n_res]: the reservoir axons' STP facilitation u at
+              the END of token kpos + k (NaN where kpos + k runs past the chunk), or None
+      'uend'  [E, n_res]: the same u at the end of the chunk, AFTER the silent gap that
+              closes write_seq (the --hidden-probe definition of the end-of-chunk state,
+              so the two agree; this is PLAN's H1 probe), or None. Recorded whenever
+              u_offsets is given
+      'ping'  {amp: [E, n_res]}: reservoir counts of a non-interfering ping read at the
+              end of the chunk (uniform current amp on every sensory neuron for
+              ping_steps, no token content)
+    drive [E, L] is the per-token input gain of the writes (None: gain 1); reads
+    are always at 1. Ping reads restore state and RNG, so they change nothing else.
+    device is 'cuda' (the gate); 'cpu' runs the same engine code for the tests."""
     from lobe_gpu import BatchedLobe
     E = len(Z)
     ENC, END, READ = (np.zeros((E, cfg.n_res), np.float32) for _ in range(3))
     DEC = np.full((E, len(offsets), cfg.n_res), np.nan, np.float32)
     HID = {k: np.zeros((E, cfg.n_res), np.float32) for k in HIDDEN} if hidden else None
+    UOFF = (np.full((E, len(u_offsets), cfg.n_res), np.nan, np.float32) if len(u_offsets) else None)
+    UEND = np.zeros((E, cfg.n_res), np.float32) if len(u_offsets) else None
+    PING = {a: np.zeros((E, cfg.n_res), np.float32) for a in ping_amps}
     rates = np.zeros(E)
     with _quiet():
         tmpl = Lobe(cfg, mu, sd)
     for i0 in range(0, E, batch):
         idx = np.arange(i0, min(E, i0 + batch))
-        bl = BatchedLobe(tmpl, batch=len(idx), device='cuda', seed=seed * 100_003 + i0)
-        C = bl.write_seq(Z[idx], drive=None if drive is None else drive[idx])   # [b, L, n_res]
+        bl = BatchedLobe(tmpl, batch=len(idx), device=device, seed=seed * 100_003 + i0)
+        dr = None if drive is None else drive[idx]
+        if len(u_offsets):
+            C, S = bl.write_seq(Z[idx], drive=dr, record_state=('stp_u',))     # S: [b, L, N]
+            U = S['stp_u'][:, :, cfg.n_sensory:].numpy()                       # reservoir axons
+        else:
+            C = bl.write_seq(Z[idx], drive=dr)                                  # [b, L, n_res]
         if hidden:            # end-of-chunk hidden state of the reservoir (after the gap)
             for k in HIDDEN:
                 HID[k][idx] = getattr(bl, k)[:, bl.res].float().cpu().numpy()
+        if len(u_offsets):    # the same state for u alone, so H1 needs no --hidden-probe
+            UEND[idx] = bl.stp_u[:, bl.res].float().cpu().numpy()
+        for amp in ping_amps:           # non-interfering: state and engine RNG are restored
+            PING[amp][idx] = bl.read_ping(amp, ping_steps).cpu().numpy()
         R = bl.read_seq(Zq)
         C = C.cpu().numpy()
         for j, e in enumerate(idx):
@@ -678,10 +785,13 @@ def _gpu_gate_variant(cfg, Z, Zq, kpos, mu, sd, batch, seed, offsets=(), hidden=
             for i, k in enumerate(offsets):
                 if p + k + 2 <= C.shape[1]:
                     DEC[e, i] = C[j, p + k:p + k + 2].sum(0)
+            for i, k in enumerate(u_offsets):
+                if p + k < C.shape[1]:
+                    UOFF[e, i] = U[j, p + k]
         END[idx] = C[:, -4:].sum(1)
         READ[idx] = R.cpu().numpy()
         rates[idx] = C.sum(1).mean(1) / (C.shape[1] * cfg.token_steps * cfg.dt)
-    return ENC, END, READ, rates, DEC, HID
+    return ENC, END, READ, rates, DEC, HID, dict(uoff=UOFF, uend=UEND, ping=PING)
 
 
 def _gpu_rate(cfg, Zc, mu, sd):
@@ -699,12 +809,55 @@ def _calib_field(cfg):
     return 'rec_scale' if (cfg.stp and cfg.stp_scope == 'reservoir') else 'weight_scale'
 
 
-def _gpu_calibrate(cfg, Zc, mu, sd, target, lo=0.25, hi=256.0, iters=10):
+def stp_res_weight_scale(cfg, frozen_ws, inherit):
+    """The config a reservoir-only-STP variant (STP_RES) is calibrated or fixed from.
+    inherit False (--no-inherit-weight-scale; the dense gate's default): only STP_RES's
+    recurrent scale (rec_scale) is matched to FROZEN's rate; its global weight_scale
+    stays what its variant says (1.0), so the config is returned unchanged. inherit True
+    (--inherit-weight-scale, the default for --code kwta; PLAN_ADDENDUM.md item 2, the
+    registered operating point): STP_RES takes FROZEN's weight_scale when FROZEN was
+    calibrated or fixed, so the input pathway of the two lobes is identical. frozen_ws
+    None (FROZEN not run first) or any other variant: unchanged."""
+    if inherit and frozen_ws is not None and _calib_field(cfg) == 'rec_scale':
+        return dataclasses.replace(cfg, weight_scale=frozen_ws)
+    return cfg
+
+
+def _gpu_calibrate(cfg, Zc, mu, sd, target, lo=CALIB_LO, hi=CALIB_HI, iters=10, scan=False):
     """Bisect the variant's scale field (log scale, direction measured) on the
-    GPU until the write rate matches target. Returns (scale, bracketed)."""
+    GPU until the write rate matches target. Returns (scale, bracketed, scan_record).
+    With scan=True (PLAN_ADDENDUM item 3) the rate is scanned between interior scales and
+    every crossing of the target is located; if there are several, the one closest to
+    STP_PREFER_SCALE on a log scale is taken (lobe.bisect_scale_scan), and the scan
+    (scales, rates, crossings, chosen, bracketed) is returned as scan_record for
+    gate.json. For the recurrent scale (rec_scale, STP_RES) this is done whether or not the
+    ends of [lo, hi] bracket the target; FROZEN's global weight_scale has no preferred
+    value, so when its ends bracket the target the plain bisection runs and nothing is
+    scanned (scan_record says so); if they do not, the scan is the fallback. Default (scan
+    False): plain bisection, or the closest end with bracketed False, scan_record None."""
     field = _calib_field(cfg)
-    return bisect_scale(lambda v: _gpu_rate(dataclasses.replace(cfg, **{field: v}), Zc, mu, sd),
-                        target, lo, hi, iters)
+    rate_at = lambda v: _gpu_rate(dataclasses.replace(cfg, **{field: v}), Zc, mu, sd)
+    if scan:
+        return bisect_scale_scan(rate_at, target, lo, hi, iters, prefer=STP_PREFER_SCALE,
+                                 scan_bracketed=(field == 'rec_scale'))
+    scale, ok = bisect_scale(rate_at, target, lo, hi, iters)
+    return scale, ok, None
+
+
+def _scan_line(v, scan):
+    """One printed line for a calibration scan record."""
+    if not scan['scanned']:
+        return (f"  {v}: not scanned (the ends of [{scan['lo']:g}, {scan['hi']:g}] bracket the target; "
+                "plain bisection)")
+    cr = ', '.join(f"{c['scale']:.3f} (|ln(s/{scan['prefer']:g})| {c['log_dist']:.2f})"
+                   for c in scan['crossings']) or 'none'
+    tie = ('' if scan.get('choice_margin') is None else
+           f", margin to the runner-up {scan['choice_margin']:.2f}")
+    return (f"  {v}: calibration scan (scale:Hz) " +
+            ' '.join(f"{s:.3g}:{r:.2f}" for s, r in zip(scan['scales'], scan['rates'])) +
+            f" | crossings of {scan['target_hz']:.2f} Hz at {cr} | " +
+            (f"chose {scan['chosen']:.3f} (closest to {scan['prefer']:g} on a log scale{tie})"
+             if scan['chosen'] is not None else "no crossing: closest end"))
 
 
 def gate(a):
@@ -713,7 +866,31 @@ def gate(a):
     probe) at the digit itself and from a read after the whole chunk.
     --drive-mode scales each token's input current (a per-token gain q_t on the
     sensory sheet, writes only; see novelty_gate / build_drive): the default
-    `full` is the unmodified write path."""
+    `full` is the unmodified write path.
+
+    Sparse-code study (docs/passkey/sparse/PLAN.md), all opt-in: --code kwta
+    (+ --k-active, --sel-bias; --bias is then the background of the unselected
+    neurons) swaps the dense input code for a k-winners one; --target-hz
+    calibrates the first variant (FROZEN) to a firing rate instead of weight
+    scale 1; --u-offsets probes the key from STP facilitation u at the end of
+    token kpos+k (and, as u_end_of_chunk, at the end of the chunk: PLAN's H1
+    probe); --ping-amps / --ping-ms read the end of the chunk with a uniform
+    sensory current (no token content); --input-ceiling probes the key from the
+    digit token's input current vector alone (no simulation). --code kwta needs
+    an explicit --bias and --gain. --inherit-weight-scale (PLAN_ADDENDUM item 2) lets
+    STP_RES share FROZEN's global weight scale, so only its rec_scale is matched;
+    --calib-scan (PLAN_ADDENDUM item 3) scans the rate over interior scales and takes
+    the crossing of the target closest to 1/U = 5 on a log scale (STP_RES's rec_scale,
+    whether or not the ends of the range bracket the target; FROZEN's weight scale
+    only when its ends do not). Both flags are ON by default for --code kwta (the
+    registered operating point; --no-... turns them off) and OFF for the dense code
+    (the unchanged gate); the resolved values are printed and recorded in
+    config. The scan is recorded in lobes[v].calibration.scan. Rate matching is
+    measured on the first calib_window tokens of a chunk (config.calib_window);
+    write_rate_hz is the mean over the whole chunk, which is lower, and is not the
+    target. Unlabeled inputs of ALL episodes, test episodes included, set the input
+    standardisation (mu, sd) and supply the rate-matching batch (config.
+    unlabeled_inputs); no label and no probe outcome enters either."""
     vlist = [x.strip() for x in a.variants.split(',') if x.strip()]
     fixed = parse_fixed_scale(a.fixed_scale, vlist)
     if a.drive_mode not in DRIVE_MODES:
@@ -722,6 +899,47 @@ def gate(a):
         raise SystemExit("need --quiet >= 0, 0 < --novelty-alpha <= 1, 0 <= --novelty-floor <= 1")
     if a.quiet != 1.0 and a.drive_mode not in ('oracle', 'uniform'):
         raise SystemExit("--quiet applies to --drive-mode oracle or uniform only")
+    # opt-in sparse-code measurements (all default to off: the unmodified gate)
+    u_offsets = parse_num_list(a.u_offsets, int, '--u-offsets')
+    ping_amps = parse_num_list(a.ping_amps, float, '--ping-amps')
+    if (u_offsets or ping_amps or a.target_hz is not None) and a.engine != 'gpu':
+        raise SystemExit("--u-offsets, --ping-amps and --target-hz need --engine gpu")
+    if a.target_hz is not None:
+        if not a.target_hz > 0:
+            raise SystemExit("--target-hz must be positive")
+        if vlist and vlist[0] in fixed:
+            raise SystemExit(f"--target-hz calibrates the first variant ({vlist[0]}); "
+                             "it cannot also be in --fixed-scale")
+    if not a.ping_ms > 0:
+        raise SystemExit("--ping-ms must be positive")
+    if a.code == 'kwta':
+        if not 1 <= a.k_active <= 2 * a.channels:
+            raise SystemExit(f"--k-active must be in [1, {2 * a.channels}] for --code kwta")
+        if a.bias is None or a.gain is None:
+            # the dense defaults (bias 18, gain 16) are no operating point for this code: 18 would
+            # drive every unselected sensory neuron at ~250 Hz. Make the choice explicit.
+            raise SystemExit("--code kwta needs an explicit --bias (background current of the "
+                             "unselected sensory neurons) and --gain; the dense-code defaults "
+                             f"({DEFAULT_BIAS}, {DEFAULT_GAIN}) are not a kwta operating point "
+                             "(see docs/passkey/sparse/fI_curve.json)")
+    a.bias = DEFAULT_BIAS if a.bias is None else a.bias           # dense code: the unchanged defaults
+    a.gain = DEFAULT_GAIN if a.gain is None else a.gain
+    # PLAN_ADDENDUM items 2 and 3 register both as the kwta operating point, so forgetting them must
+    # not silently run the superseded reading: ON by default for --code kwta (the scan only on the
+    # GPU engine, the only one that has it), OFF for the dense code (the gate as it was). Explicit
+    # --calib-scan / --no-calib-scan and --inherit-weight-scale / --no-inherit-weight-scale win.
+    if a.calib_scan is None:
+        a.calib_scan = a.code == 'kwta' and a.engine == 'gpu'
+    if a.inherit_weight_scale is None:
+        a.inherit_weight_scale = a.code == 'kwta'
+    if a.code == 'kwta':
+        print(f"operating-point flags (PLAN_ADDENDUM items 2-3): calib_scan {a.calib_scan}, "
+              f"inherit_weight_scale {a.inherit_weight_scale}", flush=True)
+    if not 0 < a.calib_lo < a.calib_hi:
+        raise SystemExit("need 0 < --calib-lo < --calib-hi")
+    if a.engine != 'gpu' and (a.calib_scan or (a.calib_lo, a.calib_hi) != (CALIB_LO, CALIB_HI)):
+        raise SystemExit("--calib-lo, --calib-hi and --calib-scan act on the GPU rate matching only; "
+                         "the CPU engine's calibration always searches up to 256")
     os.makedirs(a.out, exist_ok=True)
     # The main process runs lobe calibration: tiny tensor ops, where torch's
     # intra-op threads cost far more than they save (and fight the workers).
@@ -739,6 +957,9 @@ def gate(a):
     P = (np.random.default_rng(a.seed + 1).standard_normal((a.channels, H.shape[-1]))
          / np.sqrt(H.shape[-1])).astype(np.float32)
     Z, Zq, Zp = H @ P.T, Hq @ P.T, Hp @ P.T
+    # Input standardisation from the unlabeled token vectors of ALL episodes (test ones included),
+    # the query and the filler pool: inputs only, no key label and no probe outcome. Changing it
+    # would change the published dense reproduction, so it stays (named in config.unlabeled_inputs).
     allz = np.r_[Z.reshape(-1, a.channels), Zq, Zp.reshape(-1, a.channels)]   # unlabeled
     mu, sd = allz.mean(0).astype(np.float32), (allz.std(0) + 1e-6).astype(np.float32)
     y = T['keys']
@@ -794,7 +1015,25 @@ def gate(a):
           {k: round(v, 3) for k, v in res['references'].items()}, flush=True)
 
     base = LobeConfig(n_channels=a.channels, n_res=a.n_res, seed=a.lobe_seed, bias=a.bias,
-                      gain=a.gain, token_steps=a.token_steps)
+                      gain=a.gain, token_steps=a.token_steps, code=a.code,
+                      k_active=a.k_active, sel_bias=a.sel_bias)
+    ping_steps = max(1, int(round(a.ping_ms / (base.dt * 1000.0))))
+    if a.code == 'kwta':
+        print(f"input code: kwta, k {a.k_active} of {base.n_sensory} sensory neurons, background "
+              f"{a.bias}, selected max({a.sel_bias} + {a.gain} v, 0)", flush=True)
+    if a.input_ceiling:
+        # how much of the key the input code alone carries (no simulation), for the configured
+        # code and for the gate's default dense code
+        Zdig = Z[np.arange(len(y)), kpos]
+        res['input_ceiling'] = input_ceiling(
+            Zdig, y, sp, a.keys, mu, sd,
+            {'configured': base,
+             'dense_default': dataclasses.replace(base, code='dense', bias=DEFAULT_BIAS,
+                                                  gain=DEFAULT_GAIN)})
+        print("input-code ceiling (ridge probe of the key from the digit token's input current, "
+              "test): " + ', '.join(f"{n} {c['acc']:.3f} ({c['code']}"
+                                    f"{', k=%d' % c['k_active'] if c['k_active'] else ''})"
+                                    for n, c in res['input_ceiling'].items()), flush=True)
     offsets = [int(x) for x in a.decay_offsets.split(',') if x.strip()] if a.engine == 'gpu' else []
 
     def probe_valid(F):
@@ -804,25 +1043,34 @@ def gate(a):
         return ridge_probe(F[tr], y[tr], F[va], y[va], F[te], y[te], a.keys)[0], int(len(te))
     calib = [Z[i] for i in np.random.default_rng(0).choice(len(y), a.calib_n, replace=False)]
     target = None
+    frozen_ws = None                  # FROZEN's global weight scale, once it has been set
     calib_info = {}
     import multiprocessing as mp
+    # (the CPU engine's calibration batch `calib` above is drawn the same way: from all episodes)
     # the frozen (first) variant's rate is only needed to calibrate a later variant
     need_target = any(v not in fixed for v in vlist[1:])
+    # GPU rate matching runs on a prefix long enough for short-term depression to settle
+    # (>= 600 ms, ~3x tau_rec): a shorter window over-estimates an STP lobe's rate. Long
+    # token durations need only a few tokens. (The CPU engine matches on whole chunks.)
+    n_cal = None
+    if a.engine == 'gpu':
+        n_cal = a.calib_tokens or int(np.clip(np.ceil(600.0 / (a.token_steps * base.dt * 1000)),
+                                              4, Z.shape[1]))
     for vi, v in enumerate(vlist):
         t1 = time.time()
         cfg = dataclasses.replace(base, **VARIANTS[v])
+        # reservoir-only STP: with --inherit-weight-scale (PLAN_ADDENDUM item 2, on by default for
+        # --code kwta) it takes FROZEN's global weight_scale; otherwise it keeps its own (1.0)
+        cfg = stp_res_weight_scale(cfg, frozen_ws, a.inherit_weight_scale)
         if a.engine == 'gpu':
-            # Rate matching on a prefix long enough for short-term depression to
-            # settle (>= 600 ms, ~3x tau_rec): a shorter window over-estimates an
-            # STP lobe's rate. Long token durations need only a few tokens.
-            n_cal = a.calib_tokens or int(np.clip(np.ceil(600.0 / (a.token_steps * base.dt * 1000)),
-                                                  4, Z.shape[1]))
             # Rate matching is always at gain 1: a lobe's operating point is defined
             # without the drive manipulation, so it is the same lobe in every drive mode
             # (a quiet drive would otherwise make the bisection chase the quiet rate).
+            # (calibration sequences: the first n_cal tokens of episodes drawn from ALL episodes,
+            # test ones included -- inputs only, no label; see config.unlabeled_inputs)
             Zc = np.stack([Z[i, :n_cal] for i in np.random.default_rng(0).choice(
                 len(y), a.calib_batch, replace=False)])
-            if v in fixed:                             # operating point given: no calibration
+            if v in fixed:                           # operating point given: no calibration
                 f = _calib_field(cfg)
                 cfg = dataclasses.replace(cfg, **{f: fixed[v]})
                 calib_info[v] = dict(field=f, scale=fixed[v], fixed=True)
@@ -830,19 +1078,39 @@ def gate(a):
                 if vi == 0 and need_target:
                     target = _gpu_rate(cfg, Zc, mu, sd)
             elif vi == 0:
-                if need_target:
+                if a.target_hz is not None:
+                    # the first variant sets the operating point: its scale is calibrated so
+                    # its own write rate is --target-hz, and the later variants match that
+                    f = _calib_field(cfg)
+                    scale, bracketed, scan = _gpu_calibrate(cfg, Zc, mu, sd, a.target_hz,
+                                                            a.calib_lo, a.calib_hi, scan=a.calib_scan)
+                    cfg = dataclasses.replace(cfg, **{f: scale})
+                    target = _gpu_rate(cfg, Zc, mu, sd)
+                    calib_info[v] = dict(field=f, scale=scale, bracketed=bracketed,
+                                         requested_target_hz=a.target_hz, rate_hz=target)
+                    if scan is not None:
+                        calib_info[v]['scan'] = scan
+                        print(_scan_line(v, scan), flush=True)
+                    print(f"  {v}: {f} {scale:.3f} -> {target:.2f} Hz (target {a.target_hz}, "
+                          f"{'bracketed' if bracketed else 'NOT bracketed: closest end'})", flush=True)
+                elif need_target:
                     target = _gpu_rate(cfg, Zc, mu, sd)
             else:
-                scale, bracketed = _gpu_calibrate(cfg, Zc, mu, sd, target)
+                scale, bracketed, scan = _gpu_calibrate(cfg, Zc, mu, sd, target, a.calib_lo, a.calib_hi,
+                                                        scan=a.calib_scan)
                 cfg = dataclasses.replace(cfg, **{_calib_field(cfg): scale})
                 calib_info[v] = dict(field=_calib_field(cfg), scale=scale, bracketed=bracketed,
                                      target_hz=target, rate_hz=_gpu_rate(cfg, Zc, mu, sd))
+                if scan is not None:
+                    calib_info[v]['scan'] = scan
+                    print(_scan_line(v, scan), flush=True)
                 print(f"  {v}: {calib_info[v]['field']} {scale:.3f} -> "
                       f"{calib_info[v]['rate_hz']:.1f} Hz (target {target:.1f}, "
                       f"{'bracketed' if bracketed else 'NOT bracketed: closest end'})", flush=True)
-            ENC, END, READ, rates, DEC, HID = _gpu_gate_variant(
+            ENC, END, READ, rates, DEC, HID, extra = _gpu_gate_variant(
                 cfg, Z, Zq, kpos, mu, sd, a.batch, a.seed + 7 * len(res['lobes']) + 1,
-                offsets, hidden=a.hidden_probe, drive=drive)
+                offsets, hidden=a.hidden_probe, drive=drive, u_offsets=u_offsets,
+                ping_amps=ping_amps, ping_steps=ping_steps)
         else:
             with _quiet():
                 torch.manual_seed(0)
@@ -871,6 +1139,8 @@ def gate(a):
                         el = time.time() - t1
                         print(f"  {v}: {i + 1}/{E}, {el / 60:.1f} min, "
                               f"ETA {el / (i + 1) * (E - i - 1) / 60:.1f} min", flush=True)
+        if v == 'FROZEN':                  # its global weight scale, for --inherit-weight-scale
+            frozen_ws = cfg.weight_scale
         decay = None
         if a.engine == 'gpu' and offsets:
             decay = {}
@@ -886,8 +1156,53 @@ def gate(a):
             hidden_acc['all'] = probe(np.concatenate([HID[k] for k in HIDDEN], 1))
             print(f"  {v} key from HIDDEN state at end of chunk: " +
                   ' '.join(f"{k}:{x:.2f}" for k, x in hidden_acc.items()), flush=True)
+        u_probe = u_end = None
+        if u_offsets:
+            # key from the reservoir axons' facilitation u at the end of token kpos + k
+            # (the first appearance of the digit is token kpos). A lobe without STP
+            # (FROZEN) never moves u: it is the same constant in every episode, so the
+            # probe has nothing to read and sits at its tie-break level. n_test is below the
+            # full test set where kpos + k runs past the chunk (those episodes are dropped).
+            u_probe = {}
+            for i, k in enumerate(u_offsets):
+                acc, n_te = probe_valid(extra['uoff'][:, i])
+                u_probe[str(k)] = dict(acc=acc, n_test=n_te, constant=rows_constant(extra['uoff'][:, i]),
+                                       ms_after_digit=k * a.token_steps * base.dt * 1000)
+            print(f"  {v} key from STP u at the end of token kpos+k (k: acc[, n_test if < {len(sp['test'])}]): " +
+                  ' '.join(f"{k}:{d['acc']:.2f}{'*' if d['constant'] else ''}"
+                           f"{'' if d['n_test'] == len(sp['test']) else '(n=%d)' % d['n_test']}"
+                           for k, d in u_probe.items()) +
+                  ("   (* u constant across episodes: degenerate probe)"
+                   if any(d['constant'] for d in u_probe.values()) else ""), flush=True)
+            # PLAN's H1 probe: u at the end of the chunk (after the closing silent gap),
+            # the same state --hidden-probe records as hidden_state_end_of_chunk['stp_u']
+            u_end = dict(acc=probe(extra['uend']), n_test=int(len(sp['test'])),
+                         constant=rows_constant(extra['uend']))
+            print(f"  {v} key from STP u at the end of the chunk (H1 probe): {u_end['acc']:.3f}"
+                  f"{' (u constant: degenerate probe)' if u_end['constant'] else ''}", flush=True)
+        ping = None
+        if ping_amps:
+            # non-interfering ping read at the end of the chunk: uniform current on every
+            # sensory neuron, no token content; the primary amplitude is chosen on
+            # validation (first maximum, so the smaller amplitude on a tie) and reported on test
+            ping = dict(ms=a.ping_ms, steps=ping_steps, amps={})
+            for amp in ping_amps:
+                acc, lam, va = ridge_probe_ex(
+                    extra['ping'][amp][sp['train']], y[sp['train']], extra['ping'][amp][sp['val']],
+                    y[sp['val']], extra['ping'][amp][sp['test']], y[sp['test']], a.keys)
+                ping['amps'][str(amp)] = dict(acc=acc, val_acc=va, lam=lam,
+                                              mean_count_per_neuron=float(extra['ping'][amp].mean()))
+            best = primary_amp(ping_amps, {q: ping['amps'][str(q)]['val_acc'] for q in ping_amps})
+            ping['primary'] = dict(amp=best, acc=ping['amps'][str(best)]['acc'],
+                                   val_acc=ping['amps'][str(best)]['val_acc'],
+                                   selected_on='validation')
+            print(f"  {v} ping read at end of chunk, {a.ping_ms} ms (amp: test acc / val acc): " +
+                  ' '.join(f"{q}:{ping['amps'][str(q)]['acc']:.2f}/{ping['amps'][str(q)]['val_acc']:.2f}"
+                           for q in ping_amps) +
+                  f" | primary amp {best}: {ping['primary']['acc']:.3f}", flush=True)
         r = dict(encode_at_key=probe(ENC), end_of_chunk=probe(END), read_d0=probe(READ),
                  decay=decay, hidden_state_end_of_chunk=hidden_acc,
+                 u_probe=u_probe, u_end_of_chunk=u_end, ping=ping,
                  write_rate_hz=float(rates.mean()), weight_scale=cfg.weight_scale,
                  rec_scale=cfg.rec_scale, stp_scope=cfg.stp_scope,
                  calibration=calib_info.get(v),
@@ -905,6 +1220,30 @@ def gate(a):
                            gain=a.gain, token_steps=a.token_steps, n_res=a.n_res,
                            token_ms=a.token_steps * base.dt * 1000, engine=a.engine,
                            lobe_growth_at_step0=False,
+                           code=a.code, k_active=a.k_active, sel_bias=a.sel_bias,
+                           target_hz=a.target_hz, calib_lo=a.calib_lo, calib_hi=a.calib_hi,
+                           calib_scan=a.calib_scan, stp_prefer_scale=STP_PREFER_SCALE,
+                           inherit_weight_scale=a.inherit_weight_scale,
+                           # what sets the input standardisation and the rate-matching batch:
+                           # token vectors only, drawn from all episodes (test included); no label
+                           # and no probe outcome. Probes never see the test episodes in a fit.
+                           unlabeled_inputs=dict(
+                               standardisation='token vectors of all episodes, the query and the '
+                                               'filler pool (test episodes included)',
+                               rate_matching_batch='episodes drawn from all episodes '
+                                                   '(test episodes included)',
+                               labels_used=False),
+                           # the window every rate match (target_hz, calibration.rate_hz) is
+                           # measured on; write_rate_hz below is the mean over the WHOLE chunk,
+                           # which is lower because the first tokens run hotter. It is not the target.
+                           calib_window=dict(
+                               what='first tokens of each calibration chunk' if a.engine == 'gpu'
+                               else 'whole calibration chunks',
+                               tokens=int(n_cal if a.engine == 'gpu' else Z.shape[1]),
+                               ms=float((n_cal if a.engine == 'gpu' else Z.shape[1])
+                                        * a.token_steps * base.dt * 1000)),
+                           u_offsets=u_offsets, ping_amps=ping_amps, ping_ms=a.ping_ms,
+                           ping_steps=ping_steps, input_ceiling=a.input_ceiling,
                            drive_mode=a.drive_mode, quiet=a.quiet, oracle_from=a.oracle_from,
                            # oracle uses the key position: a diagnostic, not a mechanism
                            oracle_diagnostic=a.drive_mode == 'oracle',
@@ -994,7 +1333,7 @@ def report(a):
     print(f"wrote {os.path.join(a.out, 'passkey.png')} and results_table.md")
 
 
-def main():
+def build_parser():
     ap = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
     sub = ap.add_subparsers(dest='stage', required=True)
     p = sub.add_parser('prepare')
@@ -1040,8 +1379,21 @@ def main():
     g.add_argument('--seed', type=int, default=0)
     g.add_argument('--variants', default='FROZEN,STP')
     g.add_argument('--n-res', type=int, default=300)
-    g.add_argument('--bias', type=float, default=18.0)
-    g.add_argument('--gain', type=float, default=16.0)
+    g.add_argument('--bias', type=float, default=None,
+                   help=f'dense code: resting current of every sensory neuron (default {DEFAULT_BIAS}); '
+                        'kwta code: the background current of the neurons that are NOT selected '
+                        '(REQUIRED: the dense default is no kwta operating point)')
+    g.add_argument('--gain', type=float, default=None,
+                   help=f'input current per unit of standardised channel value (default {DEFAULT_GAIN}; '
+                        'REQUIRED with --code kwta)')
+    g.add_argument('--code', choices=['dense', 'kwta'], default='dense',
+                   help="input code: dense = every channel drives an ON and an OFF neuron "
+                        "(default, unchanged); kwta = of v = [x, -x] the --k-active largest "
+                        "(ties to the lower index) get max(--sel-bias + --gain*v, 0), all "
+                        "other sensory neurons the background --bias")
+    g.add_argument('--k-active', type=int, default=8, help='kwta: selected sensory neurons per token')
+    g.add_argument('--sel-bias', type=float, default=0.0,
+                   help='kwta: baseline current of a selected neuron')
     g.add_argument('--token-steps', type=int, default=20)
     g.add_argument('--lobe-seed', type=int, default=0)
     g.add_argument('--calib-n', type=int, default=6)
@@ -1076,9 +1428,54 @@ def main():
     g.add_argument('--fixed-scale', default='',
                    help="'VARIANT=VALUE,...': set that variant's calibration field (rec_scale "
                         "for STP_RES, weight_scale otherwise) and skip its calibration")
+    g.add_argument('--target-hz', type=float, default=None,
+                   help='GPU only: calibrate the FIRST variant (FROZEN: its weight_scale) so its '
+                        'mean reservoir write rate is this many Hz (bisection, windows >= 600 ms); '
+                        'later variants are then matched to the rate it reaches. Default: no '
+                        'calibration of the first variant (weight scale 1)')
+    g.add_argument('--calib-lo', type=float, default=CALIB_LO,
+                   help='GPU only: lowest scale the rate matching tries')
+    g.add_argument('--calib-hi', type=float, default=CALIB_HI,
+                   help='GPU only: highest scale the rate matching tries')
+    g.add_argument('--calib-scan', action=argparse.BooleanOptionalAction, default=None,
+                   help='GPU rate matching (PLAN_ADDENDUM item 3): scan the rate over 7 interior scales '
+                        '(+ the 2 ends), bisect every adjacent pair that brackets the target and, if '
+                        'there are several crossings, take the one closest to 5 (=1/U) on a log scale. '
+                        'Done for STP_RES whether or not the ends of [--calib-lo, --calib-hi] bracket '
+                        'the target (its rate is flat or non-monotone in rec_scale at a few Hz); for '
+                        "FROZEN's weight scale only if they do not. The scan (scales, rates, "
+                        'crossings, chosen) is recorded in gate.json. Default: ON for --code kwta on '
+                        '--engine gpu, OFF for the dense code (then: plain bisection, or the closest end '
+                        'with bracketed=false). --no-calib-scan forces it off')
+    g.add_argument('--inherit-weight-scale', action=argparse.BooleanOptionalAction, default=None,
+                   help="PLAN_ADDENDUM item 2: STP_RES takes the global weight_scale of FROZEN (when "
+                        'FROZEN was calibrated, by --target-hz, or fixed) before its own rec_scale is '
+                        'matched, so the two lobes share one input pathway. Default: ON for --code '
+                        'kwta (the registered operating point), OFF for the dense code, where '
+                        'STP_RES keeps weight_scale 1.0 and only rec_scale is matched (the unchanged '
+                        'gate). --no-inherit-weight-scale forces it off')
+    g.add_argument('--u-offsets', default='',
+                   help="GPU only: e.g. '0,1,2,4' = ridge probe of the key from the reservoir "
+                        "axons' STP facilitation u at the end of token kpos+k (kpos = the digit's "
+                        "first appearance); for a lobe without STP u is constant and the probe "
+                        "degenerate")
+    g.add_argument('--ping-amps', default='',
+                   help="GPU only: e.g. '0.8,1.65,3.3' = non-interfering ping reads at the end of "
+                        "the chunk: this uniform current on every sensory neuron (no token "
+                        "content) for --ping-ms; accuracy per amplitude and the "
+                        "validation-selected primary")
+    g.add_argument('--ping-ms', type=float, default=50.0, help='duration of a ping read')
+    g.add_argument('--input-ceiling', action='store_true',
+                   help="also probe the key from the digit token's input current vector alone "
+                        "(no simulation), under the configured code and under the dense code "
+                        "with the gate's default bias/gain")
     r = sub.add_parser('report')
     r.add_argument('--out', required=True)
-    a = ap.parse_args()
+    return ap
+
+
+def main():
+    a = build_parser().parse_args()
     {'prepare': prepare, 'simulate': simulate, 'train': train, 'report': report,
      'gate': gate}[a.stage](a)
 

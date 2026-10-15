@@ -71,3 +71,4 @@ docs/*.synctex.gz
 #    each gate.json's provenance to regenerate). gate.json files are tracked. ──
 docs/passkey/gate*/**/gate_*.npz
 docs/passkey/gate/gate_*.npz
+docs/passkey/sparse/**/gate_*.npz

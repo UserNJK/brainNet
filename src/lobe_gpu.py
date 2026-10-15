@@ -24,6 +24,10 @@ that need it raise NotImplementedError rather than run the wrong dynamics.
     C = bl.write_seq(Z)                           # Z [B, L, K] -> [B, L, n_res]
     C = bl.write_seq(Z, drive=q)                  # q [B, L]: per-token input gain
     R = bl.read_seq(Zq)                           # Zq [Lq, K]  -> [B, n_res]
+    P = bl.read_ping(amp, steps)                  # uniform current on the sensory sheet
+    C, S = bl.write_seq(Z, record_state=('stp_u',))   # S['stp_u'] [B, L, N], end of each token
+
+cfg.code == 'kwta' selects the k largest of v = [x, -x] per row (see lobe.kwta_mask).
 """
 from __future__ import annotations
 from typing import Optional
@@ -31,10 +35,10 @@ import numpy as np
 import torch
 
 try:
-    from .lobe import Lobe
+    from .lobe import Lobe, _check_state_names
     from .pattern_battery import rng_isolated
 except ImportError:                                  # flat / script use
-    from lobe import Lobe
+    from lobe import Lobe, _check_state_names
     from pattern_battery import rng_isolated
 
 
@@ -104,6 +108,15 @@ class BatchedLobe:
             x = x.unsqueeze(0).expand(self.B, -1)
         g, b = self.cfg.gain, self.cfg.bias
         I = torch.zeros(self.B, self.N, device=self.dev)
+        if self.cfg.code == 'kwta':
+            # k largest of v = [x, -x] per row; a STABLE sort of -v puts ties at the lower
+            # index first, exactly lobe.kwta_mask's rule
+            v = torch.cat([x, -x], dim=1)                              # [B, 2K]
+            top = torch.sort(-v, dim=1, stable=True).indices[:, :self.cfg.k_active]
+            sel = torch.zeros(v.shape, dtype=torch.bool, device=self.dev).scatter_(1, top, True)
+            on = torch.clamp(self.cfg.sel_bias + g * v, min=0.0)
+            I[:, :2 * self.K] = torch.where(sel, on, torch.full_like(v, b)) + ping
+            return I
         I[:, :self.K] = torch.clamp(b + g * x, min=0.0) + ping
         I[:, self.K:2 * self.K] = torch.clamp(b - g * x, min=0.0) + ping
         return I
@@ -171,12 +184,17 @@ class BatchedLobe:
         return counts
 
     # ── writes and reads (mirror Lobe.write_seq / Lobe.read_seq) ───
-    def write_seq(self, Z, steps: Optional[int] = None, drive=None) -> torch.Tensor:
+    def write_seq(self, Z, steps: Optional[int] = None, drive=None, record_state=None):
         """Z [B, L, K]: present each item for `steps` (default cfg.token_steps),
         then the silent gap. Returns [B, L, n_res] reservoir counts.
         `drive` ([B, L], or [L] shared; non-negative; default None = gain 1) is a
         per-item, per-episode gain on the sensory current (mirrors Lobe.write_seq:
-        item t is presented as drive[:, t] * encode(Z[:, t]))."""
+        item t is presented as drive[:, t] * encode(Z[:, t])).
+        `record_state` (default None) is a tuple of names from _STATE, e.g.
+        ('stp_u',). When given, returns (counts, snaps): snaps[name] is a float32
+        CPU tensor [B, L, N] holding that state at the END of each item's
+        presentation (before the next item and before the final gap). Recording
+        only copies; dynamics and the RNG stream are untouched."""
         Z = torch.as_tensor(Z, device=self.dev, dtype=torch.float32)
         steps = steps or self.cfg.token_steps
         if drive is not None:
@@ -188,14 +206,20 @@ class BatchedLobe:
                                  f"got {tuple(drive.shape)}")
             if not bool((drive >= 0).all() and torch.isfinite(drive).all()):
                 raise ValueError("drive must be finite and non-negative")
+        names = None if record_state is None else _check_state_names(record_state)
+        snaps = None if names is None else {
+            n: torch.zeros(self.B, Z.shape[1], self.N, dtype=torch.float32) for n in names}
         out = torch.zeros(self.B, Z.shape[1], self.cfg.n_res, device=self.dev)
         for t in range(Z.shape[1]):
             I = self.encode(Z[:, t])
             if drive is not None:
                 I = I * drive[:, t:t + 1]
             out[:, t] = self.run(I, steps, record=True)[:, self.res]
+            if snaps is not None:
+                for n in names:
+                    snaps[n][:, t] = getattr(self, n).detach().float().cpu()
         self.run(None, self.cfg.gap_steps)
-        return out
+        return out if snaps is None else (out, snaps)
 
     def _snapshot(self):
         return {k: getattr(self, k).clone() for k in self._STATE}
@@ -217,6 +241,25 @@ class BatchedLobe:
                 for t in range(Zq.shape[-2]):
                     z = Zq[t] if Zq.dim() == 2 else Zq[:, t]
                     tot += self.run(self.encode(z, self.cfg.ping), steps, record=True)
+        finally:
+            self._restore(snap)
+            if gstate is not None:
+                self.gen.set_state(gstate)
+        return tot[:, self.res]
+
+    def read_ping(self, amp: float, steps: Optional[int] = None) -> torch.Tensor:
+        """Non-interfering PING read (mirrors Lobe.read_ping): every sensory neuron
+        gets the same current `amp` for `steps` (default cfg.read_steps), no token
+        content, whatever the input code. Returns [B, n_res] reservoir counts; state
+        and RNG are restored."""
+        steps = steps or self.cfg.read_steps
+        I = torch.zeros(self.B, self.N, device=self.dev)
+        I[:, :self.cfg.n_sensory] = float(amp)
+        snap = self._snapshot()
+        gstate = self.gen.get_state() if self.gen is not None else None
+        try:
+            with rng_isolated():
+                tot = self.run(I, steps, record=True)
         finally:
             self._restore(snap)
             if gstate is not None:

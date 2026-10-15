@@ -1,0 +1,22 @@
+operating-point flags (PLAN_ADDENDUM items 2-3): calib_scan True, inherit_weight_scale True
+Loading weights:   0%|          | 0/148 [00:00<?, ?it/s]Loading weights:   5%|▌         | 8/148 [00:00<00:02, 53.31it/s]Loading weights:  11%|█▏        | 17/148 [00:00<00:04, 29.01it/s]Loading weights: 100%|██████████| 148/148 [00:00<00:00, 254.77it/s]
+drive mode oracle (ORACLE DIAGNOSTIC: uses the key position): mean q 0.695
+references (ridge probe, test): {'key_token_vector': 1.0, 'chunk_mean_vector': 0.995, 'esn_tokens_leak0.1': 0.99, 'esn_tokens_leak0.03': 1.0}
+input code: kwta, k 4 of 128 sensory neurons, background 0.15, selected max(3.0 + 3.0 v, 0)
+input-code ceiling (ridge probe of the key from the digit token's input current, test): configured 0.930 (kwta, k=4), dense_default 1.000 (dense)
+  FROZEN: not scanned (the ends of [0.25, 256] bracket the target; plain bisection)
+  FROZEN: weight_scale 1.739 -> 2.98 Hz (target 3.0, bracketed)
+  FROZEN forgetting curve (tokens after digit: acc): 0:0.81 1:0.51 2:0.22 3:0.08 4:0.81 6:0.19 8:0.11 12:0.12 16:0.08
+  FROZEN key from HIDDEN state at end of chunk: stp_u:0.07 stp_x:0.12 w_adapt:0.12 V:0.11 g_e:0.11 g_i:0.11 all:0.10
+  FROZEN key from STP u at the end of token kpos+k (k: acc[, n_test if < 200]): 0:0.07* 1:0.07* 2:0.07* 3:0.07* 4:0.07* 6:0.07* 8:0.07* 12:0.09*(n=194) 16:0.05*(n=167)   (* u constant across episodes: degenerate probe)
+  FROZEN key from STP u at the end of the chunk (H1 probe): 0.065 (u constant: degenerate probe)
+  FROZEN ping read at end of chunk, 50.0 ms (amp: test acc / val acc): 0.8:0.09/0.12 1.65:0.09/0.10 3.3:0.12/0.10 | primary amp 0.8: 0.090
+FROZEN: key at the digit 0.725 | end of chunk 0.115 | READ d=0 0.080 | 1.9 Hz, scale 1.74, rec 1.00 | 0.6 min
+  STP_RES: rec_scale fixed at 3.360 (no calibration)
+  STP_RES forgetting curve (tokens after digit: acc): 0:0.80 1:0.49 2:0.23 3:0.11 4:0.81 6:0.12 8:0.09 12:0.09 16:0.09
+  STP_RES key from HIDDEN state at end of chunk: stp_u:0.33 stp_x:0.08 w_adapt:0.07 V:0.07 g_e:0.10 g_i:0.09 all:0.09
+  STP_RES key from STP u at the end of token kpos+k (k: acc[, n_test if < 200]): 0:0.41 1:0.58 2:0.56 3:0.45 4:0.44 6:0.80 8:0.78 12:0.70(n=194) 16:0.55(n=167)
+  STP_RES key from STP u at the end of the chunk (H1 probe): 0.325
+  STP_RES ping read at end of chunk, 50.0 ms (amp: test acc / val acc): 0.8:0.07/0.14 1.65:0.11/0.10 3.3:0.08/0.07 | primary amp 0.8: 0.065
+STP_RES: key at the digit 0.725 | end of chunk 0.110 | READ d=0 0.080 | 1.9 Hz, scale 1.74, rec 3.36 | 0.4 min
+GATE FAILED: best READ d=0 0.080 (threshold 0.7, chance 0.10, n_test 200)

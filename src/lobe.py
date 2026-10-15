@@ -25,6 +25,15 @@ Design choices, all deliberate:
   the information) never spike; a bias near rheobase gives a maintained rate
   that every value modulates. Sensory neurons are excitatory, receive no
   synapses, and project to the reservoir.
+* **Sparse code (opt-in, `code='kwta'`).** The dense code above drives every sensory
+  neuron on every token, which keeps the reservoir at ~100 Hz and facilitation at
+  its ceiling. The k-winners code is the opposite regime of the synaptic theory of
+  working memory: with v = [x, -x] over the 2K sensory neurons (ON then OFF), the
+  k largest entries of v (ties to the lower index) are selected and driven with
+  max(sel_bias + gain*v_i, 0); every other sensory neuron gets only the background
+  current `bias` (set from a measured f-I curve to a couple of Hz). A read's ping
+  adds to all sensory neurons in either code. `code='dense'` is the default and is
+  unchanged.
 * **Top-down gain.** `write_seq(..., drive=)` scales the whole sensory current of
   each item by a per-item gain (attentional gain control of the input; reads and
   their ping are untouched), so ordinary items can be made quieter.
@@ -59,6 +68,11 @@ except ImportError:                                  # flat / script use
     from pattern_battery import rng_isolated
 
 
+CODES = ('dense', 'kwta')
+# per-neuron state a snapshot can record (same names as lobe_gpu.BatchedLobe._STATE)
+SNAPSHOT_STATES = ('V', 'g_e', 'g_i', 'w_adapt', 'ref_count', 'stp_u', 'stp_x')
+
+
 @dataclass
 class LobeConfig:
     n_channels   : int   = 64      # host-vector channels (each -> ON + OFF sensory neuron)
@@ -88,6 +102,16 @@ class LobeConfig:
     istdp        : bool  = False   # inhibitory STDP (Vogels et al. 2011)
     target_hz    : float = 5.0
     seed         : int   = 0
+    code         : str   = 'dense' # input code: 'dense' (every channel, ON/OFF) or 'kwta'
+    k_active     : int   = 8       # kwta: sensory neurons selected per token
+    sel_bias     : float = 0.0     # kwta: baseline current of a selected neuron
+
+    def __post_init__(self):
+        if self.code not in CODES:
+            raise ValueError(f"code must be one of {CODES}, not {self.code!r}")
+        if self.code == 'kwta' and not 1 <= self.k_active <= 2 * self.n_channels:
+            raise ValueError(f"k_active must be in [1, {2 * self.n_channels}] for code='kwta', "
+                             f"not {self.k_active}")
 
     @property
     def n_sensory(self) -> int:
@@ -183,6 +207,35 @@ def build_lobe(cfg: LobeConfig) -> BrainNet:
     return brain
 
 
+def kwta_mask(x: np.ndarray, k: int) -> np.ndarray:
+    """Which of the 2K sensory neurons the k-winners code selects for the
+    standardised channel vector x [K]: the k largest entries of v = [x, -x] (ON
+    neurons first, then OFF), ties going to the lower index (a stable sort)."""
+    v = np.concatenate([x, -x])
+    sel = np.zeros(len(v), bool)
+    sel[np.argsort(-v, kind='stable')[:k]] = True
+    return sel
+
+
+def kwta_current(x: np.ndarray, k: int, bias: float, sel_bias: float, gain: float) -> np.ndarray:
+    """Sensory-sheet current [2K] of the k-winners code: a selected neuron gets
+    max(sel_bias + gain*v_i, 0), every other one the background current `bias`."""
+    v = np.concatenate([x, -x])
+    sel = kwta_mask(x, k)
+    I = np.full(len(v), bias, np.float32)
+    I[sel] = np.maximum(sel_bias + gain * v[sel], 0.0)
+    return I
+
+
+def _check_state_names(names) -> tuple:
+    """Normalise a record_state argument to a tuple of known state names."""
+    names = (names,) if isinstance(names, str) else tuple(names)
+    bad = [n for n in names if n not in SNAPSHOT_STATES]
+    if bad or not names:
+        raise ValueError(f"record_state must name states from {SNAPSHOT_STATES}, got {names!r}")
+    return names
+
+
 def _check_drive(drive, n: int) -> np.ndarray:
     """Per-item input gains as a float32 array of length n; non-negative, finite."""
     d = np.asarray(drive, np.float32)
@@ -213,6 +266,9 @@ class Lobe:
         I = np.zeros(self.cfg.N, np.float32)
         K = self.cfg.n_channels
         g, b = self.cfg.gain, self.cfg.bias
+        if self.cfg.code == 'kwta':
+            I[:2 * K] = kwta_current(x, self.cfg.k_active, b, self.cfg.sel_bias, g) + ping
+            return torch.from_numpy(I)
         I[:K] = np.maximum(b + g * x, 0.0) + ping
         I[K:2 * K] = np.maximum(b - g * x, 0.0) + ping
         return torch.from_numpy(I)
@@ -235,8 +291,13 @@ class Lobe:
         self.n_written += 1
         return counts[self.res].numpy()
 
+    def _state_vec(self, name: str) -> np.ndarray:
+        """Current value of one per-neuron state variable, as float32 [N]."""
+        src = self.brain.synapses if name in ('stp_u', 'stp_x') else self.brain.population
+        return getattr(src, name).detach().float().cpu().numpy().copy()
+
     def write_seq(self, Z: np.ndarray, steps: Optional[int] = None,
-                  drive: Optional[np.ndarray] = None) -> np.ndarray:
+                  drive: Optional[np.ndarray] = None, record_state=None):
         """Present a SEQUENCE of host vectors (e.g. one per token) back to back,
         each for `steps` (default cfg.token_steps), then the usual silent gap.
         Returns [len(Z), n_res] reservoir spike counts, one row per item.
@@ -245,19 +306,32 @@ class Lobe:
         per-item multiplicative gain on the sensory sheet's input current: item t
         is presented as drive[t] * encode(Z[t]). Top-down (attentional) gain
         control of sensory input: a low gain lets an ordinary item perturb the
-        reservoir less. It applies to writes only; a read's ping is unaffected."""
+        reservoir less. It applies to writes only; a read's ping is unaffected.
+
+        `record_state` (default None) is a tuple of state names from
+        SNAPSHOT_STATES, e.g. ('stp_u',). When given, the call returns
+        (counts, snaps) where snaps[name] is a float32 [len(Z), N] array: the
+        state at the END of each item's presentation (before the next item and
+        before the final gap). Recording only copies; the dynamics and the RNG
+        stream are untouched."""
         steps = steps or self.cfg.token_steps
         if drive is not None:
             drive = _check_drive(drive, len(Z))
+        names = None if record_state is None else _check_state_names(record_state)
+        snaps = None if names is None else {
+            n: np.zeros((len(Z), self.cfg.N), np.float32) for n in names}
         out = np.zeros((len(Z), self.cfg.n_res), np.float32)
         for i, z in enumerate(Z):
             I = self.encode(z)
             if drive is not None:
                 I = I * float(drive[i])          # exact float32 value; x1.0 is a no-op
             out[i] = self._run(I, steps, record=True)[self.res].numpy()
+            if snaps is not None:
+                for n in names:
+                    snaps[n][i] = self._state_vec(n)
         self._run(None, self.cfg.gap_steps)
         self.n_written += 1
-        return out
+        return out if snaps is None else (out, snaps)
 
     def _copy(self) -> 'Lobe':
         # brain._log is an append-only metrics log nothing in the simulation
@@ -285,6 +359,19 @@ class Lobe:
             for z in Z:
                 tot += probe._run(probe.encode(z, self.cfg.ping), steps, record=True)
         return tot[self.res].numpy()
+
+    def read_ping(self, amp: float, steps: Optional[int] = None) -> np.ndarray:
+        """Non-interfering PING read: every sensory neuron gets the same current
+        `amp` for `steps` (default cfg.read_steps), no token content and whatever
+        the input code, and the reservoir's spike counts are returned. Runs on a
+        copy with the RNG isolated, like read / read_seq: the lobe's state and the
+        global RNG stream are exactly as they were."""
+        I = torch.zeros(self.cfg.N)
+        I[:self.cfg.n_sensory] = float(amp)
+        with rng_isolated():
+            probe = self._copy()
+            counts = probe._run(I, steps or self.cfg.read_steps, record=True)
+        return counts[self.res].numpy()
 
     # ── introspection ───────────────────────────────────────────
     def weights(self) -> torch.Tensor:
@@ -333,6 +420,82 @@ def bisect_scale(rate_at, target_hz: float, lo: float = 0.25, hi: float = 64.0,
         else:
             hi = mid
     return float(np.sqrt(lo * hi)), True
+
+
+def bisect_scale_scan(rate_at, target_hz: float, lo: float = 0.25, hi: float = 64.0,
+                      iters: int = 10, n_scan: int = 7, prefer: float = 5.0,
+                      scan_bracketed: bool = True):
+    """bisect_scale, with the crossing rule for a rate that is flat or not monotone in the
+    scale (e.g. a recurrent scale at a low firing rate, where it barely moves the rate and
+    first lowers, then raises it). docs/passkey/sparse/PLAN_ADDENDUM.md item 3:
+
+    * scan `n_scan` interior log-spaced scales (the grid is `n_scan` + 2 points with the two
+      ends of [lo, hi]), bisect inside EVERY adjacent pair that brackets the target and, if
+      that gives several crossings, take the one closest to `prefer` on a log scale (ties to
+      the lower scale). `prefer` is 1/U, the scale at which a resting recurrent synapse has
+      the efficacy it has in FROZEN (U = 0.2: 5). This is done whether or not the two ends
+      bracket the target: when they do, the rate can still cross the target more than once
+      in between, and then plain bisection would return whichever crossing it happened to
+      converge to;
+    * with scan_bracketed False and the ends bracketing the target this IS bisect_scale
+      (nothing is scanned): for a scale with no preferred value, such as FROZEN's global
+      weight scale;
+    * if no pair brackets the target, return the closest end of [lo, hi] with bracketed
+      False, as bisect_scale does.
+
+    Returns (scale, bracketed, scan). `scan` is a JSON-able record of what was done:
+    scanned (False when only the plain bisection ran), bracketed, ends_bracket,
+    scan_bracketed, target_hz, prefer, lo, hi, n_scan, scales and rates (the grid actually
+    evaluated: just the two ends when nothing was scanned), crossings (a list of
+    {lo, hi, scale, log_dist} for every bracketing pair, each located by bisection;
+    log_dist is |ln(scale / prefer)|), chosen (the crossing returned, None when there is
+    none), choice_margin (the runner-up's log_dist minus the chosen one's: how close the
+    choice was to a tie; None with fewer than two crossings) and returned_scale. Limits: a
+    pair holding an even number of crossings, or a dip between grid points that never
+    reaches the target, is not seen. Needs a deterministic rate_at (the same scale must give
+    the same rate); each scale is evaluated once."""
+    lo, hi, target_hz, prefer = float(lo), float(hi), float(target_hz), float(prefer)
+    cache = {}
+
+    def rate(v):
+        v = float(v)
+        if v not in cache:
+            cache[v] = float(rate_at(v))
+        return cache[v]
+
+    r_lo, r_hi = rate(lo), rate(hi)
+    ends_bracket = min(r_lo, r_hi) <= target_hz <= max(r_lo, r_hi)
+    rec = dict(scanned=False, bracketed=False, ends_bracket=bool(ends_bracket),
+               scan_bracketed=bool(scan_bracketed), target_hz=target_hz, prefer=prefer,
+               lo=lo, hi=hi, n_scan=int(n_scan))
+    if ends_bracket and not scan_bracketed:
+        scale, _ = bisect_scale(rate, target_hz, lo, hi, iters)
+        rec.update(bracketed=True, scales=[lo, hi], rates=[r_lo, r_hi],
+                   crossings=[dict(lo=lo, hi=hi, scale=float(scale),
+                                   log_dist=float(abs(np.log(scale / prefer))))],
+                   chosen=float(scale), choice_margin=None, returned_scale=float(scale))
+        return float(scale), True, rec
+    grid = [float(v) for v in np.geomspace(lo, hi, n_scan + 2)]
+    rates = [rate(v) for v in grid]
+    crossings = []
+    for a, b, ra, rb in zip(grid[:-1], grid[1:], rates[:-1], rates[1:]):
+        if min(ra, rb) <= target_hz <= max(ra, rb):
+            if ra == target_hz and crossings and crossings[-1]['hi'] == a:
+                continue                      # the target sits on a grid point: one crossing, not two
+            s2, _ = bisect_scale(rate, target_hz, a, b, iters)
+            crossings.append(dict(lo=a, hi=b, scale=float(s2),
+                                  log_dist=float(abs(np.log(s2 / prefer)))))
+    best = sorted(crossings, key=lambda c: (c['log_dist'], c['scale']))
+    chosen = best[0]['scale'] if best else None
+    margin = float(best[1]['log_dist'] - best[0]['log_dist']) if len(best) >= 2 else None
+    if not best:
+        returned = lo if abs(r_lo - target_hz) <= abs(r_hi - target_hz) else hi
+    else:
+        returned = chosen
+    rec.update(scanned=True, bracketed=chosen is not None, scales=grid, rates=rates,
+               crossings=crossings, chosen=chosen, choice_margin=margin,
+               returned_scale=float(returned))
+    return rec['returned_scale'], rec['bracketed'], rec
 
 
 def calibrate_scale(cfg: LobeConfig, zs: Sequence[np.ndarray], mu, sd,

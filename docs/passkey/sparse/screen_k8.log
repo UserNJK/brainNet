@@ -1,0 +1,9 @@
+operating-point flags (PLAN_ADDENDUM items 2-3): calib_scan True, inherit_weight_scale True
+Loading weights:   0%|          | 0/148 [00:00<?, ?it/s]Loading weights: 100%|██████████| 148/148 [00:00<00:00, 8825.22it/s]
+references (ridge probe, test): {'key_token_vector': 1.0, 'chunk_mean_vector': 0.995, 'esn_tokens_leak0.1': 0.99, 'esn_tokens_leak0.03': 1.0}
+input code: kwta, k 8 of 128 sensory neurons, background 0.15, selected max(3.0 + 3.0 v, 0)
+input-code ceiling (ridge probe of the key from the digit token's input current, test): configured 1.000 (kwta, k=8), dense_default 1.000 (dense)
+  FROZEN: not scanned (the ends of [0.25, 256] bracket the target; plain bisection)
+  FROZEN: weight_scale 1.112 -> 2.99 Hz (target 3.0, bracketed)
+FROZEN: key at the digit 0.800 | end of chunk 0.080 | READ d=0 0.090 | 2.3 Hz, scale 1.11, rec 1.00 | 1.3 min
+GATE FAILED: best READ d=0 0.090 (threshold 0.7, chance 0.10, n_test 200)
