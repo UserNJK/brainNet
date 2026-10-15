@@ -34,6 +34,15 @@ Design choices, all deliberate:
   current `bias` (set from a measured f-I curve to a couple of Hz). A read's ping
   adds to all sensory neurons in either code. `code='dense'` is the default and is
   unchanged.
+* **Structured recurrence (opt-in, `clusters=C`).** The synaptic theory of working memory
+  reads facilitation out because the facilitated synapses join a selective population to
+  itself; a random reservoir has no such populations. With `clusters = C >= 2` the
+  excitatory reservoir neurons are split into C equal clusters and the sensory sheet into C
+  equal groups (cluster g <-> group g; both by a fixed random partition from a SEPARATE
+  RNG, `cluster_partition`), each E neuron takes `in_sel` of its sensory fan-in from its own
+  group, and extra within-cluster E->E synapses (probability `clu_p`, weight `clu_J` x
+  w_res_e) are added on top of the random recurrent wiring. `clusters = 0` (the default)
+  is the random reservoir, bit for bit. See `build_lobe`.
 * **Top-down gain.** `write_seq(..., drive=)` scales the whole sensory current of
   each item by a per-item gain (attentional gain control of the input; reads and
   their ping are untouched), so ordinary items can be made quieter.
@@ -105,6 +114,11 @@ class LobeConfig:
     code         : str   = 'dense' # input code: 'dense' (every channel, ON/OFF) or 'kwta'
     k_active     : int   = 8       # kwta: sensory neurons selected per token
     sel_bias     : float = 0.0     # kwta: baseline current of a selected neuron
+    clusters     : int   = 0       # structured recurrence (opt-in): E reservoir neurons in this many
+                                   # clusters, each paired with a sensory group; 0 = random reservoir
+    clu_p        : float = 0.4     # clusters: within-cluster E->E connection probability
+    clu_J        : float = 1.0     # clusters: within-cluster weight, in units of w_res_e
+    in_sel       : float = 0.9     # clusters: share of an E neuron's sensory fan-in from its own group
 
     def __post_init__(self):
         if self.code not in CODES:
@@ -112,6 +126,23 @@ class LobeConfig:
         if self.code == 'kwta' and not 1 <= self.k_active <= 2 * self.n_channels:
             raise ValueError(f"k_active must be in [1, {2 * self.n_channels}] for code='kwta', "
                              f"not {self.k_active}")
+        if not 0.0 <= self.in_sel <= 1.0:
+            raise ValueError(f"in_sel must be in [0, 1], not {self.in_sel!r}")
+        if not 0.0 <= self.clu_p <= 1.0:
+            raise ValueError(f"clu_p must be in [0, 1], not {self.clu_p!r}")
+        if not self.clu_J >= 0.0:
+            raise ValueError(f"clu_J must be >= 0, not {self.clu_J!r}")
+        if self.clusters != 0:
+            self.check_clusters(self.clusters)
+
+    def check_clusters(self, C) -> None:
+        """Raise ValueError unless the reservoir's E neurons and the sensory sheet both split
+        into C equal parts (C >= 2: with one group there is no 'other' sensory neuron)."""
+        if isinstance(C, bool) or not isinstance(C, (int, np.integer)) or C < 2:
+            raise ValueError(f"clusters must be 0 (off) or an integer >= 2, not {C!r}")
+        if self.n_exc % C or self.n_sensory % C:
+            raise ValueError(f"clusters={C} must divide both the {self.n_exc} excitatory reservoir "
+                             f"neurons and the {self.n_sensory} sensory neurons")
 
     @property
     def n_sensory(self) -> int:
@@ -120,6 +151,11 @@ class LobeConfig:
     @property
     def N(self) -> int:
         return self.n_sensory + self.n_res
+
+    @property
+    def n_exc(self) -> int:
+        """Excitatory reservoir neurons (the build marks round(inh_frac * n_res) inhibitory)."""
+        return self.n_res - int(round(self.inh_frac * self.n_res))
 
     @property
     def chunk_ms(self) -> float:
@@ -139,8 +175,122 @@ VARIANTS: Dict[str, Dict[str, bool]] = {
 }
 
 
+# SeedSequence keys of the two cluster RNGs. Both are SEPARATE from the build's main RNG
+# (default_rng(cfg.seed)), so asking for clusters never changes a single draw of the
+# inhibitory assignment, the random sensory wiring or the random recurrent wiring.
+_CLU_PARTITION_KEY, _CLU_WIRING_KEY = 7919, 7927
+
+
+def _draw_inhibitory(cfg: LobeConfig, rng: np.random.Generator) -> np.ndarray:
+    """Which of the N neurons are inhibitory: reservoir neurons only, drawn FIRST from the
+    build's main RNG (sensory neurons are excitatory)."""
+    res = np.arange(cfg.n_sensory, cfg.N)
+    is_inh = np.zeros(cfg.N, dtype=bool)
+    is_inh[rng.choice(res, size=int(round(cfg.inh_frac * len(res))), replace=False)] = True
+    return is_inh
+
+
+def cluster_partition(cfg: LobeConfig, C: int):
+    """The fixed random partition behind `clusters=C`: returns (exc_cluster [n_res] int, -1 for
+    an inhibitory neuron, else the cluster 0..C-1 of that excitatory reservoir neuron;
+    sens_group [n_sensory] int, the group 0..C-1 of each sensory neuron). Group g is paired
+    with cluster g. Both are balanced (n_exc / C and n_sensory / C members each).
+
+    It depends only on (cfg.seed, C, n_res, the inhibitory assignment, n_sensory) and is drawn
+    from its own RNG, so it is the same function whether or not cfg.clusters is C: a lobe
+    with clusters = 0 can use cluster_partition(cfg, 16) to define stimulus groups that
+    coincide with those of the clusters = 16 lobe built from the same seed."""
+    cfg.check_clusters(C)
+    is_inh = _draw_inhibitory(cfg, np.random.default_rng(cfg.seed))[cfg.n_sensory:]
+    rng = np.random.default_rng([cfg.seed, _CLU_PARTITION_KEY, int(C)])
+    exc = np.where(~is_inh)[0]
+    exc_cluster = np.full(cfg.n_res, -1, np.int64)
+    exc_cluster[rng.permutation(exc)] = np.repeat(np.arange(C), len(exc) // C)
+    sens_group = np.empty(cfg.n_sensory, np.int64)
+    sens_group[rng.permutation(cfg.n_sensory)] = np.repeat(np.arange(C), cfg.n_sensory // C)
+    return exc_cluster, sens_group
+
+
+def _add_clusters(cfg: LobeConfig, is_inh: np.ndarray, pre_l, post_l, w_l) -> Dict:
+    """Structured recurrence (clusters = C > 0), applied to the lists build_lobe has filled:
+    index 0 holds the random sensory -> reservoir synapses, index 1 the random reservoir ->
+    reservoir ones. Everything the main RNG drew stays as drawn, except:
+
+    (a) sensory -> EXCITATORY reservoir: the random synapses onto E neurons are dropped and
+        redrawn by group. An E neuron of cluster g connects to each sensory neuron of group g
+        with probability p_own = min(1, in_sel * k_in / |group|) and to each other sensory
+        neuron with p_other = (1 - in_sel) * k_in / (n_sensory - |group|). p_own is CAPPED at
+        1: for C = 16 (|group| = 8) in_sel * k_in = 10.8 > 8, so every E neuron takes all 8
+        sensory neurons of its group and the realised fan-in is 8 + 1.2 = 9.2, not k_in = 12
+        (describe() records the realised mean). Inhibitory neurons keep their random sensory
+        input, synapse for synapse. Weights: w_in x U(0.7, 1.3) x weight_scale, as before.
+    (b) ADDITIONAL within-cluster E -> E synapses: each ordered pair of distinct E neurons of
+        one cluster is connected with probability clu_p, with weight
+        clu_J x w_res_e x rec_scale x U(0.7, 1.3) x weight_scale (the heterogeneity and scales
+        of every other synapse), onto the random recurrent wiring. A pair that the random
+        wiring already connects keeps ONE synapse, the one with the larger weight (so a
+        cluster synapse never lowers a random one). They are reservoir axons, so the STP mask
+        (per axon) covers them.
+
+    All cluster draws come from their own RNG (default_rng([seed, 7927, C])), after the
+    partition's. Returns the partition and the realised wiring statistics."""
+    C, ns, s = cfg.clusters, cfg.n_sensory, cfg.weight_scale
+    exc_cluster, sens_group = cluster_partition(cfg, C)
+    rng = np.random.default_rng([cfg.seed, _CLU_WIRING_KEY, int(C)])
+    # (a) sensory -> E, by group
+    keep = is_inh[post_l[0]]                              # inhibitory targets keep what they had
+    n_inh_syn = int(keep.sum())
+    pre_l[0], post_l[0], w_l[0] = pre_l[0][keep], post_l[0][keep], w_l[0][keep]
+    e_loc = np.where(exc_cluster >= 0)[0]                 # reservoir-local indices of the E neurons
+    gsz = ns // C
+    p_own_raw = cfg.in_sel * cfg.k_in / gsz
+    p_own, p_other = min(1.0, p_own_raw), (1.0 - cfg.in_sel) * cfg.k_in / (ns - gsz)
+    own = sens_group[:, None] == exc_cluster[e_loc][None, :]          # [n_sensory, n_exc]
+    si, di = np.where(rng.random(own.shape) < np.where(own, p_own, p_other))
+    w = np.full(len(si), cfg.w_in, np.float32)
+    w *= rng.uniform(0.7, 1.3, len(w)) * s
+    pre_l.append(si); post_l.append(ns + e_loc[di]); w_l.append(w)
+    n_own = int(own[si, di].sum())
+    # (b) within-cluster E -> E
+    cp, cq, n_pairs = [], [], 0
+    for g in range(C):
+        mem = np.where(exc_cluster == g)[0]
+        m = rng.random((len(mem), len(mem))) < cfg.clu_p
+        np.fill_diagonal(m, False)                        # no self-synapses
+        a, b = np.where(m)
+        cp.append(ns + mem[a]); cq.append(ns + mem[b])
+        n_pairs += len(mem) * (len(mem) - 1)
+    cp, cq = np.concatenate(cp), np.concatenate(cq)
+    cw = np.full(len(cp), cfg.clu_J * cfg.w_res_e * cfg.rec_scale, np.float32)
+    cw *= rng.uniform(0.7, 1.3, len(cw)) * s
+    n_drawn, n_merged = len(cp), 0
+    if cfg.clu_J > 0 and n_drawn:
+        ek = pre_l[1].astype(np.int64) * cfg.N + post_l[1]            # unique: one synapse per pair
+        order = np.argsort(ek)
+        ck = cp.astype(np.int64) * cfg.N + cq
+        j = np.minimum(np.searchsorted(ek[order], ck), max(len(ek) - 1, 0))
+        hit = (ek[order][j] == ck) if len(ek) else np.zeros(n_drawn, bool)
+        old = order[j[hit]]                                # the random synapses these pairs already have
+        w_l[1][old] = np.maximum(w_l[1][old], cw[hit])     # keep the larger weight
+        pre_l.append(cp[~hit]); post_l.append(cq[~hit]); w_l.append(cw[~hit])
+        n_merged = int(hit.sum())
+    nE = max(len(e_loc), 1)
+    return dict(
+        exc_cluster=exc_cluster, sens_group=sens_group, clusters=int(C),
+        cluster_size_exc=int(len(e_loc) // C), group_size_sensory=int(gsz),
+        p_own=float(p_own), p_other=float(p_other), p_own_capped=bool(p_own_raw > 1.0),
+        sensory_fanin_exc_mean=len(si) / nE, sensory_fanin_exc_own_mean=n_own / nE,
+        sensory_fanin_exc_other_mean=(len(si) - n_own) / nE,
+        sensory_fanin_inh_mean=n_inh_syn / max(int(is_inh[ns:].sum()), 1),
+        within_cluster_pairs=int(n_pairs), within_cluster_drawn=int(n_drawn),
+        within_cluster_density_drawn=n_drawn / max(n_pairs, 1),
+        within_cluster_merged_with_random=int(n_merged),
+        within_cluster_weight_rule='pair already wired at random: one synapse, the larger weight')
+
+
 def build_lobe(cfg: LobeConfig) -> BrainNet:
-    """Wire the lobe: sensory sheet -> E/I reservoir, nothing projects back."""
+    """Wire the lobe: sensory sheet -> E/I reservoir, nothing projects back. With
+    cfg.clusters = C > 0 the E neurons form C clusters (see _add_clusters)."""
     # weight_scale rescales the whole weight space — weights, the w_max bound and
     # the absolute plasticity steps — so every variant keeps the same RELATIVE
     # dynamics. (Scaling the weights alone would let the first STDP step clamp
@@ -148,13 +298,16 @@ def build_lobe(cfg: LobeConfig) -> BrainNet:
     if cfg.stp_scope not in ('all', 'reservoir'):
         raise ValueError(f"stp_scope must be 'all' or 'reservoir', not {cfg.stp_scope!r}")
     s = cfg.weight_scale
+    # the bound must also hold the largest scaled recurrent weight, or the per-step clamp
+    # would silently cut it ...
+    w_cap = 2.0 * s * max(1.0, cfg.rec_scale)
+    if cfg.clusters:      # ... and the largest cluster synapse (it exceeds the bound above only for clu_J > 15)
+        w_cap = max(w_cap, 1.3 * cfg.clu_J * cfg.w_res_e * cfg.rec_scale * s)
     p = NeuronParams(
         noise_std=cfg.noise_std, noise_sqrt_dt=True,
         A_plus=0.01 * s if cfg.stdp else 0.0,
         A_minus=0.012 * s if cfg.stdp else 0.0,
-        # the bound must also hold the largest scaled recurrent weight, or the
-        # per-step clamp would silently cut it
-        w_max=2.0 * s * max(1.0, cfg.rec_scale),
+        w_max=w_cap,
         enable_stp=cfg.stp,
         # homeo_eta is NOT scaled: synaptic scaling is multiplicative (W *= factor,
         # core.homeostatic_scale), so it is already invariant to weight_scale.
@@ -176,8 +329,7 @@ def build_lobe(cfg: LobeConfig) -> BrainNet:
     res = np.arange(cfg.n_sensory, cfg.N)
 
     # Dale's law inside the reservoir; sensory neurons are excitatory
-    is_inh = np.zeros(cfg.N, dtype=bool)
-    is_inh[rng.choice(res, size=int(round(cfg.inh_frac * len(res))), replace=False)] = True
+    is_inh = _draw_inhibitory(cfg, rng)
     brain.population.set_cell_params(is_inhibitory=torch.tensor(is_inh))
 
     brain.synapses.clear()
@@ -195,6 +347,7 @@ def build_lobe(cfg: LobeConfig) -> BrainNet:
 
     connect(sens, res, cfg.w_in, cfg.w_in, cfg.k_in)
     connect(res, res, cfg.w_res_e * cfg.rec_scale, cfg.w_res_i * cfg.rec_scale, cfg.k_res)
+    cluster_info = _add_clusters(cfg, is_inh, pre_l, post_l, w_l) if cfg.clusters else None
     # int64 explicitly: numpy defaults to int32 on Windows, which torch rejects
     brain.synapses.add_synapses_bulk(
         torch.tensor(np.concatenate(pre_l).astype(np.int64)),
@@ -202,8 +355,10 @@ def build_lobe(cfg: LobeConfig) -> BrainNet:
         torch.tensor(np.concatenate(w_l).astype(np.float32)))
     if cfg.stp and cfg.stp_scope == 'reservoir':
         mask = torch.zeros(cfg.N, dtype=torch.bool)
-        mask[cfg.n_sensory:] = True                      # reservoir axons only
+        mask[cfg.n_sensory:] = True                      # reservoir axons only (cluster synapses too)
         brain.synapses.stp_mask = mask
+    if cluster_info is not None:
+        brain.cluster_info = cluster_info
     return brain
 
 
@@ -333,6 +488,27 @@ class Lobe:
         self.n_written += 1
         return out if snaps is None else (out, snaps)
 
+    def write_currents(self, I: np.ndarray, steps: int, record: bool = False
+                       ) -> Optional[np.ndarray]:
+        """Present a RAW sensory-sheet current I [n_sensory] (no input code; the reservoir
+        gets none) for `steps`, with no gap after it: the building block of probes that
+        script their own stimulus (background, a driven group, ...). Returns the reservoir's
+        [n_res] spike counts over the steps if `record`, else None. Same step function and
+        noise stream as write_seq; BatchedLobe.write_currents is its batched twin."""
+        I = np.asarray(I, np.float32)
+        if I.shape != (self.cfg.n_sensory,):
+            raise ValueError(f"I must have shape ({self.cfg.n_sensory},), got {I.shape}")
+        full = torch.zeros(self.cfg.N)
+        full[:self.cfg.n_sensory] = torch.from_numpy(I)
+        counts = self._run(full, steps, record=record)
+        return counts[self.res].numpy() if record else None
+
+    def run_silent(self, steps: int, record: bool = False) -> Optional[np.ndarray]:
+        """Run `steps` with zero input current (the gate's silence). Returns the reservoir's
+        [n_res] spike counts if `record`, else None."""
+        counts = self._run(None, steps, record=record)
+        return counts[self.res].numpy() if record else None
+
     def _copy(self) -> 'Lobe':
         # brain._log is an append-only metrics log nothing in the simulation
         # reads; copying it would make every read cost O(steps so far).
@@ -379,10 +555,13 @@ class Lobe:
 
     def describe(self) -> Dict:
         b = self.brain
-        return dict(config=asdict(self.cfg), N=self.cfg.N,
-                    n_synapses=int(b.synapses.num_synapses()),
-                    n_inhibitory=int(b.population.is_inhibitory.sum()),
-                    chunk_ms=self.cfg.chunk_ms)
+        d = dict(config=asdict(self.cfg), N=self.cfg.N,
+                 n_synapses=int(b.synapses.num_synapses()),
+                 n_inhibitory=int(b.population.is_inhibitory.sum()),
+                 chunk_ms=self.cfg.chunk_ms)
+        if self.cfg.clusters:        # the realised wiring (p_own is capped at 1, see _add_clusters)
+            d['cluster'] = {k: v for k, v in b.cluster_info.items() if not isinstance(v, np.ndarray)}
+        return d
 
 
 def write_rate_hz(cfg: LobeConfig, zs: Sequence[np.ndarray], mu, sd) -> float:
@@ -424,7 +603,7 @@ def bisect_scale(rate_at, target_hz: float, lo: float = 0.25, hi: float = 64.0,
 
 def bisect_scale_scan(rate_at, target_hz: float, lo: float = 0.25, hi: float = 64.0,
                       iters: int = 10, n_scan: int = 7, prefer: float = 5.0,
-                      scan_bracketed: bool = True):
+                      scan_bracketed: bool = True, nocross: str = 'end'):
     """bisect_scale, with the crossing rule for a rate that is flat or not monotone in the
     scale (e.g. a recurrent scale at a low firing rate, where it barely moves the rate and
     first lowers, then raises it). docs/passkey/sparse/PLAN_ADDENDUM.md item 3:
@@ -441,7 +620,11 @@ def bisect_scale_scan(rate_at, target_hz: float, lo: float = 0.25, hi: float = 6
       (nothing is scanned): for a scale with no preferred value, such as FROZEN's global
       weight scale;
     * if no pair brackets the target, return the closest end of [lo, hi] with bracketed
-      False, as bisect_scale does.
+      False, as bisect_scale does (nocross='end', the default). With nocross='closest' it
+      returns instead the scanned scale (the whole grid, interior points included) whose rate
+      is closest to the target, the lower scale on a tie, again with bracketed False; the
+      record then gains nocross='closest' and nocross_point = {scale, rate_hz, abs_err_hz}.
+      With nocross='end' the record is exactly what it was before this option existed.
 
     Returns (scale, bracketed, scan). `scan` is a JSON-able record of what was done:
     scanned (False when only the plain bisection ran), bracketed, ends_bracket,
@@ -454,6 +637,8 @@ def bisect_scale_scan(rate_at, target_hz: float, lo: float = 0.25, hi: float = 6
     pair holding an even number of crossings, or a dip between grid points that never
     reaches the target, is not seen. Needs a deterministic rate_at (the same scale must give
     the same rate); each scale is evaluated once."""
+    if nocross not in ('end', 'closest'):
+        raise ValueError(f"nocross must be 'end' or 'closest', not {nocross!r}")
     lo, hi, target_hz, prefer = float(lo), float(hi), float(target_hz), float(prefer)
     cache = {}
 
@@ -468,6 +653,8 @@ def bisect_scale_scan(rate_at, target_hz: float, lo: float = 0.25, hi: float = 6
     rec = dict(scanned=False, bracketed=False, ends_bracket=bool(ends_bracket),
                scan_bracketed=bool(scan_bracketed), target_hz=target_hz, prefer=prefer,
                lo=lo, hi=hi, n_scan=int(n_scan))
+    if nocross != 'end':
+        rec['nocross'] = nocross
     if ends_bracket and not scan_bracketed:
         scale, _ = bisect_scale(rate, target_hz, lo, hi, iters)
         rec.update(bracketed=True, scales=[lo, hi], rates=[r_lo, r_hi],
@@ -488,7 +675,12 @@ def bisect_scale_scan(rate_at, target_hz: float, lo: float = 0.25, hi: float = 6
     best = sorted(crossings, key=lambda c: (c['log_dist'], c['scale']))
     chosen = best[0]['scale'] if best else None
     margin = float(best[1]['log_dist'] - best[0]['log_dist']) if len(best) >= 2 else None
-    if not best:
+    if not best and nocross == 'closest':
+        k = int(np.argmin([abs(r - target_hz) for r in rates]))      # first minimum: the lower scale
+        returned = grid[k]
+        rec['nocross_point'] = dict(scale=float(grid[k]), rate_hz=float(rates[k]),
+                                    abs_err_hz=float(abs(rates[k] - target_hz)))
+    elif not best:
         returned = lo if abs(r_lo - target_hz) <= abs(r_hi - target_hz) else hi
     else:
         returned = chosen

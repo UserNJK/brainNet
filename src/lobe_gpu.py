@@ -26,6 +26,8 @@ that need it raise NotImplementedError rather than run the wrong dynamics.
     R = bl.read_seq(Zq)                           # Zq [Lq, K]  -> [B, n_res]
     P = bl.read_ping(amp, steps)                  # uniform current on the sensory sheet
     C, S = bl.write_seq(Z, record_state=('stp_u',))   # S['stp_u'] [B, L, N], end of each token
+    C = bl.write_currents(I, steps, record=True)  # raw sensory currents I [B, n_sensory] or [n_sensory]
+    C = bl.run_silent(steps, record=True)         # zero input: [B, n_res] counts
 
 cfg.code == 'kwta' selects the k largest of v = [x, -x] per row (see lobe.kwta_mask).
 """
@@ -220,6 +222,29 @@ class BatchedLobe:
                     snaps[n][:, t] = getattr(self, n).detach().float().cpu()
         self.run(None, self.cfg.gap_steps)
         return out if snaps is None else (out, snaps)
+
+    def write_currents(self, I, steps: int, record: bool = False) -> Optional[torch.Tensor]:
+        """Present a RAW sensory-sheet current for `steps`, with no gap after it (mirrors
+        Lobe.write_currents; the same step function and noise stream as write_seq). I is
+        [B, n_sensory] (one stimulus per episode) or [n_sensory] (shared); the reservoir
+        gets no current. Returns [B, n_res] reservoir spike counts over the steps if
+        `record`, else None. Advances every copy, like write_seq."""
+        I = torch.as_tensor(I, device=self.dev, dtype=torch.float32)
+        if I.dim() == 1:
+            I = I.unsqueeze(0).expand(self.B, -1)
+        if tuple(I.shape) != (self.B, self.cfg.n_sensory):
+            raise ValueError(f"I must be [B, n_sensory] = {(self.B, self.cfg.n_sensory)} or "
+                             f"[n_sensory], got {tuple(I.shape)}")
+        full = torch.zeros(self.B, self.N, device=self.dev)
+        full[:, :self.cfg.n_sensory] = I
+        counts = self.run(full, steps, record=record)
+        return counts[:, self.res] if record else None
+
+    def run_silent(self, steps: int, record: bool = False) -> Optional[torch.Tensor]:
+        """Run `steps` with zero input current (the gate's silence; mirrors Lobe.run_silent).
+        Returns [B, n_res] reservoir spike counts if `record`, else None."""
+        counts = self.run(None, steps, record=record)
+        return counts[:, self.res] if record else None
 
     def _snapshot(self):
         return {k: getattr(self, k).clone() for k in self._STATE}

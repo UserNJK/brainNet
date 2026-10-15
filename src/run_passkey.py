@@ -43,7 +43,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 from lobe import (Lobe, LobeConfig, VARIANTS, calibrate_scale, write_rate_hz, bisect_scale,  # noqa: E402
-                  bisect_scale_scan)
+                  bisect_scale_scan, cluster_partition)
 from run_pattern_study import provenance, _atomic_json                         # noqa: E402
 
 MODEL_ID = 'openai-community/gpt2'
@@ -794,6 +794,112 @@ def _gpu_gate_variant(cfg, Z, Zq, kpos, mu, sd, batch, seed, offsets=(), hidden=
     return ENC, END, READ, rates, DEC, HID, dict(uoff=UOFF, uend=UEND, ping=PING)
 
 
+def _cluster_probe_steps(cfg, ms):
+    """Simulation steps of `ms` milliseconds (at least one)."""
+    return max(1, int(round(ms / (cfg.dt * 1000.0))))
+
+
+def _gpu_cluster_probe(cfg, mu, sd, labels, sp, delays, n_groups, stim_current, stim_ms, ping_amp,
+                       ping_ms, baseline_ms, batch, seed, template=None, device='cuda'):
+    """The cluster-memory probe (docs/passkey/clusters/PLAN.md, Phase A) on the batched engine,
+    for ONE calibrated lobe config. Episode e (label c = labels[e] in 0..n_groups-1):
+      1. baseline_ms with every sensory neuron at the background current cfg.bias,
+      2. stim_ms with sensory group c at stim_current (all others at cfg.bias),
+      3. a silence of `delay` seconds (zero input current, the gate's SILENCE),
+      4. a non-interfering ping read (read_ping) of ping_ms at ping_amp.
+    The sensory groups are cluster_partition(cfg, n_groups)[1]; for a lobe built with
+    clusters == n_groups they are the groups wired to the clusters, for any other lobe (the
+    no-cluster control) just a fixed partition. Each delay runs on its own fresh BatchedLobe(s),
+    the same episodes and labels for every delay. sp = {train, val, test} index arrays.
+    Returns {str(delay): dict} with
+      ping          ridge probe (ridge_probe_ex) of c from the reservoir counts during the ping
+                    (test acc, validation acc, lambda, chance, n_test)
+      u_probe       the same probe on the STP u of the reservoir axons at ping onset (constant:
+                    u is the same in every episode, i.e. a lobe without STP: degenerate)
+      rates_hz      mean EXCITATORY reservoir rate over the episodes in the baseline window, the
+                    stimulus window and the last min(500 ms, delay) of the silence, their
+                    silence/baseline ratio, and a trace of the whole silence in <= 100 ms bins
+      ping_response mean ping spikes per neuron of the stimulated cluster (the E neurons whose
+                    cluster index is c) vs the other clusters' E neurons, and the same for u;
+                    defined_by says whether those clusters are wired (cfg.clusters == n_groups)
+                    or only a seeded partition of a random reservoir (a null)
+    The engine seed of delay i is seed + i (+ 1000 x the first episode, for a later batch), the
+    same for every variant, so FROZEN and STP_RES see paired noise streams."""
+    from lobe_gpu import BatchedLobe
+    E, G = len(labels), n_groups
+    exc_cl, grp = cluster_partition(cfg, G)
+    is_exc = exc_cl >= 0
+    n_exc = int(is_exc.sum())
+    wired = cfg.clusters == G
+    if template is None:
+        with _quiet():
+            template = Lobe(cfg, mu, sd)
+    if wired:                       # the probe's groups must be the lobe's own
+        ci = template.brain.cluster_info
+        assert np.array_equal(ci['exc_cluster'], exc_cl) and np.array_equal(ci['sens_group'], grp)
+    st = lambda ms: _cluster_probe_steps(cfg, ms)
+    n_base, n_stim, n_ping, n_bin = st(baseline_ms), st(stim_ms), st(ping_ms), st(100.0)
+    out = {}
+    for di, delay in enumerate(delays):
+        n_sil = st(delay * 1000.0)
+        n_last = min(st(500.0), n_sil)
+        bins = lambda n: [min(n_bin, n - k) for k in range(0, n, n_bin)]      # [] for n = 0
+        sil_bins = bins(n_sil - n_last) + bins(n_last)
+        n_first = len(bins(n_sil - n_last))
+        base, stim = np.zeros(E), np.zeros(E)
+        trace = np.zeros((len(sil_bins), E))
+        PING = np.zeros((E, cfg.n_res), np.float32)
+        U = np.zeros((E, cfg.n_res), np.float32)
+        for i0 in range(0, E, batch):
+            idx = np.arange(i0, min(E, i0 + batch))
+            bl = BatchedLobe(template, batch=len(idx), device=device, seed=seed + di + 1_000 * i0)
+            ie = torch.as_tensor(is_exc, device=bl.dev)
+            sel = torch.as_tensor(grp[None, :] == np.asarray(labels)[idx][:, None], device=bl.dev)
+            I_bg = torch.full((cfg.n_sensory,), float(cfg.bias), device=bl.dev)
+            I_stim = torch.where(sel, float(stim_current), I_bg[None, :])          # [b, n_sensory]
+            esum = lambda c: c[:, ie].sum(1).cpu().numpy()                      # E spikes per episode
+            base[idx] = esum(bl.write_currents(I_bg, n_base, record=True))
+            stim[idx] = esum(bl.write_currents(I_stim, n_stim, record=True))
+            for k, m in enumerate(sil_bins):
+                trace[k, idx] = esum(bl.run_silent(m, record=True))
+            U[idx] = bl.stp_u[:, bl.res].float().cpu().numpy()                  # u at ping onset
+            PING[idx] = bl.read_ping(ping_amp, n_ping).cpu().numpy()
+        y = np.asarray(labels)
+        rate = lambda counts, n: float((counts / (n_exc * n * cfg.dt)).mean())   # Hz, mean over episodes
+        last = trace[n_first:].sum(0)
+        r_base, r_last = rate(base, n_base), rate(last, n_last)
+        probe = lambda F: ridge_probe_ex(F[sp['train']], y[sp['train']], F[sp['val']], y[sp['val']],
+                                         F[sp['test']], y[sp['test']], G)
+        acc, lam, va = probe(PING)
+        u_acc, u_lam, u_va = probe(U)
+        own = exc_cl[None, :] == y[:, None]                                    # [E, n_res]
+        oth = is_exc[None, :] & ~own
+        split = lambda F: ((F * own).sum(1) / own.sum(1), (F * oth).sum(1) / oth.sum(1))
+        (p_own, p_oth), (u_own, u_oth) = split(PING), split(U)
+        d = p_own - p_oth
+        out[str(delay)] = dict(
+            delay_s=float(delay), delay_steps=int(n_sil),
+            ping=dict(acc=acc, val_acc=va, lam=lam, chance=1.0 / G, n_test=int(len(sp['test'])),
+                      mean_count_per_neuron=float(PING.mean())),
+            u_probe=dict(acc=u_acc, val_acc=u_va, lam=u_lam, constant=rows_constant(U),
+                         mean_u=float(U.mean())),
+            rates_hz=dict(baseline=r_base, baseline_ms=float(n_base * cfg.dt * 1000),
+                          stimulus=rate(stim, n_stim),
+                          silence_last=r_last, silence_last_ms=float(n_last * cfg.dt * 1000),
+                          silence_over_baseline=(r_last / r_base) if r_base > 0 else None,
+                          silence_trace=dict(
+                              t_end_ms=[float(t) for t in np.cumsum(sil_bins) * cfg.dt * 1000],
+                              rate_hz=[rate(trace[k], m) for k, m in enumerate(sil_bins)])),
+            ping_response=dict(
+                defined_by=('wired clusters (cfg.clusters == groups)' if wired else
+                            'seeded partition of a lobe without that many clusters: a null'),
+                stimulated_spikes_per_neuron=float(p_own.mean()),
+                other_spikes_per_neuron=float(p_oth.mean()),
+                stimulated_minus_other=float(d.mean()), stimulated_minus_other_sem=float(d.std() / np.sqrt(E)),
+                stimulated_u=float(u_own.mean()), other_u=float(u_oth.mean())))
+    return out
+
+
 def _gpu_rate(cfg, Zc, mu, sd):
     """Mean reservoir write rate (Hz) over sequences Zc [n, L, K] on the GPU."""
     from lobe_gpu import BatchedLobe
@@ -823,7 +929,8 @@ def stp_res_weight_scale(cfg, frozen_ws, inherit):
     return cfg
 
 
-def _gpu_calibrate(cfg, Zc, mu, sd, target, lo=CALIB_LO, hi=CALIB_HI, iters=10, scan=False):
+def _gpu_calibrate(cfg, Zc, mu, sd, target, lo=CALIB_LO, hi=CALIB_HI, iters=10, scan=False,
+                   nocross='end'):
     """Bisect the variant's scale field (log scale, direction measured) on the
     GPU until the write rate matches target. Returns (scale, bracketed, scan_record).
     With scan=True (PLAN_ADDENDUM item 3) the rate is scanned between interior scales and
@@ -834,12 +941,15 @@ def _gpu_calibrate(cfg, Zc, mu, sd, target, lo=CALIB_LO, hi=CALIB_HI, iters=10, 
     ends of [lo, hi] bracket the target; FROZEN's global weight_scale has no preferred
     value, so when its ends bracket the target the plain bisection runs and nothing is
     scanned (scan_record says so); if they do not, the scan is the fallback. Default (scan
-    False): plain bisection, or the closest end with bracketed False, scan_record None."""
+    False): plain bisection, or the closest end with bracketed False, scan_record None.
+    nocross (scan only; --calib-nocross): what the scan returns when NO pair brackets the
+    target: 'end' (default) the closest end of [lo, hi]; 'closest' the scanned scale whose rate
+    is closest to the target (bracketed False either way; lobe.bisect_scale_scan)."""
     field = _calib_field(cfg)
     rate_at = lambda v: _gpu_rate(dataclasses.replace(cfg, **{field: v}), Zc, mu, sd)
     if scan:
         return bisect_scale_scan(rate_at, target, lo, hi, iters, prefer=STP_PREFER_SCALE,
-                                 scan_bracketed=(field == 'rec_scale'))
+                                 scan_bracketed=(field == 'rec_scale'), nocross=nocross)
     scale, ok = bisect_scale(rate_at, target, lo, hi, iters)
     return scale, ok, None
 
@@ -857,7 +967,10 @@ def _scan_line(v, scan):
             ' '.join(f"{s:.3g}:{r:.2f}" for s, r in zip(scan['scales'], scan['rates'])) +
             f" | crossings of {scan['target_hz']:.2f} Hz at {cr} | " +
             (f"chose {scan['chosen']:.3f} (closest to {scan['prefer']:g} on a log scale{tie})"
-             if scan['chosen'] is not None else "no crossing: closest end"))
+             if scan['chosen'] is not None else
+             (f"no crossing: closest scanned point {scan['nocross_point']['scale']:.3f} "
+              f"({scan['nocross_point']['rate_hz']:.2f} Hz)" if 'nocross_point' in scan
+              else "no crossing: closest end")))
 
 
 def gate(a):
@@ -885,12 +998,21 @@ def gate(a):
     only when its ends do not). Both flags are ON by default for --code kwta (the
     registered operating point; --no-... turns them off) and OFF for the dense code
     (the unchanged gate); the resolved values are printed and recorded in
-    config. The scan is recorded in lobes[v].calibration.scan. Rate matching is
+    config. The scan is recorded in lobes[v].calibration.scan. --calib-nocross closest (default
+    end) makes a scan that finds no crossing return the scanned scale whose rate is closest
+    to the target (bracketed False) instead of the closest end of the range. Rate matching is
     measured on the first calib_window tokens of a chunk (config.calib_window);
     write_rate_hz is the mean over the whole chunk, which is lower, and is not the
     target. Unlabeled inputs of ALL episodes, test episodes included, set the input
     standardisation (mu, sd) and supply the rate-matching batch (config.
-    unlabeled_inputs); no label and no probe outcome enters either."""
+    unlabeled_inputs); no label and no probe outcome enters either.
+
+    Structured-recurrence study (docs/passkey/clusters/PLAN.md), all opt-in: --clusters C
+    (+ --clu-J, --clu-p, --in-sel) wires the lobe's E neurons into C clusters with a paired
+    sensory group each (lobe.py, build_lobe); --cluster-probe runs the cluster-memory probe
+    on every calibrated variant (_gpu_cluster_probe: stimulate sensory group c, a silence of
+    each --cluster-delays, then a uniform ping; decodes c from the ping response) and records
+    lobes[v].cluster_probe[str(delay)]. With clusters 0 and no new flag the gate is unchanged."""
     vlist = [x.strip() for x in a.variants.split(',') if x.strip()]
     fixed = parse_fixed_scale(a.fixed_scale, vlist)
     if a.drive_mode not in DRIVE_MODES:
@@ -912,6 +1034,25 @@ def gate(a):
                              "it cannot also be in --fixed-scale")
     if not a.ping_ms > 0:
         raise SystemExit("--ping-ms must be positive")
+    # structured recurrence + the cluster-memory probe (all default to off: the unmodified gate)
+    cluster_delays = parse_num_list(a.cluster_delays, float, '--cluster-delays')
+    cluster_groups = a.cluster_groups if a.cluster_groups else (a.clusters if a.clusters else 16)
+    try:
+        chk = LobeConfig(n_channels=a.channels, n_res=a.n_res, clusters=a.clusters, clu_p=a.clu_p,
+                         clu_J=a.clu_J, in_sel=a.in_sel)
+        if a.cluster_probe:
+            chk.check_clusters(cluster_groups)
+    except ValueError as e:
+        raise SystemExit(f"--clusters / --clu-J / --clu-p / --in-sel / --cluster-groups: {e}")
+    if a.cluster_probe:
+        if a.engine != 'gpu':
+            raise SystemExit("--cluster-probe needs --engine gpu")
+        if not cluster_delays or not all(d > 0 for d in cluster_delays):
+            raise SystemExit("--cluster-delays must list positive delays (seconds)")
+        if not (a.cluster_stim_ms > 0 and a.cluster_ping_ms > 0 and a.cluster_baseline_ms > 0):
+            raise SystemExit("--cluster-stim-ms, --cluster-ping-ms and --cluster-baseline-ms must be positive")
+        if a.cluster_stim_current < 0 or a.cluster_ping_amp < 0:
+            raise SystemExit("--cluster-stim-current and --cluster-ping-amp must be non-negative")
     if a.code == 'kwta':
         if not 1 <= a.k_active <= 2 * a.channels:
             raise SystemExit(f"--k-active must be in [1, {2 * a.channels}] for --code kwta")
@@ -937,6 +1078,9 @@ def gate(a):
               f"inherit_weight_scale {a.inherit_weight_scale}", flush=True)
     if not 0 < a.calib_lo < a.calib_hi:
         raise SystemExit("need 0 < --calib-lo < --calib-hi")
+    if a.calib_nocross != 'end' and not a.calib_scan:
+        raise SystemExit("--calib-nocross closest acts on the --calib-scan only (plain bisection "
+                         "always returns the closest end)")
     if a.engine != 'gpu' and (a.calib_scan or (a.calib_lo, a.calib_hi) != (CALIB_LO, CALIB_HI)):
         raise SystemExit("--calib-lo, --calib-hi and --calib-scan act on the GPU rate matching only; "
                          "the CPU engine's calibration always searches up to 256")
@@ -1016,11 +1160,20 @@ def gate(a):
 
     base = LobeConfig(n_channels=a.channels, n_res=a.n_res, seed=a.lobe_seed, bias=a.bias,
                       gain=a.gain, token_steps=a.token_steps, code=a.code,
-                      k_active=a.k_active, sel_bias=a.sel_bias)
+                      k_active=a.k_active, sel_bias=a.sel_bias, clusters=a.clusters,
+                      clu_p=a.clu_p, clu_J=a.clu_J, in_sel=a.in_sel)
     ping_steps = max(1, int(round(a.ping_ms / (base.dt * 1000.0))))
     if a.code == 'kwta':
         print(f"input code: kwta, k {a.k_active} of {base.n_sensory} sensory neurons, background "
               f"{a.bias}, selected max({a.sel_bias} + {a.gain} v, 0)", flush=True)
+    if a.clusters:
+        print(f"structured recurrence: {a.clusters} clusters of {base.n_exc // a.clusters} E neurons, "
+              f"{base.n_sensory // a.clusters} sensory neurons per group, within-cluster E->E p "
+              f"{a.clu_p} x {a.clu_J} w_res_e, in_sel {a.in_sel}", flush=True)
+    if a.cluster_probe:
+        # labels c balanced over the groups, shuffled with the gate seed; the gate's split
+        probe_labels = np.arange(len(y)) % cluster_groups
+        np.random.default_rng(a.seed + 3).shuffle(probe_labels)
     if a.input_ceiling:
         # how much of the key the input code alone carries (no simulation), for the configured
         # code and for the gate's default dense code
@@ -1042,6 +1195,7 @@ def gate(a):
         tr, va, te = (ix[ok[ix]] for ix in (sp['train'], sp['val'], sp['test']))
         return ridge_probe(F[tr], y[tr], F[va], y[va], F[te], y[te], a.keys)[0], int(len(te))
     calib = [Z[i] for i in np.random.default_rng(0).choice(len(y), a.calib_n, replace=False)]
+    nocross_txt = 'closest end' if a.calib_nocross == 'end' else 'closest scanned point'
     target = None
     frozen_ws = None                  # FROZEN's global weight scale, once it has been set
     calib_info = {}
@@ -1083,7 +1237,8 @@ def gate(a):
                     # its own write rate is --target-hz, and the later variants match that
                     f = _calib_field(cfg)
                     scale, bracketed, scan = _gpu_calibrate(cfg, Zc, mu, sd, a.target_hz,
-                                                            a.calib_lo, a.calib_hi, scan=a.calib_scan)
+                                                            a.calib_lo, a.calib_hi, scan=a.calib_scan,
+                                                            nocross=a.calib_nocross)
                     cfg = dataclasses.replace(cfg, **{f: scale})
                     target = _gpu_rate(cfg, Zc, mu, sd)
                     calib_info[v] = dict(field=f, scale=scale, bracketed=bracketed,
@@ -1092,12 +1247,12 @@ def gate(a):
                         calib_info[v]['scan'] = scan
                         print(_scan_line(v, scan), flush=True)
                     print(f"  {v}: {f} {scale:.3f} -> {target:.2f} Hz (target {a.target_hz}, "
-                          f"{'bracketed' if bracketed else 'NOT bracketed: closest end'})", flush=True)
+                          f"{'bracketed' if bracketed else 'NOT bracketed: ' + nocross_txt})", flush=True)
                 elif need_target:
                     target = _gpu_rate(cfg, Zc, mu, sd)
             else:
                 scale, bracketed, scan = _gpu_calibrate(cfg, Zc, mu, sd, target, a.calib_lo, a.calib_hi,
-                                                        scan=a.calib_scan)
+                                                        scan=a.calib_scan, nocross=a.calib_nocross)
                 cfg = dataclasses.replace(cfg, **{_calib_field(cfg): scale})
                 calib_info[v] = dict(field=_calib_field(cfg), scale=scale, bracketed=bracketed,
                                      target_hz=target, rate_hz=_gpu_rate(cfg, Zc, mu, sd))
@@ -1106,7 +1261,7 @@ def gate(a):
                     print(_scan_line(v, scan), flush=True)
                 print(f"  {v}: {calib_info[v]['field']} {scale:.3f} -> "
                       f"{calib_info[v]['rate_hz']:.1f} Hz (target {target:.1f}, "
-                      f"{'bracketed' if bracketed else 'NOT bracketed: closest end'})", flush=True)
+                      f"{'bracketed' if bracketed else 'NOT bracketed: ' + nocross_txt})", flush=True)
             ENC, END, READ, rates, DEC, HID, extra = _gpu_gate_variant(
                 cfg, Z, Zq, kpos, mu, sd, a.batch, a.seed + 7 * len(res['lobes']) + 1,
                 offsets, hidden=a.hidden_probe, drive=drive, u_offsets=u_offsets,
@@ -1200,6 +1355,36 @@ def gate(a):
                   ' '.join(f"{q}:{ping['amps'][str(q)]['acc']:.2f}/{ping['amps'][str(q)]['val_acc']:.2f}"
                            for q in ping_amps) +
                   f" | primary amp {best}: {ping['primary']['acc']:.3f}", flush=True)
+        wiring = cprobe = None
+        if a.clusters or a.cluster_probe:
+            with _quiet():
+                tw = Lobe(cfg, mu, sd)                     # the calibrated lobe's wiring, for the record
+            if a.clusters:
+                wiring = tw.describe()['cluster']
+                print(f"  {v} wiring: sensory fan-in of E neurons {wiring['sensory_fanin_exc_mean']:.2f} "
+                      f"(own group {wiring['sensory_fanin_exc_own_mean']:.2f}; p_own {wiring['p_own']:.3f}"
+                      f"{' CAPPED at 1' if wiring['p_own_capped'] else ''}, p_other {wiring['p_other']:.4f}), "
+                      f"within-cluster E->E drawn density {wiring['within_cluster_density_drawn']:.3f} "
+                      f"({wiring['within_cluster_merged_with_random']} pairs also random: larger weight kept)",
+                      flush=True)
+        if a.cluster_probe:
+            tp = time.time()
+            cprobe = _gpu_cluster_probe(cfg, mu, sd, probe_labels, sp, cluster_delays, cluster_groups,
+                                        a.cluster_stim_current, a.cluster_stim_ms, a.cluster_ping_amp,
+                                        a.cluster_ping_ms, a.cluster_baseline_ms, a.batch,
+                                        a.seed * 100_003 + 90_001, template=tw)
+            for dl, cp in cprobe.items():
+                rt, pr, ur = cp['rates_hz'], cp['ping_response'], cp['u_probe']
+                ratio = rt['silence_over_baseline']
+                print(f"  {v} cluster probe, delay {dl} s: ping decode {cp['ping']['acc']:.3f} "
+                      f"(val {cp['ping']['val_acc']:.3f}, chance {cp['ping']['chance']:.3f}) | u at ping "
+                      f"{ur['acc']:.3f}{'*' if ur['constant'] else ''} | E rate Hz baseline "
+                      f"{rt['baseline']:.2f}, stimulus {rt['stimulus']:.2f}, last {rt['silence_last_ms']:.0f} ms "
+                      f"of silence {rt['silence_last']:.2f} (x{'nan' if ratio is None else '%.2f' % ratio}) | "
+                      f"ping spikes/neuron stimulated {pr['stimulated_spikes_per_neuron']:.3f} vs other "
+                      f"{pr['other_spikes_per_neuron']:.3f}", flush=True)
+            print(f"  {v} cluster probe: {time.time() - tp:.0f} s  (* u constant across episodes: "
+                  "degenerate probe)", flush=True)
         r = dict(encode_at_key=probe(ENC), end_of_chunk=probe(END), read_d0=probe(READ),
                  decay=decay, hidden_state_end_of_chunk=hidden_acc,
                  u_probe=u_probe, u_end_of_chunk=u_end, ping=ping,
@@ -1207,6 +1392,10 @@ def gate(a):
                  rec_scale=cfg.rec_scale, stp_scope=cfg.stp_scope,
                  calibration=calib_info.get(v),
                  target_rate_hz=target, wall_min=(time.time() - t1) / 60)
+        if wiring is not None:
+            r['wiring'] = wiring
+        if cprobe is not None:
+            r['cluster_probe'] = cprobe
         res['lobes'][v] = r
         np.savez_compressed(os.path.join(a.out, f'gate_{v}.npz'), enc=ENC, end=END, read=READ)
         print(f"{v}: key at the digit {r['encode_at_key']:.3f} | end of chunk "
@@ -1224,6 +1413,18 @@ def gate(a):
                            target_hz=a.target_hz, calib_lo=a.calib_lo, calib_hi=a.calib_hi,
                            calib_scan=a.calib_scan, stp_prefer_scale=STP_PREFER_SCALE,
                            inherit_weight_scale=a.inherit_weight_scale,
+                           calib_nocross=a.calib_nocross,
+                           clusters=a.clusters, clu_J=a.clu_J, clu_p=a.clu_p, in_sel=a.in_sel,
+                           cluster_probe=(dict(
+                               groups=cluster_groups, delays_s=cluster_delays,
+                               stim_current=a.cluster_stim_current, stim_ms=a.cluster_stim_ms,
+                               ping_amp=a.cluster_ping_amp, ping_ms=a.cluster_ping_ms,
+                               baseline_ms=a.cluster_baseline_ms, background=a.bias, silence_current=0.0,
+                               engine_seed=a.seed * 100_003 + 90_001, label_seed=a.seed + 3,
+                               n_labels_per_group=int(np.bincount(probe_labels).min()),
+                               split=dict(train=int(len(sp['train'])), val=int(len(sp['val'])),
+                                          test=int(len(sp['test']))))
+                               if a.cluster_probe else None),
                            # what sets the input standardisation and the rate-matching batch:
                            # token vectors only, drawn from all episodes (test included); no label
                            # and no probe outcome. Probes never see the test episodes in a fit.
@@ -1454,6 +1655,48 @@ def build_parser():
                         'kwta (the registered operating point), OFF for the dense code, where '
                         'STP_RES keeps weight_scale 1.0 and only rec_scale is matched (the unchanged '
                         'gate). --no-inherit-weight-scale forces it off')
+    g.add_argument('--calib-nocross', choices=['end', 'closest'], default='end',
+                   help="--calib-scan, when NO pair of scanned scales brackets the target rate: "
+                        "'end' (default, as before) takes the closest end of [--calib-lo, --calib-hi]; "
+                        "'closest' takes the scanned scale (interior points included) whose rate is "
+                        "closest to the target. bracketed is False either way and the choice is "
+                        "recorded in calibration.scan")
+    g.add_argument('--clusters', type=int, default=0,
+                   help='structured recurrence (docs/passkey/clusters/PLAN.md): split the E reservoir '
+                        'neurons into this many clusters, each with a paired sensory group, strong '
+                        'within-cluster E->E synapses and group-selective sensory input; must divide '
+                        'the excitatory reservoir neurons and the sensory neurons. 0 (default) = the '
+                        'random reservoir, unchanged')
+    g.add_argument('--clu-J', type=float, default=1.0,
+                   help='--clusters: weight of a within-cluster E->E synapse in units of w_res_e '
+                        '(under the same weight_scale / rec_scale / heterogeneity)')
+    g.add_argument('--clu-p', type=float, default=0.4,
+                   help='--clusters: probability of a within-cluster E->E synapse (added to the '
+                        'random recurrent wiring)')
+    g.add_argument('--in-sel', type=float, default=0.9,
+                   help='--clusters: share of the expected sensory fan-in (k_in) of an E neuron drawn '
+                        'from the sensory group paired with its cluster (capped at all of the group)')
+    g.add_argument('--cluster-probe', action='store_true',
+                   help='GPU only: after calibration, the cluster-memory probe on every variant: '
+                        'baseline, a stimulus on sensory group c, a silence of each --cluster-delays, '
+                        'a uniform ping read; c is decoded from the ping response (ridge, 600/200/200). '
+                        'Records ping decoding, the u-probe at ping onset, the excitatory rate in the '
+                        'baseline and in the silence, and the ping response by cluster')
+    g.add_argument('--cluster-delays', default='0.5,1,2',
+                   help='--cluster-probe: silences (seconds), each its own set of fresh lobes')
+    g.add_argument('--cluster-groups', type=int, default=None,
+                   help='--cluster-probe: number of stimulus groups / labels (default --clusters, '
+                        'or 16 when --clusters is 0)')
+    g.add_argument('--cluster-stim-current', type=float, default=5.5,
+                   help='--cluster-probe: current on the stimulated sensory group (the others stay '
+                        'at --bias)')
+    g.add_argument('--cluster-stim-ms', type=float, default=100.0, help='--cluster-probe: stimulus duration')
+    g.add_argument('--cluster-ping-amp', type=float, default=1.65,
+                   help='--cluster-probe: uniform ping current on every sensory neuron')
+    g.add_argument('--cluster-ping-ms', type=float, default=50.0, help='--cluster-probe: ping duration')
+    g.add_argument('--cluster-baseline-ms', type=float, default=100.0,
+                   help='--cluster-probe: baseline window before the stimulus (every sensory neuron '
+                        'at --bias)')
     g.add_argument('--u-offsets', default='',
                    help="GPU only: e.g. '0,1,2,4' = ridge probe of the key from the reservoir "
                         "axons' STP facilitation u at the end of token kpos+k (kpos = the digit's "

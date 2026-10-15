@@ -72,3 +72,4 @@ docs/*.synctex.gz
 docs/passkey/gate*/**/gate_*.npz
 docs/passkey/gate/gate_*.npz
 docs/passkey/sparse/**/gate_*.npz
+docs/passkey/clusters/**/gate_*.npz
