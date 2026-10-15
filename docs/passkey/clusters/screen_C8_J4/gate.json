@@ -1,0 +1,714 @@
+{
+ "references": {
+  "key_token_vector": 1.0,
+  "chunk_mean_vector": 0.995,
+  "esn_tokens_leak0.1": 0.99,
+  "esn_tokens_leak0.03": 1.0
+ },
+ "lobes": {
+  "FROZEN": {
+   "encode_at_key": 0.605,
+   "end_of_chunk": 0.085,
+   "read_d0": 0.08,
+   "decay": null,
+   "hidden_state_end_of_chunk": null,
+   "u_probe": null,
+   "u_end_of_chunk": null,
+   "ping": null,
+   "write_rate_hz": 2.4291411018371583,
+   "weight_scale": 0.8369214115224182,
+   "rec_scale": 1.0,
+   "stp_scope": "all",
+   "calibration": {
+    "field": "weight_scale",
+    "scale": 0.8369214115224182,
+    "bracketed": true,
+    "requested_target_hz": 3.0,
+    "rate_hz": 3.0057293176651,
+    "scan": {
+     "scanned": false,
+     "bracketed": true,
+     "ends_bracket": true,
+     "scan_bracketed": false,
+     "target_hz": 3.0,
+     "prefer": 5.0,
+     "lo": 0.25,
+     "hi": 256.0,
+     "n_scan": 7,
+     "nocross": "closest",
+     "scales": [
+      0.25,
+      256.0
+     ],
+     "rates": [
+      0.4918402930100759,
+      352.9296112060547
+     ],
+     "crossings": [
+      {
+       "lo": 0.25,
+       "hi": 256.0,
+       "scale": 0.8369214115224182,
+       "log_dist": 1.7874630183786957
+      }
+     ],
+     "chosen": 0.8369214115224182,
+     "choice_margin": null,
+     "returned_scale": 0.8369214115224182
+    }
+   },
+   "target_rate_hz": 3.0057293176651,
+   "wall_min": 1.444167721271515,
+   "wiring": {
+    "clusters": 8,
+    "cluster_size_exc": 30,
+    "group_size_sensory": 16,
+    "p_own": 0.675,
+    "p_other": 0.010714285714285713,
+    "p_own_capped": false,
+    "sensory_fanin_exc_mean": 12.0375,
+    "sensory_fanin_exc_own_mean": 10.754166666666666,
+    "sensory_fanin_exc_other_mean": 1.2833333333333334,
+    "sensory_fanin_inh_mean": 11.933333333333334,
+    "within_cluster_pairs": 6960,
+    "within_cluster_drawn": 2848,
+    "within_cluster_density_drawn": 0.4091954022988506,
+    "within_cluster_merged_with_random": 74,
+    "within_cluster_weight_rule": "pair already wired at random: one synapse, the larger weight"
+   },
+   "cluster_probe": {
+    "0.5": {
+     "delay_s": 0.5,
+     "delay_steps": 1000,
+     "ping": {
+      "acc": 0.135,
+      "val_acc": 0.135,
+      "lam": 0.0001,
+      "chance": 0.125,
+      "n_test": 200,
+      "mean_count_per_neuron": 1.2662767171859741
+     },
+     "u_probe": {
+      "acc": 0.08,
+      "val_acc": 0.105,
+      "lam": 0.0001,
+      "constant": true,
+      "mean_u": 0.19999992847442627
+     },
+     "rates_hz": {
+      "baseline": 0.2887083333333333,
+      "baseline_ms": 100.0,
+      "stimulus": 15.116125,
+      "silence_last": 0.5383833333333333,
+      "silence_last_ms": 500.0,
+      "silence_over_baseline": 1.8648001154567762,
+      "silence_trace": {
+       "t_end_ms": [
+        100.0,
+        200.0,
+        300.0,
+        400.0,
+        500.0
+       ],
+       "rate_hz": [
+        1.5515,
+        0.2731666666666666,
+        0.2759583333333333,
+        0.293625,
+        0.29766666666666663
+       ]
+      }
+     },
+     "ping_response": {
+      "defined_by": "wired clusters (cfg.clusters == groups)",
+      "stimulated_spikes_per_neuron": 1.4124333333333334,
+      "other_spikes_per_neuron": 1.4471095238095237,
+      "stimulated_minus_other": -0.03467619047619047,
+      "stimulated_minus_other_sem": 0.010310391996876342,
+      "stimulated_u": 0.20000000000000004,
+      "other_u": 0.20000000681195945
+     }
+    },
+    "1.0": {
+     "delay_s": 1.0,
+     "delay_steps": 2000,
+     "ping": {
+      "acc": 0.125,
+      "val_acc": 0.075,
+      "lam": 0.1,
+      "chance": 0.125,
+      "n_test": 200,
+      "mean_count_per_neuron": 1.2736666202545166
+     },
+     "u_probe": {
+      "acc": 0.08,
+      "val_acc": 0.105,
+      "lam": 0.0001,
+      "constant": true,
+      "mean_u": 0.19999992847442627
+     },
+     "rates_hz": {
+      "baseline": 0.2873333333333334,
+      "baseline_ms": 100.0,
+      "stimulus": 15.104083333333332,
+      "silence_last": 0.30249166666666666,
+      "silence_last_ms": 500.0,
+      "silence_over_baseline": 1.0527552204176331,
+      "silence_trace": {
+       "t_end_ms": [
+        100.0,
+        200.0,
+        300.0,
+        400.0,
+        500.0,
+        600.0,
+        700.0000000000001,
+        800.0,
+        900.0,
+        1000.0
+       ],
+       "rate_hz": [
+        1.5535,
+        0.2638333333333333,
+        0.28095833333333337,
+        0.300125,
+        0.2949166666666666,
+        0.3037916666666667,
+        0.31033333333333335,
+        0.304375,
+        0.29583333333333334,
+        0.298125
+       ]
+      }
+     },
+     "ping_response": {
+      "defined_by": "wired clusters (cfg.clusters == groups)",
+      "stimulated_spikes_per_neuron": 1.4407333333333332,
+      "other_spikes_per_neuron": 1.4530333333333334,
+      "stimulated_minus_other": -0.012299999999999993,
+      "stimulated_minus_other_sem": 0.010401645072010563,
+      "stimulated_u": 0.20000000000000004,
+      "other_u": 0.20000000681195945
+     }
+    },
+    "2.0": {
+     "delay_s": 2.0,
+     "delay_steps": 4000,
+     "ping": {
+      "acc": 0.145,
+      "val_acc": 0.085,
+      "lam": 0.0001,
+      "chance": 0.125,
+      "n_test": 200,
+      "mean_count_per_neuron": 1.2685166597366333
+     },
+     "u_probe": {
+      "acc": 0.08,
+      "val_acc": 0.105,
+      "lam": 0.0001,
+      "constant": true,
+      "mean_u": 0.19999992847442627
+     },
+     "rates_hz": {
+      "baseline": 0.2830416666666667,
+      "baseline_ms": 100.0,
+      "stimulus": 15.146125,
+      "silence_last": 0.30189166666666667,
+      "silence_last_ms": 500.0,
+      "silence_over_baseline": 1.0665979684969822,
+      "silence_trace": {
+       "t_end_ms": [
+        100.0,
+        200.0,
+        300.0,
+        400.0,
+        500.0,
+        600.0,
+        700.0000000000001,
+        800.0,
+        900.0,
+        1000.0,
+        1100.0,
+        1200.0,
+        1300.0,
+        1400.0000000000002,
+        1500.0,
+        1600.0,
+        1700.0,
+        1800.0,
+        1900.0000000000002,
+        2000.0
+       ],
+       "rate_hz": [
+        1.5584166666666666,
+        0.26641666666666663,
+        0.28529166666666667,
+        0.30025,
+        0.30195833333333333,
+        0.29670833333333335,
+        0.3064583333333334,
+        0.3085,
+        0.3017916666666667,
+        0.30529166666666663,
+        0.30791666666666667,
+        0.304375,
+        0.29754166666666665,
+        0.3006666666666667,
+        0.2992916666666667,
+        0.3029583333333334,
+        0.2984583333333334,
+        0.30008333333333337,
+        0.301625,
+        0.3063333333333333
+       ]
+      }
+     },
+     "ping_response": {
+      "defined_by": "wired clusters (cfg.clusters == groups)",
+      "stimulated_spikes_per_neuron": 1.4366,
+      "other_spikes_per_neuron": 1.446390476190476,
+      "stimulated_minus_other": -0.009790476190476188,
+      "stimulated_minus_other_sem": 0.010332675932566435,
+      "stimulated_u": 0.20000000000000004,
+      "other_u": 0.20000000681195945
+     }
+    }
+   }
+  },
+  "STP_RES": {
+   "encode_at_key": 0.6,
+   "end_of_chunk": 0.105,
+   "read_d0": 0.115,
+   "decay": null,
+   "hidden_state_end_of_chunk": null,
+   "u_probe": null,
+   "u_end_of_chunk": null,
+   "ping": null,
+   "write_rate_hz": 2.901841633319855,
+   "weight_scale": 0.8369214115224182,
+   "rec_scale": 2.812437993165391,
+   "stp_scope": "reservoir",
+   "calibration": {
+    "field": "rec_scale",
+    "scale": 2.812437993165391,
+    "bracketed": true,
+    "target_hz": 3.0057293176651,
+    "rate_hz": 3.0065105358759565,
+    "scan": {
+     "scanned": true,
+     "bracketed": true,
+     "ends_bracket": true,
+     "scan_bracketed": true,
+     "target_hz": 3.0057293176651,
+     "prefer": 5.0,
+     "lo": 0.25,
+     "hi": 256.0,
+     "n_scan": 7,
+     "nocross": "closest",
+     "scales": [
+      0.25,
+      0.5946035575013605,
+      1.4142135623730951,
+      3.363585661014858,
+      8.000000000000002,
+      19.027313840043547,
+      45.25483399593903,
+      107.63474115247544,
+      256.0
+     ],
+     "rates": [
+      2.0184028148651123,
+      2.057638963063558,
+      2.2057292858759565,
+      3.9307292302449546,
+      17.671875953674316,
+      37.52057393391927,
+      89.29574966430664,
+      148.4019978841146,
+      212.433344523112
+     ],
+     "crossings": [
+      {
+       "lo": 1.4142135623730951,
+       "hi": 3.363585661014858,
+       "scale": 2.812437993165391,
+       "log_dist": 0.5753861920211254
+      }
+     ],
+     "chosen": 2.812437993165391,
+     "choice_margin": null,
+     "returned_scale": 2.812437993165391
+    }
+   },
+   "target_rate_hz": 3.0057293176651,
+   "wall_min": 2.2733380595842996,
+   "wiring": {
+    "clusters": 8,
+    "cluster_size_exc": 30,
+    "group_size_sensory": 16,
+    "p_own": 0.675,
+    "p_other": 0.010714285714285713,
+    "p_own_capped": false,
+    "sensory_fanin_exc_mean": 12.0375,
+    "sensory_fanin_exc_own_mean": 10.754166666666666,
+    "sensory_fanin_exc_other_mean": 1.2833333333333334,
+    "sensory_fanin_inh_mean": 11.933333333333334,
+    "within_cluster_pairs": 6960,
+    "within_cluster_drawn": 2848,
+    "within_cluster_density_drawn": 0.4091954022988506,
+    "within_cluster_merged_with_random": 74,
+    "within_cluster_weight_rule": "pair already wired at random: one synapse, the larger weight"
+   },
+   "cluster_probe": {
+    "0.5": {
+     "delay_s": 0.5,
+     "delay_steps": 1000,
+     "ping": {
+      "acc": 0.905,
+      "val_acc": 0.925,
+      "lam": 1.0,
+      "chance": 0.125,
+      "n_test": 200,
+      "mean_count_per_neuron": 1.3730766773223877
+     },
+     "u_probe": {
+      "acc": 1.0,
+      "val_acc": 1.0,
+      "lam": 0.0001,
+      "constant": false,
+      "mean_u": 0.2785525918006897
+     },
+     "rates_hz": {
+      "baseline": 0.2889166666666667,
+      "baseline_ms": 100.0,
+      "stimulus": 9.781833333333331,
+      "silence_last": 0.36625,
+      "silence_last_ms": 500.0,
+      "silence_over_baseline": 1.267666570522065,
+      "silence_trace": {
+       "t_end_ms": [
+        100.0,
+        200.0,
+        300.0,
+        400.0,
+        500.0
+       ],
+       "rate_hz": [
+        0.6570833333333334,
+        0.282875,
+        0.285,
+        0.301625,
+        0.30466666666666664
+       ]
+      }
+     },
+     "ping_response": {
+      "defined_by": "wired clusters (cfg.clusters == groups)",
+      "stimulated_spikes_per_neuron": 2.1638,
+      "other_spikes_per_neuron": 1.4892809523809525,
+      "stimulated_minus_other": 0.6745190476190476,
+      "stimulated_minus_other_sem": 0.006673638869435264,
+      "stimulated_u": 0.6596090452829997,
+      "other_u": 0.23019208559308735
+     }
+    },
+    "1.0": {
+     "delay_s": 1.0,
+     "delay_steps": 2000,
+     "ping": {
+      "acc": 0.855,
+      "val_acc": 0.83,
+      "lam": 1.0,
+      "chance": 0.125,
+      "n_test": 200,
+      "mean_count_per_neuron": 1.4044033288955688
+     },
+     "u_probe": {
+      "acc": 1.0,
+      "val_acc": 1.0,
+      "lam": 0.0001,
+      "constant": false,
+      "mean_u": 0.2748846113681793
+     },
+     "rates_hz": {
+      "baseline": 0.28779166666666667,
+      "baseline_ms": 100.0,
+      "stimulus": 9.769958333333332,
+      "silence_last": 0.3094583333333334,
+      "silence_last_ms": 500.0,
+      "silence_over_baseline": 1.075285941798176,
+      "silence_trace": {
+       "t_end_ms": [
+        100.0,
+        200.0,
+        300.0,
+        400.0,
+        500.0,
+        600.0,
+        700.0000000000001,
+        800.0,
+        900.0,
+        1000.0
+       ],
+       "rate_hz": [
+        0.64225,
+        0.27175,
+        0.29008333333333336,
+        0.3078333333333333,
+        0.30225,
+        0.3104166666666667,
+        0.3187916666666667,
+        0.312,
+        0.30204166666666665,
+        0.30404166666666665
+       ]
+      }
+     },
+     "ping_response": {
+      "defined_by": "wired clusters (cfg.clusters == groups)",
+      "stimulated_spikes_per_neuron": 2.1688666666666667,
+      "other_spikes_per_neuron": 1.5324904761904763,
+      "stimulated_minus_other": 0.6363761904761904,
+      "stimulated_minus_other_sem": 0.007401667825472814,
+      "stimulated_u": 0.540878446006775,
+      "other_u": 0.24137930975414457
+     }
+    },
+    "2.0": {
+     "delay_s": 2.0,
+     "delay_steps": 4000,
+     "ping": {
+      "acc": 0.535,
+      "val_acc": 0.405,
+      "lam": 1.0,
+      "chance": 0.125,
+      "n_test": 200,
+      "mean_count_per_neuron": 1.4032366275787354
+     },
+     "u_probe": {
+      "acc": 1.0,
+      "val_acc": 1.0,
+      "lam": 0.0001,
+      "constant": false,
+      "mean_u": 0.27077701687812805
+     },
+     "rates_hz": {
+      "baseline": 0.28375,
+      "baseline_ms": 100.0,
+      "stimulus": 9.792541666666668,
+      "silence_last": 0.308025,
+      "silence_last_ms": 500.0,
+      "silence_over_baseline": 1.0855506607929515,
+      "silence_trace": {
+       "t_end_ms": [
+        100.0,
+        200.0,
+        300.0,
+        400.0,
+        500.0,
+        600.0,
+        700.0000000000001,
+        800.0,
+        900.0,
+        1000.0,
+        1100.0,
+        1200.0,
+        1300.0,
+        1400.0000000000002,
+        1500.0,
+        1600.0,
+        1700.0,
+        1800.0,
+        1900.0000000000002,
+        2000.0
+       ],
+       "rate_hz": [
+        0.6419583333333333,
+        0.275125,
+        0.2939166666666666,
+        0.30904166666666666,
+        0.3100833333333334,
+        0.3045833333333333,
+        0.314625,
+        0.31575,
+        0.30775,
+        0.31170833333333337,
+        0.3147916666666667,
+        0.310625,
+        0.30254166666666665,
+        0.3065,
+        0.30629166666666663,
+        0.308375,
+        0.3058333333333333,
+        0.3057916666666667,
+        0.30741666666666667,
+        0.31270833333333337
+       ]
+      }
+     },
+     "ping_response": {
+      "defined_by": "wired clusters (cfg.clusters == groups)",
+      "stimulated_spikes_per_neuron": 1.9410333333333334,
+      "other_spikes_per_neuron": 1.5635238095238095,
+      "stimulated_minus_other": 0.37750952380952385,
+      "stimulated_minus_other_sem": 0.008554078035830859,
+      "stimulated_u": 0.401546783097585,
+      "other_u": 0.2549763725280762
+     }
+    }
+   }
+  }
+ },
+ "passed": false,
+ "threshold": 0.7,
+ "best_read_d0": 0.115,
+ "chance": 0.1,
+ "n_test": 200,
+ "episodes": 1000,
+ "config": {
+  "chunk": 64,
+  "layer": 4,
+  "channels": 64,
+  "bias": 0.15,
+  "gain": 3.0,
+  "token_steps": 200,
+  "n_res": 300,
+  "token_ms": 100.0,
+  "engine": "gpu",
+  "lobe_growth_at_step0": false,
+  "code": "kwta",
+  "k_active": 8,
+  "sel_bias": 3.0,
+  "target_hz": 3.0,
+  "calib_lo": 0.25,
+  "calib_hi": 256.0,
+  "calib_scan": true,
+  "stp_prefer_scale": 5.0,
+  "inherit_weight_scale": true,
+  "calib_nocross": "closest",
+  "clusters": 8,
+  "clu_J": 4.0,
+  "clu_p": 0.4,
+  "in_sel": 0.9,
+  "cluster_probe": {
+   "groups": 8,
+   "delays_s": [
+    0.5,
+    1.0,
+    2.0
+   ],
+   "stim_current": 5.5,
+   "stim_ms": 100.0,
+   "ping_amp": 1.65,
+   "ping_ms": 50.0,
+   "baseline_ms": 100.0,
+   "background": 0.15,
+   "silence_current": 0.0,
+   "engine_seed": 90001,
+   "label_seed": 3,
+   "n_labels_per_group": 125,
+   "split": {
+    "train": 600,
+    "val": 200,
+    "test": 200
+   }
+  },
+  "unlabeled_inputs": {
+   "standardisation": "token vectors of all episodes, the query and the filler pool (test episodes included)",
+   "rate_matching_batch": "episodes drawn from all episodes (test episodes included)",
+   "labels_used": false
+  },
+  "calib_window": {
+   "what": "first tokens of each calibration chunk",
+   "tokens": 6,
+   "ms": 600.0
+  },
+  "u_offsets": [],
+  "ping_amps": [],
+  "ping_ms": 50.0,
+  "ping_steps": 100,
+  "input_ceiling": false,
+  "drive_mode": "full",
+  "quiet": 1.0,
+  "oracle_from": "sentence_end",
+  "oracle_diagnostic": false,
+  "novelty_alpha": 0.3,
+  "novelty_floor": 0.1,
+  "fixed_scale": {},
+  "mean_q": 1.0
+ },
+ "key_position": {
+  "min": 25,
+  "max": 52
+ },
+ "wall_min": 4.493690578142802,
+ "provenance": {
+  "argv": [
+   "src/run_passkey.py",
+   "gate",
+   "--engine",
+   "gpu",
+   "--episodes",
+   "1000",
+   "--variants",
+   "FROZEN,STP_RES",
+   "--token-steps",
+   "200",
+   "--code",
+   "kwta",
+   "--k-active",
+   "8",
+   "--bias",
+   "0.15",
+   "--sel-bias",
+   "3.0",
+   "--gain",
+   "3.0",
+   "--target-hz",
+   "3",
+   "--inherit-weight-scale",
+   "--calib-scan",
+   "--calib-nocross",
+   "closest",
+   "--cluster-probe",
+   "--clusters",
+   "8",
+   "--clu-J",
+   "4",
+   "--out",
+   "docs/passkey/clusters/screen_C8_J4"
+  ],
+  "cwd": "D:\\Projects\\itsAlive\\ohToBeAlive",
+  "python": "3.10.14",
+  "platform": "Windows-10-10.0.26220-SP0",
+  "torch": "2.6.0+cu124",
+  "numpy": "2.2.6",
+  "matplotlib": "3.10.9",
+  "git_sha": "4ca7fa5dff4e37639cda36ef46e4989ca80fd5c6",
+  "git_dirty": false,
+  "git_dirty_files": [],
+  "src_sha256": {
+   "__init__.py": "c57dc4428a0016234eedf18335111daea88935d16ffe992b20e571f4291f7457",
+   "agents.py": "0a2a26718eda7ef1807165592a75e8b6d917565d8a802aa59e7a85599f2695e3",
+   "awareness_battery.py": "146a7f870a8a92e9068b9ad3cb2758b9cf5d4965824ea60cb0bbfc0a3f201e67",
+   "cli.py": "c5d2f402ee50b425fcc11b8383a25c11b682500fec89ec75f7ea2ef78805b103",
+   "closed_loop.py": "59b755b06b70d752dd9a379e1bd04e5d18d2c8870f0b5a34d397cec09c6d66cb",
+   "core.py": "8df3101910f1e82175480cc4b047eabe78c424815b745638326b0cc3f2eee8ab",
+   "cortex.py": "c63ef735121b3ba99894668fbb2112f6167907f3f2eee9077e2ddada1b11f5f2",
+   "desire_battery.py": "ae32bfa91e41d43cd3479b9d7ed033e2812a8b36937cd7e4d30232f70e02a267",
+   "lobe.py": "e89ebd524b71984171b8d10cfb6c6fd4b3f5e4f71a90e3d63e0684665d0b98e6",
+   "lobe_gpu.py": "a042ae0c79b7fec649f038a9486e13a3c70d539ba8b70b080f53c212dfdd11c7",
+   "neurochemistry.py": "81afbbfc0b3be57db7f70f6fc8506a340cf499db6036372ece1cd9e7bf70995d",
+   "pattern_battery.py": "6157a8b97235554cdebaf3ecd29f15c021b1d5c96f3c2d797e2a70703e78944f",
+   "run_agent_demo.py": "d65ddf802360e93555ddb874e43449ad5d31ef17973f9b5bc8d8f02708b156cb",
+   "run_desire_study.py": "1349292144ae5717401e20b08a3f4f7b15c6df39cc225e4e6ed2d8ec9f0663cf",
+   "run_lr_sweep.py": "9ea8da1110ff376deaef97cbad654c886aa0229aef2b46d46674e58eed0cec09",
+   "run_passkey.py": "68b850e1d27c92de4a75f20104e2fae7b4166e80cc193d2cf1d529a06c5d10f8",
+   "run_pattern_study.py": "597515f2f690aece8b75adab54bd9fb90f40ad8a0a528d1d1520fe9f6f93d383",
+   "sparse_synapses.py": "13007557705fb529f6a6f05ab659f079728da1e2e40ac4007fff3933e40d71e1"
+  },
+  "cpu_count": 8,
+  "workers": 4,
+  "torch_threads_per_worker": 1
+ }
+}

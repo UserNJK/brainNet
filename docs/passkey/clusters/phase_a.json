@@ -1,0 +1,658 @@
+{
+ "configs": [
+  {
+   "name": "screen_C0",
+   "C": 0,
+   "J": 0,
+   "by_delay": {
+    "0.5": {
+     "FROZEN": {
+      "ping": 0.055,
+      "ping_val": 0.05,
+      "chance": 0.0625,
+      "u": 0.03,
+      "u_const": true,
+      "base": 0.2832916666666666,
+      "silence": 0.32133333333333336,
+      "ratio": 1.1342844535961174,
+      "stim": 0.8262666666666667,
+      "other": 0.822328888888889
+     },
+     "STP_RES": {
+      "ping": 0.065,
+      "ping_val": 0.055,
+      "chance": 0.0625,
+      "u": 1.0,
+      "u_const": false,
+      "base": 0.291375,
+      "silence": 0.32815,
+      "ratio": 1.1262119262119261,
+      "stim": 0.7709333333333332,
+      "other": 0.7696755555555556
+     }
+    },
+    "1.0": {
+     "FROZEN": {
+      "ping": 0.04,
+      "ping_val": 0.06,
+      "chance": 0.0625,
+      "u": 0.03,
+      "u_const": true,
+      "base": 0.2837916666666666,
+      "silence": 0.28409999999999996,
+      "ratio": 1.0010864777565702,
+      "stim": 0.8180666666666666,
+      "other": 0.8237777777777778
+     },
+     "STP_RES": {
+      "ping": 0.065,
+      "ping_val": 0.055,
+      "chance": 0.0625,
+      "u": 0.98,
+      "u_const": false,
+      "base": 0.2925416666666667,
+      "silence": 0.29149166666666665,
+      "ratio": 0.9964107676969091,
+      "stim": 0.7689333333333334,
+      "other": 0.7693111111111112
+     }
+    },
+    "2.0": {
+     "FROZEN": {
+      "ping": 0.09,
+      "ping_val": 0.075,
+      "chance": 0.0625,
+      "u": 0.03,
+      "u_const": true,
+      "base": 0.2818333333333334,
+      "silence": 0.283525,
+      "ratio": 1.0060023654642223,
+      "stim": 0.8156,
+      "other": 0.8235511111111111
+     },
+     "STP_RES": {
+      "ping": 0.085,
+      "ping_val": 0.07,
+      "chance": 0.0625,
+      "u": 0.635,
+      "u_const": false,
+      "base": 0.2899583333333333,
+      "silence": 0.29114166666666663,
+      "ratio": 1.004081046127317,
+      "stim": 0.7643333333333334,
+      "other": 0.7718533333333334
+     }
+    }
+   },
+   "bar": {
+    "stp_ping_ok": false,
+    "frozen_ping_ok": true,
+    "no_persistence": true
+   },
+   "meets_bar": false,
+   "stp_ping_1s": 0.065,
+   "diff_1s": 0.025
+  },
+  {
+   "name": "screen_C16_J2",
+   "C": 16,
+   "J": 2,
+   "by_delay": {
+    "0.5": {
+     "FROZEN": {
+      "ping": 0.055,
+      "ping_val": 0.06,
+      "chance": 0.0625,
+      "u": 0.03,
+      "u_const": true,
+      "base": 0.28175,
+      "silence": 0.3345,
+      "ratio": 1.1872227151730257,
+      "stim": 0.6386,
+      "other": 0.6452622222222223
+     },
+     "STP_RES": {
+      "ping": 0.08,
+      "ping_val": 0.105,
+      "chance": 0.0625,
+      "u": 1.0,
+      "u_const": false,
+      "base": 0.281625,
+      "silence": 0.3189666666666667,
+      "ratio": 1.1325935789317947,
+      "stim": 0.7542666666666666,
+      "other": 0.6442444444444444
+     }
+    },
+    "1.0": {
+     "FROZEN": {
+      "ping": 0.095,
+      "ping_val": 0.04,
+      "chance": 0.0625,
+      "u": 0.03,
+      "u_const": true,
+      "base": 0.28508333333333336,
+      "silence": 0.28957499999999997,
+      "ratio": 1.0157556270096462,
+      "stim": 0.6536,
+      "other": 0.6494044444444443
+     },
+     "STP_RES": {
+      "ping": 0.135,
+      "ping_val": 0.095,
+      "chance": 0.0625,
+      "u": 1.0,
+      "u_const": false,
+      "base": 0.28491666666666665,
+      "silence": 0.2904999999999999,
+      "ratio": 1.0195963732085402,
+      "stim": 0.7512666666666666,
+      "other": 0.6512088888888888
+     }
+    },
+    "2.0": {
+     "FROZEN": {
+      "ping": 0.065,
+      "ping_val": 0.07,
+      "chance": 0.0625,
+      "u": 0.03,
+      "u_const": true,
+      "base": 0.278875,
+      "silence": 0.288625,
+      "ratio": 1.0349619004930526,
+      "stim": 0.6367333333333334,
+      "other": 0.6477511111111112
+     },
+     "STP_RES": {
+      "ping": 0.08,
+      "ping_val": 0.065,
+      "chance": 0.0625,
+      "u": 1.0,
+      "u_const": false,
+      "base": 0.2787083333333334,
+      "silence": 0.28975,
+      "ratio": 1.0396172821049483,
+      "stim": 0.6863333333333332,
+      "other": 0.6517200000000001
+     }
+    }
+   },
+   "bar": {
+    "stp_ping_ok": false,
+    "frozen_ping_ok": true,
+    "no_persistence": true
+   },
+   "meets_bar": false,
+   "stp_ping_1s": 0.135,
+   "diff_1s": 0.04000000000000001
+  },
+  {
+   "name": "screen_C16_J4",
+   "C": 16,
+   "J": 4,
+   "by_delay": {
+    "0.5": {
+     "FROZEN": {
+      "ping": 0.055,
+      "ping_val": 0.06,
+      "chance": 0.0625,
+      "u": 0.03,
+      "u_const": true,
+      "base": 0.2827083333333334,
+      "silence": 0.35435833333333333,
+      "ratio": 1.253441414885777,
+      "stim": 0.6886666666666668,
+      "other": 0.7033733333333333
+     },
+     "STP_RES": {
+      "ping": 0.33,
+      "ping_val": 0.34,
+      "chance": 0.0625,
+      "u": 1.0,
+      "u_const": false,
+      "base": 0.28304166666666664,
+      "silence": 0.3259416666666667,
+      "ratio": 1.1515677903724424,
+      "stim": 1.0647333333333333,
+      "other": 0.7207866666666667
+     }
+    },
+    "1.0": {
+     "FROZEN": {
+      "ping": 0.065,
+      "ping_val": 0.07,
+      "chance": 0.0625,
+      "u": 0.03,
+      "u_const": true,
+      "base": 0.28595833333333337,
+      "silence": 0.295675,
+      "ratio": 1.0339793093399388,
+      "stim": 0.7133999999999999,
+      "other": 0.7077288888888889
+     },
+     "STP_RES": {
+      "ping": 0.23,
+      "ping_val": 0.225,
+      "chance": 0.0625,
+      "u": 1.0,
+      "u_const": false,
+      "base": 0.286375,
+      "silence": 0.2988166666666667,
+      "ratio": 1.0434453659246328,
+      "stim": 1.0165333333333333,
+      "other": 0.7328044444444445
+     }
+    },
+    "2.0": {
+     "FROZEN": {
+      "ping": 0.055,
+      "ping_val": 0.075,
+      "chance": 0.0625,
+      "u": 0.03,
+      "u_const": true,
+      "base": 0.280375,
+      "silence": 0.2941166666666667,
+      "ratio": 1.0490117402288603,
+      "stim": 0.6902666666666667,
+      "other": 0.7042444444444446
+     },
+     "STP_RES": {
+      "ping": 0.085,
+      "ping_val": 0.08,
+      "chance": 0.0625,
+      "u": 1.0,
+      "u_const": false,
+      "base": 0.280625,
+      "silence": 0.29773333333333335,
+      "ratio": 1.0609651076466222,
+      "stim": 0.8614666666666667,
+      "other": 0.7383777777777777
+     }
+    }
+   },
+   "bar": {
+    "stp_ping_ok": false,
+    "frozen_ping_ok": true,
+    "no_persistence": true
+   },
+   "meets_bar": false,
+   "stp_ping_1s": 0.23,
+   "diff_1s": 0.165
+  },
+  {
+   "name": "screen_C16_J8",
+   "C": 16,
+   "J": 8,
+   "by_delay": {
+    "0.5": {
+     "FROZEN": {
+      "ping": 0.055,
+      "ping_val": 0.085,
+      "chance": 0.0625,
+      "u": 0.03,
+      "u_const": true,
+      "base": 0.28625,
+      "silence": 0.41232499999999994,
+      "ratio": 1.4404366812227072,
+      "stim": 0.7088666666666668,
+      "other": 0.731871111111111
+     },
+     "STP_RES": {
+      "ping": 0.465,
+      "ping_val": 0.505,
+      "chance": 0.0625,
+      "u": 1.0,
+      "u_const": false,
+      "base": 0.288625,
+      "silence": 0.3434,
+      "ratio": 1.189779125162408,
+      "stim": 1.5115333333333334,
+      "other": 0.8104088888888888
+     }
+    },
+    "1.0": {
+     "FROZEN": {
+      "ping": 0.035,
+      "ping_val": 0.085,
+      "chance": 0.0625,
+      "u": 0.03,
+      "u_const": true,
+      "base": 0.2869166666666667,
+      "silence": 0.30860000000000004,
+      "ratio": 1.075573627650305,
+      "stim": 0.7361333333333334,
+      "other": 0.7343644444444444
+     },
+     "STP_RES": {
+      "ping": 0.375,
+      "ping_val": 0.3,
+      "chance": 0.0625,
+      "u": 1.0,
+      "u_const": false,
+      "base": 0.28841666666666665,
+      "silence": 0.321625,
+      "ratio": 1.1151401329095638,
+      "stim": 1.4462666666666668,
+      "other": 0.84156
+     }
+    },
+    "2.0": {
+     "FROZEN": {
+      "ping": 0.095,
+      "ping_val": 0.065,
+      "chance": 0.0625,
+      "u": 0.03,
+      "u_const": true,
+      "base": 0.281375,
+      "silence": 0.307225,
+      "ratio": 1.091870279875611,
+      "stim": 0.7125333333333334,
+      "other": 0.7335333333333333
+     },
+     "STP_RES": {
+      "ping": 0.11,
+      "ping_val": 0.1,
+      "chance": 0.0625,
+      "u": 1.0,
+      "u_const": false,
+      "base": 0.2832916666666666,
+      "silence": 0.31758333333333333,
+      "ratio": 1.1210472128254156,
+      "stim": 1.1713333333333336,
+      "other": 0.8669066666666667
+     }
+    }
+   },
+   "bar": {
+    "stp_ping_ok": true,
+    "frozen_ping_ok": true,
+    "no_persistence": true
+   },
+   "meets_bar": true,
+   "stp_ping_1s": 0.375,
+   "diff_1s": 0.33999999999999997
+  },
+  {
+   "name": "screen_C8_J2",
+   "C": 8,
+   "J": 2,
+   "by_delay": {
+    "0.5": {
+     "FROZEN": {
+      "ping": 0.135,
+      "ping_val": 0.115,
+      "chance": 0.125,
+      "u": 0.08,
+      "u_const": true,
+      "base": 0.28825,
+      "silence": 0.4228166666666667,
+      "ratio": 1.4668401272043943,
+      "stim": 1.1030333333333333,
+      "other": 1.1202380952380953
+     },
+     "STP_RES": {
+      "ping": 0.765,
+      "ping_val": 0.77,
+      "chance": 0.125,
+      "u": 1.0,
+      "u_const": false,
+      "base": 0.28808333333333336,
+      "silence": 0.35739166666666666,
+      "ratio": 1.2405843216661845,
+      "stim": 1.5265333333333333,
+      "other": 1.1169142857142855
+     }
+    },
+    "1.0": {
+     "FROZEN": {
+      "ping": 0.145,
+      "ping_val": 0.12,
+      "chance": 0.125,
+      "u": 0.08,
+      "u_const": true,
+      "base": 0.2882083333333333,
+      "silence": 0.29377499999999995,
+      "ratio": 1.0193147318201532,
+      "stim": 1.1081333333333332,
+      "other": 1.1236047619047618
+     },
+     "STP_RES": {
+      "ping": 0.67,
+      "ping_val": 0.605,
+      "chance": 0.125,
+      "u": 1.0,
+      "u_const": false,
+      "base": 0.2879583333333333,
+      "silence": 0.2965,
+      "ratio": 1.029662856316018,
+      "stim": 1.471933333333333,
+      "other": 1.1334095238095239
+     }
+    },
+    "2.0": {
+     "FROZEN": {
+      "ping": 0.115,
+      "ping_val": 0.15,
+      "chance": 0.125,
+      "u": 0.08,
+      "u_const": true,
+      "base": 0.2845,
+      "silence": 0.2934083333333334,
+      "ratio": 1.031312243702402,
+      "stim": 1.1123333333333334,
+      "other": 1.1214285714285714
+     },
+     "STP_RES": {
+      "ping": 0.32,
+      "ping_val": 0.255,
+      "chance": 0.125,
+      "u": 1.0,
+      "u_const": false,
+      "base": 0.284375,
+      "silence": 0.29551666666666665,
+      "ratio": 1.0391794871794873,
+      "stim": 1.3072333333333332,
+      "other": 1.1440095238095236
+     }
+    }
+   },
+   "bar": {
+    "stp_ping_ok": true,
+    "frozen_ping_ok": true,
+    "no_persistence": true
+   },
+   "meets_bar": true,
+   "stp_ping_1s": 0.67,
+   "diff_1s": 0.525
+  },
+  {
+   "name": "screen_C8_J4",
+   "C": 8,
+   "J": 4,
+   "by_delay": {
+    "0.5": {
+     "FROZEN": {
+      "ping": 0.135,
+      "ping_val": 0.135,
+      "chance": 0.125,
+      "u": 0.08,
+      "u_const": true,
+      "base": 0.2887083333333333,
+      "silence": 0.5383833333333333,
+      "ratio": 1.8648001154567762,
+      "stim": 1.4124333333333334,
+      "other": 1.4471095238095237
+     },
+     "STP_RES": {
+      "ping": 0.905,
+      "ping_val": 0.925,
+      "chance": 0.125,
+      "u": 1.0,
+      "u_const": false,
+      "base": 0.2889166666666667,
+      "silence": 0.36625,
+      "ratio": 1.267666570522065,
+      "stim": 2.1638,
+      "other": 1.4892809523809525
+     }
+    },
+    "1.0": {
+     "FROZEN": {
+      "ping": 0.125,
+      "ping_val": 0.075,
+      "chance": 0.125,
+      "u": 0.08,
+      "u_const": true,
+      "base": 0.2873333333333334,
+      "silence": 0.30249166666666666,
+      "ratio": 1.0527552204176331,
+      "stim": 1.4407333333333332,
+      "other": 1.4530333333333334
+     },
+     "STP_RES": {
+      "ping": 0.855,
+      "ping_val": 0.83,
+      "chance": 0.125,
+      "u": 1.0,
+      "u_const": false,
+      "base": 0.28779166666666667,
+      "silence": 0.3094583333333334,
+      "ratio": 1.075285941798176,
+      "stim": 2.1688666666666667,
+      "other": 1.5324904761904763
+     }
+    },
+    "2.0": {
+     "FROZEN": {
+      "ping": 0.145,
+      "ping_val": 0.085,
+      "chance": 0.125,
+      "u": 0.08,
+      "u_const": true,
+      "base": 0.2830416666666667,
+      "silence": 0.30189166666666667,
+      "ratio": 1.0665979684969822,
+      "stim": 1.4366,
+      "other": 1.446390476190476
+     },
+     "STP_RES": {
+      "ping": 0.535,
+      "ping_val": 0.405,
+      "chance": 0.125,
+      "u": 1.0,
+      "u_const": false,
+      "base": 0.28375,
+      "silence": 0.308025,
+      "ratio": 1.0855506607929515,
+      "stim": 1.9410333333333334,
+      "other": 1.5635238095238095
+     }
+    }
+   },
+   "bar": {
+    "stp_ping_ok": true,
+    "frozen_ping_ok": true,
+    "no_persistence": true
+   },
+   "meets_bar": true,
+   "stp_ping_1s": 0.855,
+   "diff_1s": 0.73
+  },
+  {
+   "name": "screen_C8_J8",
+   "C": 8,
+   "J": 8,
+   "by_delay": {
+    "0.5": {
+     "FROZEN": {
+      "ping": 0.135,
+      "ping_val": 0.14,
+      "chance": 0.125,
+      "u": 0.08,
+      "u_const": true,
+      "base": 0.2830416666666667,
+      "silence": 0.8472000000000001,
+      "ratio": 2.9931988812012364,
+      "stim": 1.0121,
+      "other": 1.0611857142857144
+     },
+     "STP_RES": {
+      "ping": 0.775,
+      "ping_val": 0.725,
+      "chance": 0.125,
+      "u": 1.0,
+      "u_const": false,
+      "base": 0.28829166666666667,
+      "silence": 0.37985,
+      "ratio": 1.3175892470010118,
+      "stim": 2.4242,
+      "other": 1.4609952380952382
+     }
+    },
+    "1.0": {
+     "FROZEN": {
+      "ping": 0.12,
+      "ping_val": 0.135,
+      "chance": 0.125,
+      "u": 0.08,
+      "u_const": true,
+      "base": 0.2839166666666667,
+      "silence": 0.31189999999999996,
+      "ratio": 1.0985617845611972,
+      "stim": 1.0394333333333334,
+      "other": 1.0670380952380951
+     },
+     "STP_RES": {
+      "ping": 0.66,
+      "ping_val": 0.6,
+      "chance": 0.125,
+      "u": 1.0,
+      "u_const": false,
+      "base": 0.287625,
+      "silence": 0.3557,
+      "ratio": 1.2366797044763147,
+      "stim": 2.4152666666666662,
+      "other": 1.5300857142857145
+     }
+    },
+    "2.0": {
+     "FROZEN": {
+      "ping": 0.135,
+      "ping_val": 0.12,
+      "chance": 0.125,
+      "u": 0.08,
+      "u_const": true,
+      "base": 0.27970833333333334,
+      "silence": 0.311875,
+      "ratio": 1.1150007448234769,
+      "stim": 1.0446,
+      "other": 1.064904761904762
+     },
+     "STP_RES": {
+      "ping": 0.345,
+      "ping_val": 0.36,
+      "chance": 0.125,
+      "u": 1.0,
+      "u_const": false,
+      "base": 0.2832083333333334,
+      "silence": 0.33194999999999997,
+      "ratio": 1.172105340591437,
+      "stim": 2.1380333333333335,
+      "other": 1.5954857142857142
+     }
+    }
+   },
+   "bar": {
+    "stp_ping_ok": true,
+    "frozen_ping_ok": true,
+    "no_persistence": true
+   },
+   "meets_bar": true,
+   "stp_ping_1s": 0.66,
+   "diff_1s": 0.54
+  }
+ ],
+ "selected": "screen_C8_J4",
+ "selection_reason": "highest STP_RES ping decoding at 1 s among configurations meeting the mechanism bar",
+ "any_meets_bar": true
+}

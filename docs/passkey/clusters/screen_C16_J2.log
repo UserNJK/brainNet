@@ -1,0 +1,22 @@
+operating-point flags (PLAN_ADDENDUM items 2-3): calib_scan True, inherit_weight_scale True
+Loading weights:   0%|          | 0/148 [00:00<?, ?it/s]Loading weights: 100%|██████████| 148/148 [00:00<00:00, 14060.18it/s]
+references (ridge probe, test): {'key_token_vector': 1.0, 'chunk_mean_vector': 0.995, 'esn_tokens_leak0.1': 0.99, 'esn_tokens_leak0.03': 1.0}
+input code: kwta, k 8 of 128 sensory neurons, background 0.15, selected max(3.0 + 3.0 v, 0)
+structured recurrence: 16 clusters of 15 E neurons, 8 sensory neurons per group, within-cluster E->E p 0.4 x 2.0 w_res_e, in_sel 0.9
+  FROZEN: not scanned (the ends of [0.25, 256] bracket the target; plain bisection)
+  FROZEN: weight_scale 1.231 -> 3.01 Hz (target 3.0, bracketed)
+  FROZEN wiring: sensory fan-in of E neurons 9.36 (own group 8.00; p_own 1.000 CAPPED at 1, p_other 0.0100), within-cluster E->E drawn density 0.406 (41 pairs also random: larger weight kept)
+  FROZEN cluster probe, delay 0.5 s: ping decode 0.055 (val 0.060, chance 0.062) | u at ping 0.030* | E rate Hz baseline 0.28, stimulus 5.18, last 500 ms of silence 0.33 (x1.19) | ping spikes/neuron stimulated 0.639 vs other 0.645
+  FROZEN cluster probe, delay 1.0 s: ping decode 0.095 (val 0.040, chance 0.062) | u at ping 0.030* | E rate Hz baseline 0.29, stimulus 5.17, last 500 ms of silence 0.29 (x1.02) | ping spikes/neuron stimulated 0.654 vs other 0.649
+  FROZEN cluster probe, delay 2.0 s: ping decode 0.065 (val 0.070, chance 0.062) | u at ping 0.030* | E rate Hz baseline 0.28, stimulus 5.20, last 500 ms of silence 0.29 (x1.03) | ping spikes/neuron stimulated 0.637 vs other 0.648
+  FROZEN cluster probe: 25 s  (* u constant across episodes: degenerate probe)
+FROZEN: key at the digit 0.745 | end of chunk 0.090 | READ d=0 0.075 | 2.4 Hz, scale 1.23, rec 1.00 | 1.4 min
+  STP_RES: calibration scan (scale:Hz) 0.25:3.05 0.595:3.00 1.41:2.96 3.36:3.08 8:4.61 19:14.01 45.3:26.82 108:57.01 256:96.02 | crossings of 3.01 Hz at 0.556 (|ln(s/5)| 2.20), 2.737 (|ln(s/5)| 0.60) | chose 2.737 (closest to 5 on a log scale, margin to the runner-up 1.59)
+  STP_RES: rec_scale 2.737 -> 3.0 Hz (target 3.0, bracketed)
+  STP_RES wiring: sensory fan-in of E neurons 9.36 (own group 8.00; p_own 1.000 CAPPED at 1, p_other 0.0100), within-cluster E->E drawn density 0.406 (41 pairs also random: larger weight kept)
+  STP_RES cluster probe, delay 0.5 s: ping decode 0.080 (val 0.105, chance 0.062) | u at ping 1.000 | E rate Hz baseline 0.28, stimulus 4.61, last 500 ms of silence 0.32 (x1.13) | ping spikes/neuron stimulated 0.754 vs other 0.644
+  STP_RES cluster probe, delay 1.0 s: ping decode 0.135 (val 0.095, chance 0.062) | u at ping 1.000 | E rate Hz baseline 0.28, stimulus 4.60, last 500 ms of silence 0.29 (x1.02) | ping spikes/neuron stimulated 0.751 vs other 0.651
+  STP_RES cluster probe, delay 2.0 s: ping decode 0.080 (val 0.065, chance 0.062) | u at ping 1.000 | E rate Hz baseline 0.28, stimulus 4.62, last 500 ms of silence 0.29 (x1.04) | ping spikes/neuron stimulated 0.686 vs other 0.652
+  STP_RES cluster probe: 36 s  (* u constant across episodes: degenerate probe)
+STP_RES: key at the digit 0.690 | end of chunk 0.085 | READ d=0 0.115 | 2.4 Hz, scale 1.23, rec 2.74 | 2.6 min
+GATE FAILED: best READ d=0 0.115 (threshold 0.7, chance 0.10, n_test 200)
