@@ -151,7 +151,11 @@ from the facilitation state at $0.285$--$0.315$ (chance $0.10$; registered bar
 $0.30$, met at one of two code sizes, and there at an operating point not
 matched to the control's rate; $0.325$ in a post hoc rate-matched rerun), but a
 uniform probe pulse and the question both read at chance ($0.06$--$0.14$)
-against a gate of $0.70$, so nothing reads the trace out. We close with a neurosymbolic procedure in which one substrate
+against a gate of $0.70$, so nothing reads the trace out. Clustering the
+reservoir, a further registered test, makes such a trace readable by the pulse
+for a single-cluster item ($0.855$ after 1\,s of silence, chance $0.125$; neither
+clusters nor facilitation alone does it) but not for the passkey (chance on every
+bar), because each GPT-2 token drives most of the clusters. We close with a neurosymbolic procedure in which one substrate
 serves several agents defined by declarative specifications, each answering in
 its own vocabulary, with the calibration steps run automatically as
 preflight.
@@ -243,7 +247,9 @@ in which one substrate serves many declaratively specified agents.
 Section~\ref{sec:lobe} asks whether the substrate can serve as the external
 memory of a frozen transformer; with a dense input code it takes a key in but
 cannot hold it, with a sparse one the key survives in the synapses' facilitation
-state but nothing reads it out, and the section locates why.
+state but nothing reads it out, and clustered recurrence makes such a trace
+readable for a single-cluster item but not for the passkey; the section locates
+why.
 
 % =====================================================================
 \section{The BrainNet Architecture}
@@ -1773,7 +1779,8 @@ facilitation state then carries the key through about a second of silence (and,
 at a lower level, through the mean of about two seconds that remain at the end
 of the 64-token chunk) and through a few tokens of intervening input, but
 nothing we tried reads it out, so ``cannot hold it'' means, for that code,
-cannot hold it in a form the question can reach. The lobe's
+cannot hold it in a form the question can reach. Clustering the reservoir makes
+the trace readable for an item that drives one cluster, not for the passkey. The lobe's
 weights are fixed (one pilot variant aside), so this tests what the substrate's
 activity and short-term synaptic state retain, not the learning rules of the
 sections above.
@@ -2151,7 +2158,104 @@ arbitrary set of targets, and a uniform pulse or the question drives the network
 in a way that does not depend on which synapses are facilitated. That is a
 reading, not a test. It points to two untested remedies (Section~\ref{sec:future}):
 item-selective recurrent structure, and a readout that receives only
-facilitating synapses from the reservoir.
+facilitating synapses from the reservoir. Section~\ref{sec:clusters} tests the
+first.
+
+\subsection{Clustered recurrence makes the trace readable for one item, not for the passkey}
+\label{sec:clusters}
+The reading above names what the random reservoir lacks. We tested it with a
+second registered plan (\fpath{docs/passkey/clusters/PLAN.md}, committed before
+any code). The 240 excitatory reservoir neurons are split into $C$ clusters and
+the 128 sensory neurons into $C$ groups, one per cluster. Each excitatory neuron
+draws its sensory input with probability $0.9$ from its own group. Within a
+cluster, extra excitatory synapses are added with probability $0.4$ and weight
+$J$ times the base recurrent weight, under the same scales and STP mask as every
+other reservoir synapse. Everything else is the sparse code of
+Section~\ref{sec:sparse} at $k=8$ and 3\,Hz.
+
+\textbf{Phase A: a mechanism test without text.} For $C\in\{8,16\}\times
+J\in\{2,4,8\}$ and a control without clusters, each episode drives one sensory
+group for 100\,ms (about 150\,Hz per neuron), leaves the input silent for 0.5, 1
+or 2\,s, and then delivers a 50\,ms uniform ping. The stimulated group is decoded
+from the reservoir counts during the ping (1,000 episodes; chance $1/C$). The
+registered mechanism bar at 1\,s has three parts:
+\begin{itemize}
+\item \textsc{stp-res} at least chance $+0.30$;
+\item \textsc{frozen} at most chance $+0.10$;
+\item no persistent activity: the silence rate at most twice the baseline.
+\end{itemize}
+Clusters and facilitation together reactivate the stored item; either alone does
+not (Table~\ref{tab:lobe_clusters}, Fig.~\ref{fig:lobe_clusters}a). The selected
+configuration, $C=8$ and $J=4$, decodes the stimulated cluster at $0.855$ after
+1\,s and $0.535$ after 2\,s (chance $0.125$). The same clustered lobe without
+facilitation stays at $0.125$, and facilitation without clusters stays at $0.065$
+(chance $0.0625$), although its facilitation state still holds the group
+($0.98$). No configuration keeps firing on its own: the silence rate is 1.00 to
+1.32 times the baseline. Four of the six clustered configurations meet the bar
+on the test split, and three on validation.
+
+\begin{table}[!t]
+\caption{Clustered lobe, Phase A: ping decoding of the stimulated group (test,
+200 episodes) after 0.5 / 1 / 2\,s of silence. Bar: the registered mechanism bar
+at 1\,s. The selected configuration is in bold.}
+\label{tab:lobe_clusters}
+\centering\footnotesize
+\setlength{\tabcolsep}{2.4pt}
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+configuration & chance & \textsc{stp-res} & \textsc{frozen} (1\,s) & bar\\
+\midrule
+no clusters & $0.062$ & $0.065$ / $0.065$ / $0.085$ & $0.040$ & no\\
+$C=8$, $J=2$ & $0.125$ & $0.765$ / $0.670$ / $0.320$ & $0.145$ & yes\\
+$\mathbf{C=8}$, $\mathbf{J=4}$ & $0.125$ & $\mathbf{0.905}$ / $\mathbf{0.855}$ / $\mathbf{0.535}$ & $0.125$ & yes\\
+$C=8$, $J=8$ & $0.125$ & $0.775$ / $0.660$ / $0.345$ & $0.120$ & yes\\
+$C=16$, $J=2$ & $0.062$ & $0.080$ / $0.135$ / $0.080$ & $0.095$ & no\\
+$C=16$, $J=4$ & $0.062$ & $0.330$ / $0.230$ / $0.085$ & $0.065$ & no\\
+$C=16$, $J=8$ & $0.062$ & $0.465$ / $0.375$ / $0.110$ & $0.035$ & yes\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=\textwidth]{fig_lobe_clusters.png}
+\caption{Clustered lobe.
+(a)~Phase A: ping decoding of the stimulated group minus chance, against the
+silence before the ping, for \textsc{stp-res} (circles) and \textsc{frozen}
+(crosses); the dashed line is the registered bar.
+(b)~Phase B: the passkey's registered measures for the clustered lobe ($C=8$,
+$J=4$), the randomly wired sparse lobe of Section~\ref{sec:sparse}, and the
+clustered \textsc{frozen} lobe.
+(c)~Post hoc: the number of clusters one GPT-2 token drives under the $k=8$ code.}
+\label{fig:lobe_clusters}
+\end{figure*}
+
+\textbf{Phase B: the passkey fails every registered bar.} On the GPT-2 stream
+(Fig.~\ref{fig:lobe_clusters}b):
+\begin{itemize}
+\item \textbf{Ping read after silence (H3):} $0.125$ for \textsc{stp-res},
+against $0.075$ for \textsc{frozen}; the bar is $0.30$.
+\item \textbf{Ping read through filler (H4):} $0.090$; the bar is $0.30$.
+\item \textbf{Facilitation probe at the end of the chunk (H1):} $0.255$; the bar
+is $0.30$.
+\item \textbf{Question read:} $0.080$--$0.125$; the gate is $0.70$.
+\end{itemize}
+The clustered lobe also takes the key in less well than the random one ($0.60$
+against $0.76$--$0.80$), and its facilitation trace is lower at every token
+offset.
+
+\textbf{Post hoc: the GPT-2 code does not fit the clusters.} Rebuilding the
+gate's digit-token inputs shows the problem. Under the $k=8$ code one token drives
+on average 5.3 of the 8 clusters (Fig.~\ref{fig:lobe_clusters}c), and the
+digits' typical cluster sets overlap heavily: mean Jaccard $0.64$, and the digits
+1, 2 and 5 drive the identical set. The key is still present in the graded
+per-cluster drive ($0.905$ from the digit token's summed input per group, against
+$1.000$ per neuron), but not in which clusters are active. Our reading, not
+measured per cluster: over the key sentence nearly every cluster is facilitated,
+so a uniform ping reactivates all of them alike. That is the branch of the plan
+in which the mechanism passes and the passkey fails, and its registered next step
+is to align the input code with the clusters, so that a token drives one cluster
+or a few.
 
 \subsection{What this establishes, and what it does not}
 For a fixed-weight lobe, the key is taken in and presentation time buys it. With
@@ -2164,16 +2268,21 @@ erodes it (to $0.14$ by the end of the chunk), and still nothing reads it out: a
 pulse and the question both read at chance. The
 lobe's failure therefore moves from ``nothing is stored'' to ``what is stored
 cannot be reached by activity'', which is where the synaptic theory would put a
-lobe without item-selective recurrence. The \textsc{oracle} and the analog
+lobe without item-selective recurrence. Clustered recurrence then makes the trace
+readable by a uniform ping, but only for an item that drives one cluster: after
+1\,s of silence a single-cluster stimulus is read at $0.855$, and the GPT-2
+passkey, whose tokens each drive most clusters, is read at chance. The \textsc{oracle} and the analog
 reservoir play the part of the readout calibration of Section~\ref{sec:calib},
 which is what makes the null informative; the pilot's was not, because nothing
 had reached the lobe. Not established: the question we opened with (distance
 past 1,024 tokens was measured only in the pilot, and the gate fails at distance
 0); anything about spiking memory in general (one wiring seed, one size, two code
-sizes, one sparse operating point, fast current-based synapses, one host layer);
+sizes, one sparse operating point, one clustered configuration on the passkey,
+fast current-based synapses, one host layer);
 weight plasticity, which the engine does not implement; whether a readout of
-$u$-dependent transmission, which we did not try, would succeed; and the cause of
-the unreadability, which is a reading. The next tests are listed in
+$u$-dependent transmission, which we did not try, would succeed; whether an input
+code aligned with the clusters would make the passkey readable; and the cause of
+the passkey's unreadability, which is a reading. The next tests are listed in
 Section~\ref{sec:future}.
 
 % =====================================================================
@@ -2196,7 +2305,8 @@ The numbers of the structural-plasticity study are in
 \fpath{docs/structure_stats.json} and \fpath{docs/growth_v2_correction.md}, those
 of the others in \fpath{docs/rowcount_long/REPORT.md},
 \fpath{docs/rowcount_baselines.json}, the \fpath{REPORT.md} files under
-\fpath{docs/passkey/} (the sparse code: \fpath{docs/passkey/sparse/REPORT.md}),
+\fpath{docs/passkey/} (the sparse code: \fpath{docs/passkey/sparse/REPORT.md};
+the clustered lobe: \fpath{docs/passkey/clusters/REPORT.md}),
 \fpath{docs/recog/REPORT.md}, \fpath{docs/recog/SCREEN.md} and
 \fpath{docs/recog/results.json} (Section~\ref{sec:recog}) and
 \fpath{docs/step0_check/REPORT.md}.\par}
@@ -2250,6 +2360,8 @@ Lobe quieter input, oracle silence & 10 conditions $\times$ 2 & question at chan
 Lobe sparse code: screen & $k\in\{4,8,16,32\}$, frozen & $k=4,8$ kept (take-up $0.725$, $0.800$) & registered criteria\\
 Lobe sparse code: main run & 2 $k$ $\times$ 2 lobes $\times$ 2 conditions & $u$ holds the key ($0.29$--$0.32$ after silence); ping and question at chance & registered bars (no test)\\
 Lobe sparse code, $k=4$ rate-matched rerun & 2 conditions & $u$-probe $0.325$; same curve & descriptive (post hoc)\\
+Clustered lobe: mechanism test & 7 configs $\times$ 2 lobes $\times$ 3 delays & ping reads one cluster ($0.855$ at 1\,s; controls at chance) & registered bars (no test)\\
+Clustered lobe: passkey ($C=8$, $J=4$) & 2 lobes $\times$ 2 conditions & every bar fails; tokens drive $\sim$5 of 8 clusters (post hoc) & registered bars (no test)\\
 Step-0 sweep check & 112 sessions & no step-0 spike; fixed-structure arms bit-identical (64/64); grown arms diverge (34/34), wiring-only skip identical (34/34) & measurement\\
 \bottomrule
 \end{tabular}
@@ -2424,10 +2536,14 @@ screen chose $k$ on test-scored probes, and the facilitation-state probe is the
 only one of many state probes that exceeds chance. The comparison with the dense
 code changes selectivity, background drive and rate together, so the earlier
 explanation, dense coding saturating facilitation, is now supported
-but not isolated, and the explanation of why no readout reaches the trace (no
-item-selective recurrent structure) is a reading, not a test. No readout that
-receives only facilitating synapses was tried, so ``nothing reads it out'' means
-nothing we tried. The oracle and silence conditions use the key position and are
+but not isolated. The explanation of why no readout reaches the trace was then
+tested in part: clustered recurrence makes a ping read a single-cluster item
+(Section~\ref{sec:clusters}), but on the passkey it fails, and the account of
+that failure (tokens drive most clusters) is a post hoc reading. The clustered
+study rests on one partition, one passkey configuration chosen on test-scored
+probes, and a Phase A stimulus purer than any token; its $C=16$ lobes receive less
+sensory drive than the $C=8$ ones. No readout that receives only facilitating
+synapses was tried, so ``nothing reads it out'' means nothing we tried. The oracle and silence conditions use the key position and are
 diagnostics, not mechanisms. The pilot's
 lobe rows ran with the step-0 wiring bug and an input that delivered little of
 the key; weight plasticity has not been tested since either was fixed, because the
@@ -2591,17 +2707,18 @@ is right, which needs the pixel$\rightarrow$motor and reservoir$\rightarrow$moto
 weights by class over training, or the reservoir-only architecture, which was
 screened but not run.
 
-\textbf{Make the facilitation trace readable.} The sparse code of
-Section~\ref{sec:sparse} put the key into the facilitation state, and nothing we
-tried reads it out. Two routes follow from our reading of why, neither yet
-tried. One is structured, item-selective recurrence, so that a non-specific input
-reactivates the facilitated population as the synaptic theory requires: a few
-clusters wired more strongly inside than between, with a token's selected input
-neurons projecting into one cluster, or clusters learned by STDP from repeated
-exposure. The other is to read $u$-dependent transmission directly, with a
-readout population that receives only facilitating synapses from the reservoir.
-The distance tests and the GPT-2 memory-token pathway wait for a readable trace,
-because the spike counts they would read carry nothing at the question.
+\textbf{Make the facilitation trace readable for real tokens.} Clustered
+recurrence (Section~\ref{sec:clusters}) makes the trace readable for an item that
+drives one cluster, but GPT-2 tokens under the $k=8$ code each drive most of the
+clusters. The registered next step is to align the code with the clusters: a
+winner-cluster code in which a token drives only the cluster that receives most
+of its selected input, many more clusters with a sparser code in a larger
+reservoir, or clusters learned by STDP from repeated exposure. The other route,
+still untried, is to read $u$-dependent transmission directly, with a readout
+population that receives only facilitating synapses from the reservoir. Even a
+pure item fades from $0.855$ to $0.535$ between 1 and 2\,s, so facilitation alone
+would hold an item for a second or two. The distance tests and the GPT-2
+memory-token pathway wait for a readable trace.
 
 \textbf{Store the key in weights.} Salience-gated STDP, with BrainNet's
 acetylcholine and dopamine gating switching plasticity on at the key, would write
@@ -2668,6 +2785,12 @@ Section~\ref{sec:sparse} (the \texttt{kwta} input code of those three files) is
 \texttt{RUNLOG.md}, the f--I curve \texttt{fI\_curve.json}, one directory per
 run with its \texttt{gate.json}, the post hoc rate-matched rerun in
 \texttt{posthoc/}, and \texttt{make\_table.py} and \texttt{make\_figs.py}. The
+clustered lobe of Section~\ref{sec:clusters} (options \texttt{--clusters},
+\texttt{--clu-J} and \texttt{--cluster-probe} of the same files) is
+\texttt{docs/passkey/clusters/}: the registered \texttt{PLAN.md},
+\texttt{REPORT.md}, one directory per run with its \texttt{gate.json},
+\texttt{phase\_a.py}, \texttt{phase\_b.py}, the post hoc
+\texttt{posthoc\_cluster\_code.py} and \texttt{make\_figs.py}. The
 hv4 study of Section~\ref{sec:recog} is \texttt{docs/recog/}: the
 registered \texttt{PLAN.md}; \texttt{SCREEN.md}, with its probe
 (\texttt{feasibility.py}), screen (\texttt{screen.py}, \texttt{screen.json}),
