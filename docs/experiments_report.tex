@@ -1,0 +1,270 @@
+\documentclass[10pt]{article}
+\usepackage[margin=2cm]{geometry}
+\usepackage{amsmath}
+\usepackage{booktabs}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage[hidelinks]{hyperref}
+\setlist{nosep,leftmargin=1.3em}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{4pt}
+\newcommand{\lab}[1]{\textbf{\color[HTML]{0B4F8A}#1}}
+\newcommand{\pass}{\textbf{\color[HTML]{1B7F3B}pass}}
+\newcommand{\fail}{\textbf{\color[HTML]{B3261E}fail}}
+
+\title{BrainNet: the October 2026 experiments\\\large conditions, expected outcomes, observations and conclusions}
+\author{Experiment summary, branch \texttt{research/passkey-lobe}}
+\date{16 October 2026}
+
+\begin{document}
+\maketitle
+
+\section*{At a glance}
+\begin{tabular}{@{}p{4.3cm}p{12.3cm}@{}}
+\toprule
+Experiment & Conclusion\\
+\midrule
+6000-trial row-count run & Training ten times longer does not help: accuracy plateaus at 0.68. The task is solved by per-pixel association.\\
+Growth-study correction & With the corrected reruns, growing synapses gives no detectable benefit (0.59 vs 0.73, $p_{\text{Holm}}=0.21$). It no longer significantly hurts.\\
+Step-0 wiring check & The growth-cone off-by-one did not affect any reported number.\\
+Recognition task (hv4) & The rule does not learn a task that needs feature combination. It ends \emph{below} chance and below both controls.\\
+Lobe, dense input code & The passkey goes in, and is forgotten within 1--2 tokens.\\
+Lobe, sparse input code & The key is now held in synaptic facilitation, but no readout reaches it.\\
+Lobe, clustered reservoir & A ping reads a stored single-cluster item (0.855), but not the GPT-2 passkey (chance).\\
+\bottomrule
+\end{tabular}
+
+\medskip
+\textbf{Method.} Each new experiment was registered in a committed \texttt{PLAN.md} before any code or
+run, and its bars were applied as written. Anything else is labelled post hoc. Every report was checked
+against its raw files by an independent auditor. The paper (\texttt{bioneuron\_pattern\_arxiv.pdf}, 29
+pages) now includes all seven experiments.
+
+% ---------------------------------------------------------------------
+\section{The 6000-trial row-count run}
+\lab{Question.} The row-count task reached 0.73 held-out at 600 trials. Does longer training raise it?
+
+\lab{Conditions.}
+\begin{itemize}
+\item \textbf{Task:} 3 classes on a 3$\times$3 sheet; held-out test exemplars; $N=150$; $\eta=0.005$.
+\item \textbf{Arms:} LEARN, SHUFFLED (reward uninformative) and HOMEO (homeostasis only), each for 6000
+trials with 8 paired seeds; FROZEN for 600 trials.
+\item \textbf{Testing:} a deep-copy test block every 200 trials.
+\end{itemize}
+
+\lab{Expected.} Pre-specified tests: the change from trial 600 to 6000, and LEARN against each
+reference at trial 6000.
+
+\lab{Observed.}
+\begin{itemize}
+\item \textbf{Replication:} 0.726 at trial 600 (the earlier run gave 0.729).
+\item \textbf{Trajectory:} peaks at 0.75 near trial 800, then plateaus at $0.68\pm0.07$. The change from
+600 to 6000 is $-0.068$ ($p=0.031$, uncorrected).
+\item \textbf{Against the references:} still $+0.30$ above every reference in every seed.
+\item \textbf{Under-fitting:} the training exemplars themselves are only 0.75 correct. A fixed
+per-pixel vote scores 1.000.
+\end{itemize}
+
+\lab{Conclusion.} Training longer gives no gain, and the network under-fits. The task measures
+perceptron-level association, not recognition.
+
+% ---------------------------------------------------------------------
+\section{Correcting the growth study}
+\lab{Question.} The paper's growth numbers came from first runs whose test harness left the growth
+cone running during testing. What do the corrected reruns say?
+
+\lab{Conditions.}
+\begin{itemize}
+\item \textbf{Arms:} FROZEN-STRUCTURE, GROWN, RANDOM-PLATEAU (density-matched random wiring),
+RANDOM-MEAN, and GROWN without homeostasis.
+\item \textbf{Scale:} 8 paired seeds and 600 trials per arm.
+\item \textbf{Tests:} three pre-specified Holm-corrected contrasts.
+\end{itemize}
+
+\lab{Expected.} Same contrasts as before. The first runs had reported growth worse in every seed
+($p_{\text{Holm}}=0.023$).
+
+\lab{Observed (reruns).}
+\begin{itemize}
+\item \textbf{Growth vs frozen:} GROWN $0.59\pm0.13$ against $0.73\pm0.06$, lower in 7 of 8 seeds,
+$p_{\text{Holm}}=0.21$.
+\item \textbf{The other contrasts:} none of the three pre-specified contrasts survives Holm.
+\item \textbf{Collapses:} 0 of 8 seeds collapse (3 of 8 without homeostasis).
+\item \textbf{Density:} the ``matched density'' of about 7700 synapses turned out to be the out-degree
+cap.
+\end{itemize}
+
+\lab{Conclusion.} Growth gives no detectable benefit; the earlier ``significantly worse'' is retracted.
+The paper is corrected, and \texttt{growth\_v2\_correction.md} maps every number.
+
+% ---------------------------------------------------------------------
+\section{The step-0 wiring check}
+\lab{Question.} The growth cone sweeps at step 0 even when it is switched off, and it would wire
+together any neurons that fire on that step. Did this touch the tested studies?
+
+\lab{Conditions.}
+\begin{itemize}
+\item \textbf{Scope:} all 112 sessions of the orientation-4, row-count and growth studies, rebuilt
+exactly.
+\item \textbf{Counterfactual:} the original core against a patched one that skips the step-0 sweep,
+over the first 50 trials.
+\end{itemize}
+
+\lab{Expected.} No effect on the fixed-structure arms.
+
+\lab{Observed.}
+\begin{itemize}
+\item \textbf{Step 0:} no spike, no synapse formed or pruned, and no random draw, in all 112 sessions.
+\item \textbf{Fixed arms:} bit-identical under the patch in 64 of 64 sessions.
+\item \textbf{Grown arms:} the sweep only advances the pruning counter. Skipping it shifts pruning by
+50 steps and the trajectories diverge, while skipping only the wiring is bit-identical (34 of 34).
+\end{itemize}
+
+\lab{Conclusion.} No paper number needs a re-run. The grown arms' sensitivity to a future fix is
+unmeasured.
+
+% ---------------------------------------------------------------------
+\section{A recognition task (hv4)}
+\lab{Question.} Can the rule learn a task where single pixels say nothing about the class, but pixel
+pairs solve it?
+
+\lab{Conditions.}
+\begin{itemize}
+\item \textbf{Screen:} 4 candidate tasks $\times$ 2 architectures $\times$ 3 input settings, on the
+frozen network.
+\item \textbf{Study:} the best candidate, hv4 (horizontal vs vertical lines of 4 on a 4$\times$4 sheet).
+LEARN, SHUFFLED and FROZEN, each with 8 paired seeds and 600 trials.
+\end{itemize}
+
+\lab{Expected.} Registered bars:
+\begin{itemize}
+\item \textbf{Learned:} LEARN beats both controls ($p_{\text{Holm}}<0.05$).
+\item \textbf{Beyond linear:} LEARN exceeds the best linear readout of the pixels (0.875).
+\end{itemize}
+
+\lab{Observed.}
+\begin{itemize}
+\item \textbf{Screen:} no configuration meets the reservoir feasibility bar (best 0.680 against a bar of
+0.75).
+\item \textbf{Study:} LEARN ends at $0.359$ against 0.522 (SHUFFLED) and 0.497 (FROZEN), lower in 8 of 8
+seeds, $p_{\text{Holm}}=0.016$, and below chance (0.50).
+\item \textbf{Reward:} the network's own training reward falls too.
+\item \textbf{A side finding:} the stored feasibility value 0.687 for the older position-invariant task
+does not reproduce (0.543).
+\end{itemize}
+
+\lab{Conclusion.} Both bars \fail. The rule anti-learns this task. Our untested reading: lines of the
+same class share no pixel, while every horizontal line shares one pixel with every vertical line, so
+per-pixel credit pushes the other class wrong.
+
+% ---------------------------------------------------------------------
+\section{The BrainNet lobe as memory for GPT-2 (design B)}
+\textbf{Common setup.} GPT-2's layer-4 vector for each token is projected to 64 channels and streamed
+into a spiking ``lobe'': a sensory sheet feeding a 300-neuron reservoir. A digit passkey
+(10 keys, chance 0.10) sits in a 64-token chunk. The question is: can the key be decoded at the
+question (gate bar 0.70)? All runs use the batched GPU engine with 1000 episodes (200 test).
+
+\subsection{Dense input code (gate check and quieter input)}
+\lab{Conditions.}
+\begin{itemize}
+\item \textbf{Lobes:} FROZEN, STP and STP\_RES (facilitation on reservoir axons).
+\item \textbf{Timing:} 10--500\,ms per token.
+\item \textbf{Quieter input:} 10 input-gain conditions, including complete silence after the digit.
+\end{itemize}
+
+\lab{Expected.} The key is decodable at the question at 0.70 or more.
+
+\lab{Observed.}
+\begin{itemize}
+\item \textbf{Take-up:} the key goes in (0.32 at 10\,ms per token, up to 1.00 at 500\,ms).
+\item \textbf{Retention:} it is lost within 1--2 tokens; the question read is at chance everywhere.
+\item \textbf{Silence:} even complete silence keeps nothing, and the facilitation state is at chance.
+\end{itemize}
+
+\lab{Conclusion.} \fail. Dense, $\sim$100\,Hz coding leaves no item-specific trace.
+
+\subsection{Sparse input code}
+\lab{Conditions.}
+\begin{itemize}
+\item \textbf{Code:} each token drives only $k$ of 128 sensory neurons hard; the reservoir runs at about
+3\,Hz.
+\item \textbf{Screen:} $k\in\{4,8,16,32\}$, keeping $k=4$ and 8.
+\item \textbf{Main runs:} FROZEN and STP\_RES $\times$ SILENCE (input off after the digit) and FILLER.
+\end{itemize}
+
+\lab{Expected (registered).}
+\begin{itemize}
+\item \textbf{H1:} the key is in facilitation at the end of the chunk, $\geq$0.30.
+\item \textbf{H1b:} a uniform ``ping'' reads it, $\geq$0.30.
+\item \textbf{H2:} it survives 4 tokens of filler, $\geq$0.30.
+\item \textbf{Gate:} the question read reaches 0.70.
+\end{itemize}
+
+\lab{Observed.}
+\begin{itemize}
+\item \textbf{Facilitation:} it now holds the key: 0.41--0.86 within the key sentence and 0.285--0.315
+after about 2\,s of silence. H1 \pass{} at $k=4$, \fail{} at $k=8$ by 0.015.
+\item \textbf{Filler:} H2 \pass{} at both $k$ (0.41--0.43).
+\item \textbf{Readout:} the ping and question reads stay at chance, so H1b and the gate \fail.
+\end{itemize}
+
+\lab{Conclusion.} Sparse coding puts the key into the synapses, but the activity cannot read it.
+
+\subsection{Clustered (structured) reservoir}
+\lab{Conditions.}
+\begin{itemize}
+\item \textbf{Structure:} excitatory neurons in $C$ clusters with strong within-cluster synapses
+(weight $J$), each fed by its own sensory group.
+\item \textbf{Phase A, mechanism test:} $C\in\{8,16\}\times J\in\{2,4,8\}$ plus a no-cluster control.
+Stimulate one group, wait 0.5--2\,s in silence, then ping and decode the group.
+\item \textbf{Phase B, the passkey:} the selected configuration ($C=8$, $J=4$).
+\end{itemize}
+
+\lab{Expected (registered).}
+\begin{itemize}
+\item \textbf{Mechanism bar:} at 1\,s the STP\_RES ping reads the group at chance$+0.30$ or more, FROZEN
+stays at chance, and there is no persistent activity.
+\item \textbf{H3:} the ping reads the passkey after silence, $\geq$0.30.
+\item \textbf{H4:} the ping reads it through filler, $\geq$0.30.
+\end{itemize}
+
+\lab{Observed.}
+\begin{itemize}
+\item \textbf{Phase A:} the mechanism works. The ping reads the stimulated cluster at 0.855 after 1\,s
+and 0.535 after 2\,s (chance 0.125).
+\item \textbf{Controls:} clusters without facilitation (0.125) and facilitation without clusters (0.065)
+both stay at chance. Nothing fires persistently.
+\item \textbf{Phase B:} the passkey fails every bar: ping 0.125 (silence) and 0.090 (filler), the
+end-of-chunk facilitation probe 0.255, and the question at chance.
+\item \textbf{Post hoc:} each GPT-2 token drives about 5 of the 8 clusters, and different digits share
+most of theirs.
+\end{itemize}
+
+\lab{Conclusion.} The mechanism is \pass, the passkey \fail. Clusters make a stored item readable only
+when the item drives one cluster. The GPT-2 code needs to be aligned with the clusters first.
+
+% ---------------------------------------------------------------------
+\section*{Overall conclusion}
+\begin{itemize}
+\item \textbf{Learning.} The local three-factor rule learns linearly separable, per-pixel associations,
+but plateaus below what a simple vote reaches. It does not learn a feature-combination task, and on
+hv4 it learns the wrong answer.
+\item \textbf{Structural plasticity.} Growing synapses gives no detectable benefit.
+\item \textbf{Memory.} For working memory, the chain now works step by step:
+\begin{itemize}
+\item a sparse code stores the key in synaptic facilitation;
+\item clustered wiring makes a stored single item readable by a non-specific ping;
+\item the missing link is an input code in which each GPT-2 token drives one cluster.
+\end{itemize}
+Even then, facilitation alone holds an item for only a second or two.
+\end{itemize}
+
+\textbf{Next steps.}
+\begin{enumerate}
+\item A winner-cluster input code for the lobe (registered next step).
+\item Salience-gated STDP, to store the key in weights.
+\item Trim the paper: 29 pages, with a long abstract.
+\item Design A, when you give the signal.
+\end{enumerate}
+
+\end{document}
