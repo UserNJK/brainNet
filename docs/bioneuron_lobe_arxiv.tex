@@ -1,0 +1,774 @@
+\documentclass[conference]{IEEEtran}
+% ---------------------------------------------------------------------------
+% BrainNet lobe paper (IEEE conference format). Split on 2026-10-25 from
+% bioneuron_pattern_arxiv.tex, whose lobe section it was; companion to that
+% paper. Self-contained: embedded bibliography. Figures live in ./pattern_figs/.
+% ---------------------------------------------------------------------------
+\IEEEoverridecommandlockouts
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{url}
+\usepackage{booktabs}
+\usepackage{array}
+% File paths in running text: \url breaks at slashes, dots and underscores,
+% which a plain \texttt does not (it left the Section XV paragraph underfull).
+\newcommand{\fpath}[1]{\begingroup\urlstyle{tt}\url{#1}\endgroup}
+\graphicspath{{./pattern_figs/}{pattern_figs/}{./}}
+
+% ---- TO FILL BEFORE SUBMISSION -------------------------------------------
+% These two are placeholders. They are deliberately conspicuous in the PDF so
+% the paper cannot be submitted with an invented affiliation or address.
+\newcommand{\AFFILJOY}{MUST Research}
+\newcommand{\EMAILJOY}{joy@must.co.in}
+% J.M.'s contribution to THIS paper must be stated by the authors before submission.
+\newcommand{\CONTRIBJOYLOBE}{\textbf{[J.M.\ contribution to this paper: TO FILL]}}
+% --------------------------------------------------------------------------
+
+% Conspicuous marker for numbers whose run had not finished at edit time.
+% Stage 2 of the growth-cone update removes every occurrence.
+\newcommand{\PENDING}[1]{\textbf{[PENDING: #1]}}
+
+\setlength{\textfloatsep}{12pt plus 3pt minus 2pt}
+\setlength{\floatsep}{11pt plus 3pt minus 2pt}
+\setlength{\intextsep}{11pt plus 3pt minus 2pt}
+\setlength{\dbltextfloatsep}{14pt plus 3pt minus 2pt}
+\setlength{\dblfloatsep}{12pt plus 3pt minus 2pt}
+
+
+\begin{document}
+
+\title{A Spiking Memory Lobe for a Frozen Transformer:\\
+Facilitation Stores a Passkey, Clustered Recurrence Makes One Item Readable}
+
+\author{
+\IEEEauthorblockN{Jugal Kishore Nagulapalli}
+\IEEEauthorblockA{Independent Researcher\\
+Email: jugalkishore.nagulapalli.2005@gmail.com}
+\and
+\IEEEauthorblockN{Joy Mustafi}
+\IEEEauthorblockA{\AFFILJOY\\
+Email: \EMAILJOY}
+}
+
+\maketitle
+
+\begin{abstract}
+Can a biologically detailed spiking network serve as the external memory of a
+frozen transformer? We stream GPT-2's per-token layer-4 states into a
+fixed-weight BrainNet reservoir (a ``lobe'') and ask whether a digit passkey can
+be decoded at the question (chance $0.10$, gate $0.70$). With a dense input code
+the lobe takes the key in (up to $1.00$ at 500\,ms per token) but loses it within
+one or two tokens: at the question it is at chance (mean $0.097$ over 15
+lobe-by-duration conditions), against $0.99$ for a non-spiking rate reservoir,
+and two seconds of silence do not help. A sparse k-winners code with the
+reservoir near 3\,Hz puts the key into the synapses' short-term facilitation
+state ($0.285$--$0.315$ after two seconds of silence on average, against $0.065$
+for the dense code; registered bar $0.30$, met at one of two code sizes), but
+neither a uniform probe pulse nor the question reads it out. Clustering the
+excitatory reservoir, as the synaptic theory of working memory requires, makes
+the pulse read a single stored item ($0.855$ after 1\,s of silence, chance
+$0.125$; neither clusters nor facilitation alone does it), yet the passkey still
+fails every registered bar, because each GPT-2 token drives most of the
+clusters. Each step was registered before it ran. The memory chain therefore
+works in parts, storage and then readout of a pure item, and the missing link is
+an input code that aligns tokens with clusters; even then, facilitation alone
+would hold an item for a second or two.
+\end{abstract}
+
+\begin{IEEEkeywords}
+spiking neural networks, short-term synaptic plasticity, working memory,
+external memory, transformers, reservoir computing
+\end{IEEEkeywords}
+
+% =====================================================================
+\section{Introduction}
+\label{sec:intro}
+A transformer remembers only what its attention window holds: GPT-2
+small~\cite{radford2019} has 1,024 positions, and a key stated earlier is not
+seen. A plastic recurrent memory has no such bound: its length is unbounded and
+its capacity finite and lossy, the trade made by fast-weight memories, of which
+linear attention is a case~\cite{schlag2021}. BrainNet has the ingredients of a
+biological one, a recurrent reservoir whose synapses facilitate and depress, the
+mechanism proposed for working memory~\cite{mongillo2008}. Can such a ``lobe''
+carry a passkey~\cite{mohtashami2023} past GPT-2's window? The one we built does
+not. Given
+100\,ms or more per token, the frozen and reservoir-only-facilitating lobes take
+the key in at $0.89$--$1.00$ (the lobe with facilitation on every axon does not,
+and nothing does at 10\,ms), and they lose it within a few tokens; at the
+question every variant and drive we tried is at or near chance. A sparse input
+code with the reservoir at a few hertz changes one part of that: the
+facilitation state then carries the key through about a second of silence (and,
+at a lower level, through the mean of about two seconds that remain at the end
+of the 64-token chunk) and through a few tokens of intervening input, but
+nothing we tried reads it out, so ``cannot hold it'' means, for that code,
+cannot hold it in a form the question can reach. Clustering the reservoir makes
+the trace readable for an item that drives one cluster, not for the passkey. The lobe's
+weights are fixed (one pilot variant aside), so this tests what the substrate's
+activity and short-term synaptic state retain, not BrainNet's learning rules,
+which the companion paper~\cite{brainnetpattern2026} evaluates.
+
+This paper is a companion to~\cite{brainnetpattern2026}, which sets out the
+BrainNet architecture and asks what its local learning rules can learn. Here the
+question is memory. Section~\ref{sec:architecture} summarises the parts of the
+substrate the lobe uses. Sections~\ref{sec:design}--\ref{sec:quiet} report the
+dense-code study (the pilot, a batched GPU engine and a wiring bug it exposed,
+the gate check and quieter input), Section~\ref{sec:sparse} the sparse code, and
+Section~\ref{sec:clusters} the clustered reservoir; Section~\ref{sec:established}
+says what the chain establishes, and Sections~\ref{sec:limits}
+and~\ref{sec:future} its limits and next tests.
+
+% =====================================================================
+\section{BrainNet in Brief}
+\label{sec:architecture}
+BrainNet~\cite{brainnetpattern2026,bioneuron2025} simulates leaky
+integrate-and-fire neurons extended to the adaptive exponential
+form~\cite{brette2005,naud2008}, with Dale's law, axonal delays, NMDA synapses,
+spike-timing-dependent plasticity and homeostatic scaling, all optional; the
+companion paper describes it in full. The lobe uses a small part of it:
+current-based fast synapses, fixed weights, and Tsodyks--Markram short-term
+plasticity~\cite{tsodyks1997}. In a facilitating synapse each presynaptic spike
+raises a utilisation variable $u$ (baseline $U=0.2$), which decays back with a
+time constant $\tau_{\text{facil}}=1.5$\,s, while a resource variable $x$ is
+depleted and recovers with $\tau_{\text{rec}}=200$\,ms; the efficacy of the
+synapse is proportional to $u\,x$. That state can outlast the spikes that set
+it, which is why it is the proposed basis of working memory~\cite{mongillo2008}
+and the candidate memory here. In \textsc{stp-res} only the reservoir's own axons
+carry it, so the input pathway is the same as in a lobe without it.
+
+% =====================================================================
+\section{Design B: a frozen host, a fixed write, a lobe between}
+\label{sec:design}
+GPT-2 stays frozen. A key sentence (``The pass key is $k$. Remember it. $k$ is the
+pass key.'') sits in repetitive filler, followed by ``What is the pass key? The
+pass key is''; $k$ is one of ten single-token digits, so chance is $0.10$.
+Layer-4 hidden states (averaged per 64-token chunk in the pilot, one vector per
+token in the gate) pass through a fixed random projection to 64 channels, each
+driving an ON and an OFF input neuron with current $\max(b\pm gz,0)$. The 128
+input neurons project to a 300-neuron reservoir of the adaptive
+integrate-and-fire units of Section~\ref{sec:architecture} (fast current-based
+synapses, $dt=0.5$\,ms; NMDA, delays, dendrites and structural plasticity off)
+obeying Dale's law, $20\%$ inhibitory, wired by expected fan-in. The input map is
+fixed, as in reservoir computing~\cite{maass2002}, because a spiking lobe passes
+no gradient. A read presents the question to a deep copy of the lobe and never
+disturbs it. We measure a ridge probe of the key from reservoir spike counts and,
+in the pilot, GPT-2's accuracy through a trained low-rank map from those counts
+to four ``memory tokens''~\cite{bulatov2022}. That map and the \textsc{gru} below
+are trained by gradient descent outside BrainNet; nothing in the lobe is.
+
+The lobes are \textsc{frozen}; \textsc{stp} (Tsodyks--Markram facilitation and
+depression~\cite{tsodyks1997} on every axon, $\tau_{\text{facil}}=1.5$\,s);
+\textsc{stp-res} (the same on reservoir axons only, through an opt-in mask, so the
+input pathway is \textsc{frozen}'s); and, in the pilot, \textsc{stdp}, all matched
+to one firing rate by a global weight scale. The references are \textsc{oracle}
+(the key chunk's own vector), a trained \textsc{gru}, and an untrained
+echo-state~\cite{jaeger2001} $\tanh$ reservoir (\textsc{esn}).
+
+\section{The pathway works; in the pilot the lobe is at chance}
+The pilot used 400 episodes (80 test; SE $0.034$ near chance) and texts of 74 to
+2,122 tokens, the key always in the first 64. GPT-2 alone scores $1.00$ while the
+text fits and $0.09$ at 1,098 and 2,122 tokens. \textsc{oracle} scores $0.81$ at
+every distance and the trained \textsc{gru} $0.60$ and $0.56$ at 1,098 and 2,122
+tokens, so the pathway can carry a key past the window; the untrained
+\textsc{esn}'s probe falls from $0.86$ at distance 0 to $0.11$ after sixteen
+distractor chunks. The three spiking lobes are at chance everywhere, distance 0
+included: pooled over 21 cells their GPT-2 accuracy averages $0.09$ (range
+$0.03$--$0.15$).
+
+That is not a verdict, because the key had not reached the lobe. The digit is a
+faint direction in a chunk average (two of 64 tokens), decodable at $0.99$ from
+the analog vector but from reservoir counts at $0.325$ while presented and $0.087$
+in a read 10\,ms later (2,000 episodes; SE $0.015$); a 20\,ms window gives about
+$0.5$ spikes per reservoir neuron. A rate-matched facilitating lobe left a trace
+($0.158$, $3.9$ SE above chance) that later, corrected runs do not show. We
+therefore added a measurement of whether the key is taken in at all.
+
+\section{A batched engine, and a wiring bug it exposed}
+The pilot cost 22--32 minutes of four-worker CPU time per variant, so we wrote an
+engine that simulates many copies of one fixed-weight lobe as $B\times N$ tensor
+operations, mirroring the core update (no weight plasticity). At batch size one on
+the CPU it reproduces the reference lobe spike for spike; on a laptop GPU it is
+about 170 times faster than the four-worker pool, 0.3 to 14 minutes per
+1,000-episode variant.
+
+The parity check exposed a bug in the core. BrainNet sweeps its growth cone
+whenever the step index is a multiple of the sweep interval, which includes step
+0 even for an interval of $10^9$. With one column of spike history, every pair of
+neurons that fired on that step looks perfectly correlated and is wired together:
+up to about 870 extra synapses per episode, many into the input sheet, which
+receives none. Lobes now set the correlation threshold to $2.0$. The pilot's lobe rows and
+the first CPU gate runs had the bug (take-up at the digit $0.135$ and $0.417$ at
+10 and 50\,ms per token on the CPU, against $0.320$ and $0.755$ on the fixed
+engine); retention was absent either way. The off-by-one remains in the core;
+the companion paper~\cite{brainnetpattern2026} measures its effect on the pattern
+studies, where no neuron spiked at step 0 and it wired nothing.
+
+\section{The key goes in and does not stay}
+\textbf{Gate.} Each of 1,000 episodes (600 train, 200 validation, 200 test; SE
+$0.02$ near chance) streams one 64-token key chunk into a fresh lobe token by
+token, each presented for 10 to 500\,ms. The code (bias 18, gain 16, simulator
+units) holds input neurons near 250\,Hz: a lone neuron fires at 25\,Hz driven at 1
+and 290\,Hz driven at 18. Ridge probes read the key from reservoir counts over the
+four tokens from the digit (take-up), the chunk's last four tokens, and a read of
+the 10-token question after the chunk, which is the gate (bar $0.7$; distance
+zero, one chunk).
+
+\textbf{Take-up is solved by presentation time}
+(Table~\ref{tab:lobe_gate}, Fig.~\ref{fig:lobe_gate}a): $0.32/0.755/0.89/0.99/0.995$
+for the frozen lobe at $10/50/100/200/500$\,ms per token, and \textsc{stp-res}
+the same within noise ($0.25/0.75/0.915/0.975/1.000$). \textsc{stp} on every axon is worst ($0.105$--$0.700$): its
+input neurons depress their own synapses, and matching the rate takes every
+weight $80$--$90$ times larger, so we treat it as the wrong design.
+
+\textbf{Holding it is not.} At the question the key is at or near chance in all
+15 lobe-by-duration cells: mean $0.097$, range $0.065$--$0.170$ (chance $0.10$;
+bar $0.7$); at the end of the chunk the mean is $0.090$. The one exception is the
+largest cell, $0.170$ (frozen, 10\,ms per token; 34 of 200), which is nominally
+above chance (exact binomial tail $0.0015$, or $0.02$ allowing for 15 cells) but
+is a maximum, occurs only at the duration where take-up is worst, not at any
+longer duration or in \textsc{stp-res}, and lies $0.53$ below the bar; we leave it
+unexplained rather than call it retention. An untrained, non-spiking rate
+reservoir fed the same stream reads $0.99$ at the question, so neither the write
+path nor the probe is at fault.
+
+\begin{table}[!t]
+\caption{Gate. Ridge-probe accuracy of the key (chance $0.10$; 200 test
+episodes) at the digit and at the question, by presentation time. Write rates
+$97$--$99$\,Hz (\textsc{frozen}), $90$--$98$ (\textsc{stp}), $99$--$102$
+(\textsc{stp-res}). On the same stream the digit token's own vector decodes at
+$1.000$ and a non-spiking rate reservoir at the question at $0.99$.}
+\label{tab:lobe_gate}
+\centering\footnotesize
+\setlength{\tabcolsep}{3.2pt}
+\begin{tabular}{@{}rcccccc@{}}
+\toprule
+ & \multicolumn{2}{c}{\textsc{frozen}} & \multicolumn{2}{c}{\textsc{stp}}
+ & \multicolumn{2}{c}{\textsc{stp-res}}\\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(lr){6-7}
+ms/token & digit & question & digit & question & digit & question\\
+\midrule
+10  & $0.320$ & $0.170$ & $0.105$ & $0.095$ & $0.250$ & $0.095$\\
+50  & $0.755$ & $0.080$ & $0.125$ & $0.075$ & $0.750$ & $0.095$\\
+100 & $0.890$ & $0.065$ & $0.320$ & $0.105$ & $0.915$ & $0.105$\\
+200 & $0.990$ & $0.115$ & $0.510$ & $0.105$ & $0.975$ & $0.075$\\
+500 & $0.995$ & $0.070$ & $0.700$ & $0.090$ & $1.000$ & $0.110$\\
+\midrule
+mean & & $\mathbf{0.100}$ & & $\mathbf{0.094}$ & & $\mathbf{0.096}$\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=\textwidth]{fig_lobe_gate.png}
+\caption{The gate check; grey band is chance $\pm2$ SE. (a)~Key decodable at the
+digit against presentation time. (b)~The same at the question: every lobe is at
+or near chance, an untrained non-spiking rate reservoir reads $0.99$, the
+dash-dotted line is the gate bar. (c)~Key decodable from two-token windows
+starting $k$ tokens after the digit; the band is the window holding the digit's
+second appearance in the key sentence (re-presentation, not memory).}
+\label{fig:lobe_gate}
+\end{figure*}
+
+\textbf{Forgetting follows tokens} (Fig.~\ref{fig:lobe_gate}c). One token after
+the digit the key falls from $0.895$ to $0.350$ at 50\,ms per token and from
+$0.960$ to $0.570$ at 100\,ms; by two tokens it is $0.12$--$0.235$, and from eight
+on within $0.07$ of chance. The loss tracks intervening tokens, not elapsed time:
+100\,ms after the digit the key is at $0.570$ with one token intervening (100\,ms
+per token) and $0.155$ with two (50\,ms). The longer token also leaves a stronger
+initial trace, so this rules out decay with elapsed time as the main loss but does
+not measure a per-token overwriting rate. \textsc{stp-res}
+tracks the frozen lobe.
+
+\textbf{No silent trace.} Probing the key from the end-of-chunk facilitation $u$,
+depression $x$, adaptation, voltage and synaptic currents, singly and together,
+for three lobes at 100 and 500\,ms per token gives 42 values, of which four (the
+frozen lobe's $u$ and $x$, which are constants) are degenerate. The other 38 have
+mean $0.093$ and range $0.060$--$0.135$ (all 42: the same mean and range); the
+largest is $1.65$ SE above chance.
+
+\section{Quieter input does not help, even in silence}
+\label{sec:quiet}
+A natural remedy is to let ordinary tokens overwrite less. A per-token gain $q_t$
+scaled the input current (writes only; the question is read at full drive;
+100\,ms per token; 1,000 episodes per condition; Table~\ref{tab:lobe_quiet}). The
+conditions are a uniform gain of $0.5$; a novelty gain from the token stream alone
+(distance from a running mean of recent tokens, floored at $0.1$ or $0$); and
+oracle diagnostics that use the key position (gain 1 until the digit's last
+appearance, then $0.5$, $0.25$ or $0$ for the remaining 19.5 tokens, about 2\,s),
+which bound what a perfect salience signal could do and are not mechanisms.
+
+\begin{table}[!t]
+\caption{Quieter input (100\,ms per token; 200 test episodes). Gain is the mean
+over tokens; the oracle row spans its three gains and uses the key position.}
+\label{tab:lobe_quiet}
+\centering\footnotesize
+\setlength{\tabcolsep}{2.6pt}
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+ & & \multicolumn{2}{c}{\textsc{frozen}} & \multicolumn{2}{c}{\textsc{stp-res}}\\
+\cmidrule(lr){3-4}\cmidrule(lr){5-6}
+Condition & gain & digit & question & digit & question\\
+\midrule
+full drive & $1.00$ & $0.890$ & $0.065$ & $0.915$ & $0.090$\\
+uniform $\times0.5$ & $0.50$ & $0.850$ & $0.095$ & $0.870$ & $0.085$\\
+novelty, floor $0.1$ & $0.19$ & $0.440$ & $0.085$ & $0.335$ & $0.095$\\
+novelty, floor $0$ & $0.13$ & $0.175$ & $0.050$ & $0.215$ & $0.150$\\
+oracle, then silent & $.70$--$.85$ & $0.890$ & $.075$--$.090$ & $0.915$ & $.080$--$.110$\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Across all 20 lobe-by-condition cells (ten conditions, two lobes) the question
+read averages $0.090$ (range $0.050$--$0.150$) and the end-of-chunk state is at
+chance ($0.065$--$0.140$ over all variables); the largest cell, $0.150$
+(\textsc{stp-res}, novelty floor $0$), is one of 20 (tail $0.016$, $0.33$
+allowing for 20) with take-up down to $0.215$.
+Halving every token's gain cuts take-up by about $0.04$ and the rate from 97 to
+71\,Hz and changes nothing at the question. The novelty gate puts the digit at the
+45th percentile of all tokens, so it quiets the digit with the rest. And with the
+input off for about 2\,s after the digit's last appearance the key is gone too:
+removing interference alone is not enough. (Our first oracle went quiet only after
+the key sentence, too late to test this; its six cells are in the 20 but not in
+the table.)
+
+\textbf{Interpretation (observational).} The drive that makes take-up work also
+erases. Input neurons run near 250\,Hz and the reservoir at $90$--$102$\,Hz on
+every token at full drive, so an inhibition-dominated, randomly wired reservoir's state is set
+by the current input within tens of milliseconds, and at those rates every active
+synapse should be facilitated and carry no record of earlier inputs (we did not
+measure that, only that the probe of $u$ is at chance). The synaptic theory of
+working memory~\cite{mongillo2008} needs the opposite regime: a low background
+rate with a small item-selective population driven hard. The analog reservoir
+escapes by integrating tokens with a small leak. This rests on one lobe at one
+operating point and was not tested by manipulation; the next subsection does
+test it.
+
+\section{A sparse code puts the key in the facilitation state; nothing reads it}
+\label{sec:sparse}
+The interpretation above predicts that a sparse, low-rate code should let
+facilitation carry the key. We tested the prediction against bars registered in
+a committed plan (\fpath{docs/passkey/sparse/PLAN.md}, with an addendum that
+fixes the operating point; both were committed before the first run). Nothing in
+this subsection is a significance test: the bars are applied as written, and
+anything else is labelled post hoc.
+
+\textbf{Code and operating point.} For a token's standardised 64-channel vector
+$x$, the $k$ largest entries of $[x,-x]$ over the 128 sensory neurons are
+selected (ties to the lower index). A selected neuron receives the current
+$\max(3+3v_i,0)$, which drives a lone neuron at 100--200\,Hz ($93$--$98\%$ of
+selected neurons do, on GPT-2 token statistics); every other sensory neuron
+receives a background current of $0.15$ (a lone neuron fires at about
+$1.2$\,Hz; under the dense code every input neuron fires near $250$\,Hz); and a
+read's probe pulse
+adds a uniform current to all of them. The currents were read off the measured
+f--I curve of a lone sensory neuron; the committed addendum states the currents
+themselves, while the curve file it cites (\fpath{fI_curve.json}) is not in that
+commit and carries a later file time (16:25 against a 15:44 commit, still before
+the first run at about 20:15), so the registration is the addendum's text, not
+the curve file. The \textsc{frozen} lobe's global weight
+scale was calibrated so that its reservoir writes at 3\,Hz in the first 600\,ms
+(whole-chunk write rates $1.7$--$2.7$\,Hz, against $90$--$102$\,Hz for the dense
+code); \textsc{stp-res} takes \textsc{frozen}'s input weight scale, and its
+recurrent scale is matched to \textsc{frozen}'s rate. Everything else is as in
+the gate: 100\,ms per token, 1,000 episodes (600/200/200), GPT-2 layer 4, one
+lobe seed, 300 reservoir neurons, the batched engine.
+
+\textbf{Screen, on the frozen lobe.} $k\in\{4,8,16,32\}$. The registered rule
+keeps up to two code sizes whose input-code ceiling (the key read from the
+code of the digit token alone, without simulation) is at least $0.90$ and whose
+take-up is at least $0.50$, preferring the smaller. $k=4$ (ceiling $0.930$,
+take-up $0.725$) and $k=8$ ($1.000$, $0.800$) are kept; $k=16$ also qualifies
+(take-up $0.635$) but is not kept, and $k=32$ fails on take-up ($0.360$). The
+screen scored its probes on test episodes, because the plan has no separate
+screening split. The sparse code costs take-up: the best is $0.80$, against
+$0.89$ for the dense code at the same 100\,ms per token.
+
+\textbf{Main run.} For each kept $k$, the \textsc{frozen} and \textsc{stp-res}
+lobes under two conditions: SILENCE, a diagnostic that uses the key position
+(full drive through the digit's last appearance, then none), and FILLER (full
+drive on every token). Four registered bars, on 200 test episodes (SE about
+$0.021$ near chance): H1 (primary), \textsc{stp-res}'s facilitation-$u$ probe at
+the end of the chunk is at least $0.30$ in SILENCE; H1b, its uniform-pulse
+(``ping'') read is at least $0.30$ in SILENCE while \textsc{frozen}'s is below
+$0.20$; H2, its $u$-probe $\delta=4$ tokens after the digit is at least $0.30$
+in FILLER; and the gate, a question read of at least $0.70$. H1 passes if it
+passes at any kept $k$.
+
+\begin{table}[!t]
+\caption{Registered bars, sparse code (100\,ms per token; 200 test episodes;
+chance $0.10$). The gate row gives the range over the four lobe-by-condition
+cells. $^{\dagger}$At $k=4$ the registered \textsc{stp-res} run is not
+rate-matched (see text); a post hoc rate-matched rerun gives $0.325$.}
+\label{tab:lobe_sparse}
+\centering\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.36\columnwidth}cc@{}}
+\toprule
+Bar & $k=4$ & $k=8$\\
+\midrule
+H1: $u$-probe, end of chunk, SILENCE ($\ge0.30$) & $0.315$ pass$^{\dagger}$ & $0.285$ fail\\
+H1b: ping read, SILENCE ($\ge0.30$; \textsc{frozen} $<0.20$) & $0.120$ ($0.090$) fail & $0.105$ ($0.100$) fail\\
+H2: $u$-probe, $\delta=4$, FILLER ($\ge0.30$) & $0.405$ pass & $0.430$ pass\\
+Gate: question read ($\ge0.70$) & $0.080$--$0.100$ fail & $0.060$--$0.105$ fail\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=\textwidth]{fig_lobe_sparse.png}
+\caption{Sparse k-winners input code, 100\,ms per token, 1,000 episodes.
+(a)~Key decodable from the facilitation state $u$ of \textsc{stp-res} against
+tokens after the digit, with the input off after the digit's last appearance
+(SILENCE) and at full drive (FILLER), for $k=4$ (circles) and $k=8$ (squares);
+stars are the end of the 64-token chunk, the dashed line is the registered
+bar $0.30$ and the band is chance $\pm1.96$ SE. The jump at six tokens is the
+digit's second appearance in the key sentence, at token five.
+(b)~Take-up, ping read and question read for \textsc{frozen} (solid) and
+\textsc{stp-res} (hatched): only the take-up is above chance, and the dashed
+line is the gate bar $0.70$.}
+\label{fig:lobe_sparse}
+\end{figure*}
+
+\textbf{Result.} Table~\ref{tab:lobe_sparse} and Fig.~\ref{fig:lobe_sparse}. H1
+passes at $k=4$ ($0.315$) and fails at $k=8$ ($0.285$), H2 passes at both
+($0.405$ and $0.430$), and H1b and the gate fail at both. The plan's decision
+table, which treats H1 as passed when it passes at any kept $k$, then names the
+distance test and the GPT-2 memory-token pathway as the next step. It did not
+anticipate a trace that sits in the synapses and cannot be read by activity, and
+the memory-token pathway reads reservoir spike counts, which carry nothing at the
+question here; so that step waits (below).
+
+\textbf{The facilitation trace.} Probed from \textsc{stp-res}'s facilitation
+state the key reads at $0.41$--$0.61$ within the key sentence ($\delta=0$ to 4;
+this is before the silence starts, so the two conditions coincide) and at
+$0.80$--$0.86$ just after the digit's second appearance in the sentence
+($\delta=6$; the digit reappears at $\delta=5$, and a two-token spike-count
+read-out over tokens 4 and 5 recovers $0.81$--$0.88$, the re-presentation). H2's probe at $\delta=4$ lies
+before that second appearance, so it measures retention through four
+intervening tokens. In silence $u$ then decays slowly ($\tau_{\text{facil}}=1.5$\,s):
+$0.61$--$0.62$ sixteen tokens after the digit, about ten silent tokens or a
+second, and $0.29$--$0.32$ at the end of the chunk, against $0.065$ for the
+dense code in the same silence. The silence before that last read is not fixed:
+the key sits at a random position in the chunk, and the stored per-token drive
+arrays give $19.5$ silent tokens on average ($1.95$\,s at 100\,ms per token;
+standard deviation $8.0$ tokens, range $6$--$33$, or $0.6$--$3.3$\,s), the same
+episodes and drive as in the dense-code silence experiment. The end-of-chunk
+reads are therefore pooled over silences of that spread, and ``about two
+seconds'' is their mean. Filler
+erodes it faster (still $0.67$--$0.68$ eight tokens after the digit, then
+$0.31$--$0.37$ at twelve and $0.14$ at the
+end of the chunk, against $0.105$ for the dense code at full drive). Three
+tokens after the digit the
+spike-count read-out has fallen to $0.08$--$0.15$ while $u$ still reads
+$0.45$--$0.50$: the activity has moved on and the synapses have not. Every
+other hidden variable at the end of the chunk (depression, adaptation, voltage,
+conductances) reads $0.055$--$0.140$; a probe of all of them together, $u$
+included, reads $0.155$. \textsc{frozen} has no short-term plasticity, so its
+$u$ is constant and its $u$-probe is degenerate, at the tie-break level of
+$0.065$.
+
+\textbf{Nothing reads it out.} The ping read, at three amplitudes (a lone
+sensory neuron at about 20, 50 and 100\,Hz; the primary one is the best on
+validation), is at chance for every lobe and every $k$ ($0.080$--$0.135$ on
+test over the 24 registered cells), although the pulse evokes $0.14$--$4$ spikes
+per reservoir neuron. The
+question read is at chance in every cell ($0.060$--$0.105$).
+
+\textbf{The $k=4$ caveat, and a post hoc rerun.} At $k=4$ none of the nine
+scanned recurrent scales brings \textsc{stp-res} to \textsc{frozen}'s $2.98$\,Hz
+(a crossing between grid points cannot be excluded)
+(the rate is not monotonic in that scale, and the plan's addendum did not cover
+the case of no crossing). The code fell back to the end of the range, scale
+$0.25$ at $3.32$\,Hz, where recurrent synapses barely matter, so H1's pass at
+$k=4$ is at an unmatched operating point. A scanned interior point (scale
+$3.36$, $2.994$\,Hz) matches the rate. Rerun there (post hoc) the H1 probe gives
+$0.325$ in SILENCE and the curve is the same within noise ($0.440$, $0.780$,
+$0.701$, $0.551$ at $\delta=4,8,12,16$); whole-chunk write rates were $1.90$ and
+$2.59$\,Hz against \textsc{frozen}'s $1.88$ and $2.56$, and the ping and
+question reads stay at $0.065$ and $0.080$ (the validation-selected ping
+amplitude differs from the registered run's). One rerun, chosen after seeing the
+first, suggests but does not establish that the pass does not depend on the
+unmatched point. The difference between $k=4$ (pass) and $k=8$ (fail by $0.015$)
+is about one binomial SE, and both lie far above chance (descriptive).
+
+\textbf{Interpretation (observational).} The experiment was motivated by the
+idea that dense, near-100\,Hz coding saturates facilitation, and the data are
+consistent with it, although saturation itself was not measured: with a
+sparse code $u$ carries the key through about a second of silence (and, at a
+lower level, through the mean two seconds at the end of the chunk), and with the
+dense code it did not. The comparison changes selectivity, background drive and rate
+together, so it does not say which of them matters. Why no readout gets the
+trace out is a further reading. In the synaptic theory of working
+memory~\cite{mongillo2008} facilitation is read out because the facilitated
+synapses connect a selective population to itself, so a non-specific input
+preferentially reactivates that population. This reservoir is randomly wired
+with no item-selective recurrent structure: a facilitated synapse strengthens an
+arbitrary set of targets, and a uniform pulse or the question drives the network
+in a way that does not depend on which synapses are facilitated. That is a
+reading, not a test. It points to two untested remedies (Section~\ref{sec:future}):
+item-selective recurrent structure, and a readout that receives only
+facilitating synapses from the reservoir. Section~\ref{sec:clusters} tests the
+first.
+
+\section{Clustered recurrence makes the trace readable for one item, not for the passkey}
+\label{sec:clusters}
+The reading above names what the random reservoir lacks. We tested it with a
+second registered plan (\fpath{docs/passkey/clusters/PLAN.md}, committed before
+any code). The 240 excitatory reservoir neurons are split into $C$ clusters and
+the 128 sensory neurons into $C$ groups, one per cluster. Each excitatory neuron
+draws its sensory input with probability $0.9$ from its own group. Within a
+cluster, extra excitatory synapses are added with probability $0.4$ and weight
+$J$ times the base recurrent weight, under the same scales and STP mask as every
+other reservoir synapse. Everything else is the sparse code of
+Section~\ref{sec:sparse} at $k=8$ and 3\,Hz.
+
+\textbf{Phase A: a mechanism test without text.} For $C\in\{8,16\}\times
+J\in\{2,4,8\}$ and a control without clusters, each episode drives one sensory
+group for 100\,ms (about 150\,Hz per neuron), leaves the input silent for 0.5, 1
+or 2\,s, and then delivers a 50\,ms uniform ping. The stimulated group is decoded
+from the reservoir counts during the ping (1,000 episodes; chance $1/C$). The
+registered mechanism bar at 1\,s has three parts:
+\begin{itemize}
+\item \textsc{stp-res} at least chance $+0.30$;
+\item \textsc{frozen} at most chance $+0.10$;
+\item no persistent activity: the silence rate at most twice the baseline.
+\end{itemize}
+Clusters and facilitation together reactivate the stored item; either alone does
+not (Table~\ref{tab:lobe_clusters}, Fig.~\ref{fig:lobe_clusters}a). The selected
+configuration, $C=8$ and $J=4$, decodes the stimulated cluster at $0.855$ after
+1\,s and $0.535$ after 2\,s (chance $0.125$). The same clustered lobe without
+facilitation stays at $0.125$, and facilitation without clusters stays at $0.065$
+(chance $0.0625$), although its facilitation state still holds the group
+($0.98$). No configuration keeps firing on its own: the silence rate is 1.00 to
+1.32 times the baseline. Four of the six clustered configurations meet the bar
+on the test split, and three on validation.
+
+\begin{table}[!t]
+\caption{Clustered lobe, Phase A: ping decoding of the stimulated group (test,
+200 episodes) after 0.5 / 1 / 2\,s of silence. Bar: the registered mechanism bar
+at 1\,s. The selected configuration is in bold.}
+\label{tab:lobe_clusters}
+\centering\footnotesize
+\setlength{\tabcolsep}{2.4pt}
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+configuration & chance & \textsc{stp-res} & \textsc{frozen} (1\,s) & bar\\
+\midrule
+no clusters & $0.062$ & $0.065$ / $0.065$ / $0.085$ & $0.040$ & no\\
+$C=8$, $J=2$ & $0.125$ & $0.765$ / $0.670$ / $0.320$ & $0.145$ & yes\\
+$\mathbf{C=8}$, $\mathbf{J=4}$ & $0.125$ & $\mathbf{0.905}$ / $\mathbf{0.855}$ / $\mathbf{0.535}$ & $0.125$ & yes\\
+$C=8$, $J=8$ & $0.125$ & $0.775$ / $0.660$ / $0.345$ & $0.120$ & yes\\
+$C=16$, $J=2$ & $0.062$ & $0.080$ / $0.135$ / $0.080$ & $0.095$ & no\\
+$C=16$, $J=4$ & $0.062$ & $0.330$ / $0.230$ / $0.085$ & $0.065$ & no\\
+$C=16$, $J=8$ & $0.062$ & $0.465$ / $0.375$ / $0.110$ & $0.035$ & yes\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=\textwidth]{fig_lobe_clusters.png}
+\caption{Clustered lobe.
+(a)~Phase A: ping decoding of the stimulated group minus chance, against the
+silence before the ping, for \textsc{stp-res} (circles) and \textsc{frozen}
+(crosses); the dashed line is the registered bar.
+(b)~Phase B: the passkey's registered measures for the clustered lobe ($C=8$,
+$J=4$), the randomly wired sparse lobe of Section~\ref{sec:sparse}, and the
+clustered \textsc{frozen} lobe.
+(c)~Post hoc: the number of clusters one GPT-2 token drives under the $k=8$ code.}
+\label{fig:lobe_clusters}
+\end{figure*}
+
+\textbf{Phase B: the passkey fails every registered bar.} On the GPT-2 stream
+(Fig.~\ref{fig:lobe_clusters}b):
+\begin{itemize}
+\item \textbf{Ping read after silence (H3):} $0.125$ for \textsc{stp-res},
+against $0.075$ for \textsc{frozen}; the bar is $0.30$.
+\item \textbf{Ping read through filler (H4):} $0.090$; the bar is $0.30$.
+\item \textbf{Facilitation probe at the end of the chunk (H1):} $0.255$; the bar
+is $0.30$.
+\item \textbf{Question read:} $0.080$--$0.125$; the gate is $0.70$.
+\end{itemize}
+The clustered lobe also takes the key in less well than the random one ($0.60$
+against $0.76$--$0.80$), and its facilitation trace is lower at every token
+offset.
+
+\textbf{Post hoc: the GPT-2 code does not fit the clusters.} Rebuilding the
+gate's digit-token inputs shows the problem. Under the $k=8$ code one token drives
+on average 5.3 of the 8 clusters (Fig.~\ref{fig:lobe_clusters}c), and the
+digits' typical cluster sets overlap heavily: mean Jaccard $0.64$, and the digits
+1, 2 and 5 drive the identical set. The key is still present in the graded
+per-cluster drive ($0.905$ from the digit token's summed input per group, against
+$1.000$ per neuron), but not in which clusters are active. Our reading, not
+measured per cluster: over the key sentence nearly every cluster is facilitated,
+so a uniform ping reactivates all of them alike. That is the branch of the plan
+in which the mechanism passes and the passkey fails, and its registered next step
+is to align the input code with the clusters, so that a token drives one cluster
+or a few.
+
+\section{What This Establishes, and What It Does Not}
+\label{sec:established}
+For a fixed-weight lobe, the key is taken in and presentation time buys it. With
+the dense code it is not retained in spike counts or in the reservoir's state,
+and the failure is not the write path or the probe. With a sparse code at a few
+hertz it is retained in the facilitation state, through about a second of silence
+(at a lower level, $0.29$--$0.32$, through the mean two seconds at the end of the
+chunk) and through four tokens of intervening input, though full-drive filler
+erodes it (to $0.14$ by the end of the chunk), and still nothing reads it out: a uniform
+pulse and the question both read at chance. The
+lobe's failure therefore moves from ``nothing is stored'' to ``what is stored
+cannot be reached by activity'', which is where the synaptic theory would put a
+lobe without item-selective recurrence. Clustered recurrence then makes the trace
+readable by a uniform ping, but only for an item that drives one cluster: after
+1\,s of silence a single-cluster stimulus is read at $0.855$, and the GPT-2
+passkey, whose tokens each drive most clusters, is read at chance. The \textsc{oracle} and the analog
+reservoir play the part of the readout calibration of the companion
+paper~\cite{brainnetpattern2026},
+which is what makes the null informative; the pilot's was not, because nothing
+had reached the lobe. Not established: the question we opened with (distance
+past 1,024 tokens was measured only in the pilot, and the gate fails at distance
+0); anything about spiking memory in general (one wiring seed, one size, two code
+sizes, one sparse operating point, one clustered configuration on the passkey,
+fast current-based synapses, one host layer);
+weight plasticity, which the engine does not implement; whether a readout of
+$u$-dependent transmission, which we did not try, would succeed; whether an input
+code aligned with the clusters would make the passkey readable; and the cause of
+the passkey's unreadability, which is a reading. The next tests are listed in
+Section~\ref{sec:future}.
+
+% =====================================================================
+\section{Limitations}
+\label{sec:limits}
+\textbf{The study is small, and mostly descriptive.} It rests on one lobe wiring seed, one reservoir size, two operating points (about
+100\,Hz with the dense code, about 3\,Hz with the sparse one) and 80 (pilot) or
+200 (gate and sparse code) test episodes; nothing in it is a pre-specified,
+corrected test, and its binomial tails are descriptive. The sparse-code study
+(Section~\ref{sec:sparse}) has bars registered in a committed plan and applied
+literally, but no significance test. Its H1 pass at $k=4$ was at a
+rate-unmatched operating point (a post hoc rate-matched rerun agrees), the split
+between the pass at $k=4$ and the miss at $k=8$ ($0.015$) is within one SE, the
+screen chose $k$ on test-scored probes, and the facilitation-state probe is the
+only one of many state probes that exceeds chance. The comparison with the dense
+code changes selectivity, background drive and rate together, so the earlier
+explanation, dense coding saturating facilitation, is now supported
+but not isolated. The explanation of why no readout reaches the trace was then
+tested in part: clustered recurrence makes a ping read a single-cluster item
+(Section~\ref{sec:clusters}), but on the passkey it fails, and the account of
+that failure (tokens drive most clusters) is a post hoc reading. The clustered
+study rests on one partition, one passkey configuration chosen on test-scored
+probes, and a Phase A stimulus purer than any token; its $C=16$ lobes receive less
+sensory drive than the $C=8$ ones. No readout that receives only facilitating
+synapses was tried, so ``nothing reads it out'' means nothing we tried. The oracle and silence conditions use the key position and are
+diagnostics, not mechanisms. The pilot's
+lobe rows ran with the step-0 wiring bug and an input that delivered little of
+the key; weight plasticity has not been tested since either was fixed, because the
+batched engine does not implement it; and the pilot's one trace of facilitation
+($0.158$) was not reproduced.
+
+\textbf{A wiring off-by-one remains in the core.} BrainNet's growth cone sweeps
+at step 0 even when its interval is $10^9$, and with one column of spike history
+it would wire together any neurons that fired on that step. The lobes stop it
+from wiring anything (correlation threshold $2.0$), although the sweep still
+runs; the pilot's lobe rows ran before that fix and were not re-run.
+
+% =====================================================================
+\section{Future Directions}
+\label{sec:future}
+\textbf{Make the facilitation trace readable for real tokens.} Clustered
+recurrence (Section~\ref{sec:clusters}) makes the trace readable for an item that
+drives one cluster, but GPT-2 tokens under the $k=8$ code each drive most of the
+clusters. The registered next step is to align the code with the clusters: a
+winner-cluster code in which a token drives only the cluster that receives most
+of its selected input, many more clusters with a sparser code in a larger
+reservoir, or clusters learned by STDP from repeated exposure. The other route,
+still untried, is to read $u$-dependent transmission directly, with a readout
+population that receives only facilitating synapses from the reservoir. Even a
+pure item fades from $0.855$ to $0.535$ between 1 and 2\,s, so facilitation alone
+would hold an item for a second or two. The distance tests and the GPT-2
+memory-token pathway wait for a readable trace.
+
+\textbf{Store the key in weights.} Salience-gated STDP, with BrainNet's
+acetylcholine and dopamine gating switching plasticity on at the key, would write
+it into synapses that filler does not overwrite; it needs per-episode weights in
+the batched engine (about 0.7\,GB for 1,000 episodes). Slow recurrent dynamics
+(NMDA, clustered excitation) are the third route.
+
+% =====================================================================
+\section*{Code and Data Availability}
+\begingroup\raggedright
+All code, raw per-run results and figure scripts are released with the
+\texttt{bioneuron} package under the MIT licence. The lobe is \texttt{src/lobe.py}
+(the reference lobe), \texttt{src/lobe\_gpu.py} (the batched engine) and
+\texttt{src/run\_passkey.py}, with results under \texttt{docs/passkey/}. The
+sparse-code study of Section~\ref{sec:sparse} (the \texttt{kwta} input code of
+those three files) is \texttt{docs/passkey/sparse/}: the registered
+\texttt{PLAN.md} and \texttt{PLAN\_ADDENDUM.md}, \texttt{REPORT.md},
+\texttt{table.md} and \texttt{RUNLOG.md}, the f--I curve \texttt{fI\_curve.json},
+one directory per run with its \texttt{gate.json}, the post hoc rate-matched rerun
+in \texttt{posthoc/}, and \texttt{make\_table.py} and \texttt{make\_figs.py}. The
+clustered lobe of Section~\ref{sec:clusters} (options \texttt{--clusters},
+\texttt{--clu-J} and \texttt{--cluster-probe} of the same files) is
+\texttt{docs/passkey/clusters/}: the registered \texttt{PLAN.md},
+\texttt{REPORT.md}, one directory per run with its \texttt{gate.json},
+\texttt{phase\_a.py}, \texttt{phase\_b.py}, the post hoc
+\texttt{posthoc\_cluster\_code.py} and \texttt{make\_figs.py}. The exact command of
+every gate run is in the \texttt{provenance} field of its \texttt{gate.json}. The
+sparse-code runs ran from an uncommitted working tree whose code was committed
+afterwards unchanged; the clustered runs ran from committed code. Three numbers are
+not in a stored result file or a script that regenerates them: the single-neuron
+firing rates ($25$ and $290$\,Hz) come from a one-off measurement that was not
+kept, and the speed-up of about 170 times and the figure of up to 870 extra
+synapses per episode are prose statements, in
+\texttt{docs/passkey/gate\_gpu/REPORT.md}, \texttt{docs/passkey/pilot/REPORT.md}
+and the commit messages of \texttt{d8b7d40} and \texttt{4e14bd6}.\par\endgroup
+
+\section*{Author Contributions}
+J.K.N. designed and implemented the lobe, the batched engine and the analyses, ran
+the experiments, and wrote the manuscript. \CONTRIBJOYLOBE
+
+\section*{Declarations}
+The authors declare no competing interests. No external funding supported this
+work. No human or animal subjects were involved. Simulations ran on a single
+consumer laptop: the pilot and the first gate runs on four CPU workers, the rest
+on its GPU (an 8\,GB NVIDIA RTX 3070 Laptop).
+
+% =====================================================================
+\begin{thebibliography}{00}
+\bibitem{bioneuron2025} J.~K.~Nagulapalli, ``Building BrainNet: exploring local
+learning in a brain-inspired spiking neural network,'' preprint, 2025.
+Software: \texttt{bioneuron} v1.8.
+\bibitem{maass2002} W.~Maass, T.~Natschl\"ager, and H.~Markram, ``Real-time
+computing without stable states: a new framework for neural computation based on
+perturbations,'' \emph{Neural Comput.}, vol.~14, no.~11, pp.~2531--2560, 2002.
+\bibitem{brette2005} R.~Brette and W.~Gerstner, ``Adaptive exponential
+integrate-and-fire model as an effective description of neuronal activity,''
+\emph{J. Neurophysiol.}, vol.~94, no.~5, pp.~3637--3642, 2005.
+\bibitem{naud2008} R.~Naud, N.~Marcille, C.~Clopath, and W.~Gerstner, ``Firing
+patterns in the adaptive exponential integrate-and-fire model,'' \emph{Biol.
+Cybern.}, vol.~99, no.~4--5, pp.~335--347, 2008.
+\bibitem{tsodyks1997} M.~V.~Tsodyks and H.~Markram, ``The neural code between
+neocortical pyramidal neurons depends on neurotransmitter release
+probability,'' \emph{PNAS}, vol.~94, no.~2, pp.~719--723, 1997.
+\bibitem{mongillo2008} G.~Mongillo, O.~Barak, and M.~Tsodyks, ``Synaptic theory
+of working memory,'' \emph{Science}, vol.~319, no.~5869, pp.~1543--1546, 2008.
+\bibitem{radford2019} A.~Radford, J.~Wu, R.~Child, D.~Luan, D.~Amodei, and
+I.~Sutskever, ``Language models are unsupervised multitask learners,'' OpenAI
+technical report, 2019.
+\bibitem{schlag2021} I.~Schlag, K.~Irie, and J.~Schmidhuber, ``Linear
+transformers are secretly fast weight programmers,'' in \emph{Proc. 38th Int.
+Conf. Mach. Learn. (ICML)}, PMLR vol.~139, 2021, pp.~9355--9366.
+\bibitem{mohtashami2023} A.~Mohtashami and M.~Jaggi, ``Landmark attention:
+random-access infinite context length for transformers,'' arXiv:2305.16300, 2023.
+\bibitem{bulatov2022} A.~Bulatov, Y.~Kuratov, and M.~Burtsev, ``Recurrent memory
+transformer,'' in \emph{Adv. Neural Inf. Process. Syst. (NeurIPS)}, vol.~35,
+2022.
+\bibitem{jaeger2001} H.~Jaeger, ``The `echo state' approach to analysing and
+training recurrent neural networks,'' GMD Report~148, German National Research
+Center for Information Technology, 2001.
+\bibitem{brainnetpattern2026} J.~K.~Nagulapalli and J.~Mustafi, ``BrainNet:
+biophysically detailed spiking neurons and a calibrated account of local
+learning,'' companion manuscript, 2026.
+\end{thebibliography}
+
+\end{document}
