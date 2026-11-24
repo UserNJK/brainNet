@@ -14,7 +14,7 @@ sys.path.insert(0, HERE)
 import readout as ro  # noqa: E402
 
 CORE = ['task', 'condition', 'seed', 'accuracy']
-ORDER = ['A', 'A_spk', 'B', 'C', 'D', 'E', 'B_res', 'C_res', 'D_untrained', 'D_paper']
+ORDER = ['A', 'A_spk', 'B', 'C', 'D', 'E', 'E_single', 'B_res', 'C_res', 'D_untrained', 'D_paper']
 
 
 def load(task, seed):

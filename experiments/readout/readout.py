@@ -190,6 +190,8 @@ def small_split(exemplar: np.ndarray) -> np.ndarray:
 # ─────────────────────────── readouts ───────────────────────────
 
 C_GRID = np.logspace(-3, 3, 13)
+N_SHUFFLES = 100         # condition E, CRITERIA_AMENDMENT.md
+N_JOBS = int(os.environ.get('READOUT_N_JOBS', '1'))   # GridSearchCV parallelism
 
 
 def fit_logreg(Xtr, ytr, Xte, yte, groups=None, seed: int = 0) -> Tuple[float, float]:
@@ -209,7 +211,7 @@ def fit_logreg(Xtr, ytr, Xte, yte, groups=None, seed: int = 0) -> Tuple[float, f
     else:
         cv = StratifiedGroupKFold(5, shuffle=True, random_state=seed)
     gs = GridSearchCV(pipe, {'logisticregression__C': C_GRID}, cv=cv,
-                      scoring='accuracy', refit=True)
+                      scoring='accuracy', refit=True, n_jobs=N_JOBS)
     gs.fit(Xtr, ytr, groups=groups)
     return float((gs.predict(Xte) == yte).mean()), float(gs.best_params_['logisticregression__C'])
 
@@ -235,8 +237,19 @@ def readouts(task: str, seed: int, trained: dict, untrained: dict) -> List[dict]
     add('A_spk', T, T['train_X'][:, pix], T['test_X'][:, pix])
     add('B', T, T['train_X'][:, nonin], T['test_X'][:, nonin])
     add('C', U, U['train_X'][:, nonin], U['test_X'][:, nonin])
+    # E_single: the originally registered single shuffle (reported, outside criteria)
     yshuf = np.random.default_rng(1000 + seed).permutation(T['train_y'])
-    add('E', T, T['train_X'][:, nonin], T['test_X'][:, nonin], ytr=yshuf)
+    add('E_single', T, T['train_X'][:, nonin], T['test_X'][:, nonin], ytr=yshuf)
+    # E (CRITERIA_AMENDMENT.md): mean over N_SHUFFLES permutations, same pipeline as B
+    t0 = time.time()
+    accs = [fit_logreg(T['train_X'][:, nonin],
+                       np.random.default_rng([1000, seed, k]).permutation(T['train_y']),
+                       T['test_X'][:, nonin], T['test_y'], grp(T), seed=0)[0]
+            for k in range(N_SHUFFLES)]
+    rows.append(dict(task=task, condition='E', seed=seed, accuracy=float(np.mean(accs)),
+                     chance=CHANCE[task], n_train=len(T['train_y']), n_test=len(T['test_y']),
+                     C_chosen=float('nan'), fit_s=time.time() - t0,
+                     E_shuffle_sd=float(np.std(accs, ddof=1)), n_shuffles=N_SHUFFLES))
     add('B_res', T, T['train_X'][:, res], T['test_X'][:, res])
     add('C_res', U, U['train_X'][:, res], U['test_X'][:, res])
     for cond, R in (('D', T), ('D_untrained', U)):
