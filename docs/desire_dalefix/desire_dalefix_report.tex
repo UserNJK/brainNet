@@ -1,0 +1,348 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=2.5cm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{url}
+\usepackage[hidelinks]{hyperref}
+
+\setlength{\emergencystretch}{3em}
+\newcommand{\cond}[1]{\textsc{#1}}
+\newcommand{\fp}[1]{\path{#1}}
+
+\title{Desire Markers in a Spiking Network After a Dale's-Law Correction:\\
+A Re-analysis of the BrainNet Desire Study}
+\author{Jugal Kishore Nagulapalli\\
+\small Independent Researcher}
+\date{Technical report, October 2026\\
+\small Supersedes the July 2026 report \emph{Measuring Desire in a Spiking Neural Network}}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+In July 2026 we reported a battery of operational markers of incentive
+motivation (``wanting'') in BrainNet, a biophysically detailed spiking network
+with dopamine-gated three-factor plasticity. An intact network separated from a
+dopamine-lesioned and a reward-decoupled control on every marker. We have since
+found a fault in the simulator. Neurons that the battery declared excitatory went
+on transmitting with a sign cached when the network was built, so on average
+20.6 of the 100 pathway neurons transmitted as inhibitory. We corrected the fault
+and re-ran the unchanged study (five seeds, 160 neurons). Acquisition, dopamine
+dependence, contingency, extinction and reinstatement all survive in every seed.
+The intact network's desire index falls from $+1.41$ to $+0.93$, against $-0.82$
+(lesion) and $-0.11$ (decoupled). The claim that reward is directed to the pathway
+that earned it does not survive: directed credit falls from $1.09$ to $0.027$, and
+the decoupled control now leads that marker in every seed. We report both
+versions side by side, together with the caveats that limit the corrected numbers.
+This report supersedes the July report for all quantitative claims.
+\end{abstract}
+
+\section{Background}
+Berridge and Robinson~\cite{berridge1998} separated two components of reward:
+``liking'', its hedonic impact, and ``wanting'', or incentive salience, the
+dopamine-dependent pull that a reward-predicting cue comes to exert. Wanting is
+learned, cue-triggered and dopamine-dependent, so it can be measured without any
+claim about subjective experience. BrainNet implements the matching mechanism, a
+three-factor rule~\cite{fremaux2016,izhikevich2007}. Spike timing tags synapses as
+eligible, and a later dopamine signal, which carries a reward-prediction
+error~\cite{schultz1997}, converts the tags into lasting changes in weight.
+
+The desire battery measures four markers of wanting and validates them by
+dissociation. They count only if an intact network separates from controls in
+which wanting should be absent. Throughout, the markers are functional
+signatures. They are not evidence that anything is felt.
+
+\section{Method}
+The study script (\texttt{src/run\_desire\_study.py}) and the battery
+(\texttt{src/desire\_battery.py}) are unchanged from July. Only the simulator
+core differs (Section~\ref{sec:fault}).
+
+\paragraph{Network.} 160 neurons, integration step $0.1$\,ms, with noise scaled
+as $\sqrt{dt}$. Structural plasticity (growth and pruning) is off. Three-factor
+reward learning is on, with an eligibility time constant of 300\,ms, a dopamine
+time constant of 200\,ms and a weight ceiling $w_{\max}=2.0$. Two projections
+start identically weak, with weight $0.30$:
+\begin{itemize}
+\item a cue group of 20 neurons projects to an action group of 30, the
+\emph{incentive} pathway, which is driven and rewarded;
+\item a control group of 20 projects to a separate control output of 30. This
+pathway is never driven and never rewarded.
+\end{itemize}
+The battery sets all 100 pathway neurons to be excitatory.
+
+\paragraph{Pursuit.} A cue presentation drives the cue group for 60 steps and
+records for 40 more. \emph{Pursuit} is the number of action-group spikes in that
+10\,ms window. A probe is the mean of six presentations without reward. At
+baseline dopamine the three-factor term is zero, so probing does not teach.
+
+\paragraph{Protocol.}
+\begin{enumerate}
+\item A warm-up of 300 steps, then a naive probe.
+\item \emph{Training}, 60 trials. A dopamine burst follows any presentation whose
+pursuit reaches half the naive mean. The same criterion applies in every
+condition, so reward rates are matched.
+\item A trained probe.
+\item \emph{Extinction}, 30 trials. Reward is withheld and each presentation is
+followed by a dopamine dip, a negative prediction error.
+\item An extinguished probe.
+\item \emph{Reinstatement}, 12 trials with unconditional reward.
+\item A reinstated probe.
+\end{enumerate}
+
+\paragraph{Conditions.}
+\begin{itemize}
+\item \cond{intact}: dopamine gates plasticity, and reward is contingent on the
+network's own cue-evoked action.
+\item \cond{da-lesion}: dopamine gain is zero. Dopamine is released but cannot
+change any synapse.
+\item \cond{decoupled}: rewards arrive at the same rate but are not credited to
+the action. The eligibility trace is cleared before each burst.
+\end{itemize}
+
+\paragraph{Markers.}
+\begin{enumerate}
+\item \emph{Salience gain}: trained minus naive pursuit.
+\item \emph{Pursuit asymptote}: trained pursuit.
+\item \emph{Reinstatement}: reinstated minus extinguished pursuit~\cite{bouton2004}.
+\item \emph{Directed credit}: the weight change of the incentive pathway minus
+that of the control pathway.
+\end{enumerate}
+The \emph{desire index} z-scores each marker across the three conditions and
+averages the four z-scores. Seeds 0--4 were run on the CPU.
+
+\section{The fault}
+\label{sec:fault}
+The simulator stored each neuron's transmission sign in a tensor copied from its
+excitatory/inhibitory flag when the network was built. That copy was refreshed
+only by \fp{set_cell_params()}. The battery makes its pathway neurons
+excitatory by writing the flag in place, which changed the flag but left the
+cached sign untouched. Some ``excitatory'' pathway neurons therefore went on
+transmitting as inhibitory (Table~\ref{tab:stale}).
+
+\begin{table}[ht]
+\centering\small
+\caption{Pathway neurons transmitting as inhibitory under the old core (of 100;
+identical across conditions). The network as a whole still transmitted with 32
+inhibitory neurons of 160, the intended 20\%, by accident. With the fix every
+count is 0, and only the 9--14 neurons the battery leaves flagged inhibitory
+transmit as such.}
+\label{tab:stale}
+\begin{tabular}{@{}rccccc@{}}
+\toprule
+seed & all pathway & cue (20) & ctrl (20) & action (30) & ctrl-out (30)\\
+\midrule
+0 & 23 & 1 & 3 & 9 & 10\\
+1 & 18 & 5 & 3 & 5 & 5\\
+2 & 22 & 2 & 7 & 8 & 5\\
+3 & 20 & 3 & 4 & 5 & 8\\
+4 & 20 & 2 & 5 & 5 & 8\\
+\midrule
+mean & 20.6 & & & & \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The correction makes the sign a read-only property, recomputed from the flag on
+every access (commit \texttt{711fe8c}). \texttt{tests/test\_dale.py} passes 6 of
+6 tests with the fix and 1 of 6 with the old core. On every workload that never
+had a stale sign, the corrected core is bit-identical to the old one.
+
+\paragraph{Reproduction.} Re-running the July study with the old core reproduced
+July's stored results exactly. Every per-seed ``old'' value below comes from
+that re-run, because the July file stored only means and standard deviations.
+
+\section{Results}
+Table~\ref{tab:markers} gives the markers before and after the fix.
+Table~\ref{tab:phases} gives the probe phases and pathway weight changes.
+Figures~\ref{fig:timeline}--\ref{fig:credit} show the corrected study.
+
+\begin{table}[ht]
+\centering\small
+\caption{Markers and desire index, mean $\pm$ s.d.\ over seeds 0--4 (population
+s.d.).}
+\label{tab:markers}
+\begin{tabular}{@{}llrrr@{}}
+\toprule
+condition & marker & July (old core) & corrected & change\\
+\midrule
+\cond{intact} & salience gain & $71.83\pm13.76$ & $99.67\pm0.67$ & $+27.83$\\
+ & pursuit asymptote & $92.10\pm18.92$ & $130.37\pm0.34$ & $+38.27$\\
+ & reinstatement & $73.50\pm31.82$ & $129.93\pm0.23$ & $+56.43$\\
+ & directed credit & $1.090\pm0.373$ & $0.027\pm0.035$ & $-1.063$\\
+ & \textbf{desire index} & $1.410\pm0.004$ & $0.926\pm0.062$ & $-0.484$\\
+\midrule
+\cond{da-lesion} & salience gain & $-0.30\pm2.22$ & $-1.40\pm0.75$ & $-1.10$\\
+ & pursuit asymptote & $19.97\pm4.91$ & $29.30\pm0.31$ & $+9.33$\\
+ & reinstatement & $0.03\pm1.27$ & $-0.33\pm0.18$ & $-0.37$\\
+ & directed credit & $0.000\pm0.000$ & $0.000\pm0.000$ & $0.000$\\
+ & \textbf{desire index} & $-0.773\pm0.032$ & $-0.818\pm0.045$ & $-0.045$\\
+\midrule
+\cond{decoupled} & salience gain & $4.17\pm2.73$ & $12.00\pm1.57$ & $+7.83$\\
+ & pursuit asymptote & $24.43\pm7.93$ & $42.70\pm1.30$ & $+18.27$\\
+ & reinstatement & $0.00\pm0.18$ & $0.03\pm0.16$ & $+0.03$\\
+ & directed credit & $0.108\pm0.032$ & $0.197\pm0.007$ & $+0.089$\\
+ & \textbf{desire index} & $-0.637\pm0.035$ & $-0.108\pm0.018$ & $+0.529$\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[ht]
+\centering\small
+\caption{Pursuit at each probe, and pathway weight changes (corrected core; July
+values in parentheses), mean $\pm$ s.d.\ over seeds.}
+\label{tab:phases}
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+ & \cond{intact} & \cond{da-lesion} & \cond{decoupled}\\
+\midrule
+naive & $30.70\pm0.68$ & $30.70\pm0.68$ & $30.70\pm0.68$\\
+trained & $130.37\pm0.34$ & $29.30\pm0.31$ & $42.70\pm1.30$\\
+extinguished & $0.30\pm0.13$ & $29.37\pm0.16$ & $0.33\pm0.15$\\
+reinstated & $130.23\pm0.23$ & $29.03\pm0.19$ & $0.37\pm0.25$\\
+\midrule
+$\Delta w$, incentive pathway & $1.700$ ($1.699$) & $0.000$ ($0.000$) & $0.198$ ($0.109$)\\
+$\Delta w$, control pathway & $1.673$ ($0.609$) & $0.000$ ($0.000$) & $0.000$ ($0.000$)\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.82\textwidth]{figs/fig2_timeline.png}
+\caption{Cue-evoked pursuit at the four probes (corrected core, mean over five
+seeds). The intact network acquires, extinguishes and reinstates. The lesioned
+network stays at its naive level. The decoupled network acquires slightly and
+does not reinstate.}
+\label{fig:timeline}
+\end{figure}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.82\textwidth]{figs/fig3_markers.png}
+\caption{The four markers by condition (corrected core, mean $\pm$ s.d., five
+seeds).}
+\label{fig:markers}
+\end{figure}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.7\textwidth]{figs/fig5_credit.png}
+\caption{Weight change of the paired (incentive) and unpaired (control) pathways
+(corrected core). In the intact network both reach the weight ceiling, so
+directed credit is close to zero.}
+\label{fig:credit}
+\end{figure}
+
+\subsection{What survives}
+Each of the following holds in every seed.
+\begin{enumerate}
+\item \textbf{Dissociation on the aggregate index.} \cond{intact} has the highest
+index in 5 of 5 seeds ($+0.926$ against $-0.818$ and $-0.108$). The margin is
+smaller than July's, and \cond{decoupled} is now only slightly below zero.
+\item \textbf{Acquisition.} \cond{intact} salience gain is $99.67$, against
+$-1.40$ for \cond{da-lesion} and $12.00$ for \cond{decoupled}.
+\item \textbf{Dopamine dependence.} \cond{da-lesion} keeps spiking (trained
+pursuit $29.30$) but acquires nothing. Neither pathway's weight changes.
+\item \textbf{Contingency.} \cond{decoupled} stays far below \cond{intact} on
+salience gain, pursuit asymptote and reinstatement. The control is weaker than
+in July, though: \cond{decoupled} now acquires some pursuit ($12.00$ against
+$4.17$).
+\item \textbf{Extinction and reinstatement.} These are stronger than in July.
+\cond{intact} extinguishes to $0.30$ and reinstates to $130.23$, and both
+controls stay near zero on this marker.
+\end{enumerate}
+
+\subsection{What does not survive}
+\begin{enumerate}
+\item \textbf{Directedness.} The July claim that reward strengthens the pathway
+that earned it is refuted. \cond{intact} directed credit falls to $0.027$, and is
+exactly zero in seeds 0--2. The unpaired control pathway potentiates almost as
+much as the paired one ($1.673$ against $1.700$). \cond{decoupled} leads this
+marker in 5 of 5 seeds. In the old core, 3--7 of the 20 control neurons and 5--10
+of the 30 control-output neurons transmitted as inhibitory, which plausibly
+damped the control pathway. But the fix also changed network-wide inhibition
+(Section~\ref{sec:caveats}), so this mechanism is a hypothesis.
+\item \textbf{The reported size and spread of the effect.} July's large
+between-seed spread largely disappears: salience gain $\pm13.76 \to \pm0.67$ and
+reinstatement $\pm31.82\to\pm0.23$. In July the seed with the most mis-signed
+cue neurons (seed 1, 5 of 20) had the lowest naive pursuit, and the seed with the
+fewest (seed 0, 1 of 20) the highest. Much of July's variance seems to have
+tracked the random number of mis-signed neurons. This is an observation from
+five seeds, not a tested claim.
+\end{enumerate}
+
+\section{Caveats on the corrected numbers}
+\label{sec:caveats}
+\paragraph{A ceiling on pursuit.} Driving the 30 action neurons with a saturating
+current yields exactly 150 spikes in the 10\,ms window, five per neuron, a limit
+set by the 2\,ms refractory period. Corrected \cond{intact} pursuit ($130.37$) is
+about 87\% of that ceiling, against 61\% in July. Its near-zero spread therefore
+reflects compression as well as reduced variance. Both pathways' weights are at
+or near $w_{\max}$, so directed credit is the difference of two saturated
+quantities.
+
+\paragraph{A capped index.} With three conditions, a z-score cannot exceed
+$\sqrt2\approx1.414$. July's $+1.410$ sat at that ceiling. The index says nothing
+about effect size, so the raw markers should be preferred.
+
+\paragraph{A change in excitation--inhibition balance.} The old core transmitted
+with 32 inhibitory neurons of 160 by accident. With the fix, only the 9--14
+neurons the battery leaves flagged inhibitory (5.6--8.8\%) do so. The corrected
+network is markedly less inhibited, and part of every change above may come from
+that shift rather than from the pathway signs. A build that restores about 20\%
+inhibition among the 60 non-pathway neurons would separate the two effects. It
+has not been run.
+
+\paragraph{Dopamine timescale.} One training trial lasts 20\,ms, while dopamine
+decays with a 200\,ms time constant. Each reward therefore leaves dopamine
+raised across several later trials, consolidating whatever is eligible then.
+That includes spontaneous control-pathway activity in \cond{intact} and post-reward
+cue presentations in \cond{decoupled}. This is a likely contributor to both the
+loss of directed credit and \cond{decoupled}'s residual acquisition. It is
+untested.
+
+\paragraph{Scope.} The study uses one small network (160 neurons) and five
+seeds. Its markers are functional signatures of incentive motivation. They do
+not bear on whether anything is felt.
+
+\section{Reproducibility}
+\begin{itemize}
+\item Simulator correction: commit \texttt{711fe8c} (\fp{src/core.py}), with
+tests in \fp{tests/test_dale.py}.
+\item Corrected study: \fp{docs/desire_dalefix/desire_study.json},
+\fp{per_seed.json} and \fp{figs/}. It was produced by running
+\fp{src/run_desire_study.py} unchanged through
+\fp{scripts/run_desire_redirect.py}, which only redirects the output paths.
+Two runs gave identical output.
+\item Old-core reproduction: \fp{docs/desire_dalefix/head_reproduction/},
+identical to July's \fp{docs/desire_study.json}.
+\item Supporting scripts: \fp{scripts/stale_count.py} (Table~\ref{tab:stale}),
+\fp{scripts/ceiling.py} (the pursuit ceiling),
+\fp{scripts/make_comparison_tables.py} (Tables~\ref{tab:markers}
+and~\ref{tab:phases}) and \fp{scripts/bitid.py} (the bit-identity check).
+\item Full-precision values and per-seed tables:
+\fp{docs/desire_dalefix/COMPARISON.md}.
+\end{itemize}
+
+\begin{thebibliography}{9}
+\bibitem{berridge1998} K.~C. Berridge and T.~E. Robinson, ``What is the role of
+dopamine in reward: hedonic impact, reward learning, or incentive salience?''
+\emph{Brain Research Reviews}, 28(3):309--369, 1998.
+\bibitem{bouton2004} M.~E. Bouton, ``Context and behavioral processes in
+extinction,'' \emph{Learning \& Memory}, 11(5):485--494, 2004.
+\bibitem{fremaux2016} N.~Fr\'emaux and W.~Gerstner, ``Neuromodulated
+spike-timing-dependent plasticity, and theory of three-factor learning rules,''
+\emph{Frontiers in Neural Circuits}, 9:85, 2016.
+\bibitem{izhikevich2007} E.~M. Izhikevich, ``Solving the distal reward problem
+through linkage of STDP and dopamine signaling,'' \emph{Cerebral Cortex},
+17(10):2443--2452, 2007.
+\bibitem{schultz1997} W.~Schultz, P.~Dayan, and P.~R. Montague, ``A neural
+substrate of prediction and reward,'' \emph{Science}, 275(5306):1593--1599, 1997.
+\end{thebibliography}
+
+\end{document}

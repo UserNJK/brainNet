@@ -1,0 +1,74 @@
+started 31-10-2026  3:23:58.49 
+GPU: NVIDIA GeForce RTX 3070 Laptop GPU
+bioneuron rule: A_plus=0.01 tau_plus=20.0ms tau_elig=1000.0ms neuromod_lr=0.02 da_gain=1.0 w=[0.0,1.0]
+circuit: {'PN': 685, 'KC': 5177, 'MBON': 96, 'APL': 2} edges=424,049  device=cuda
+D:\Projects\itsAlive\ohToBeAlive\experiments\flybrain\mb_learning.py:95: UserWarning: Sparse CSR tensor support is in beta state. If you miss a functionality in the sparse tensor support, please submit a feature request to https://github.com/pytorch/pytorch/issues. (Triggered internally at C:\actions-runner\_work\pytorch\pytorch\pytorch\aten\src\ATen\SparseCsrTensorImpl.cpp:55.)
+  self.WT = torch.sparse_coo_tensor(idx, w[st] * LIF["w_syn"], (N, N)).coalesce().to_sparse_csr()
+[self-test] batched rule vs SparseSynapses: max |dG| diff = 0.00e+00 (gains moved up to 0.028)  6.8s
+  [real] pre-test done
+  [real] training done: mean |dG| 0.0164, edges changed >0.01: 0.066
+  [real] post-test done
+
+== real (331s) ==
+                 n_seeds: 8
+     kc_frac_active_mean: 0.0960
+      kc_overlap_AB_mean: 0.0528
+       rel_change_A_mean: 0.3254
+       rel_change_B_mean: 0.0201
+       rel_change_C_mean: 0.0149
+        specificity_mean: 0.3079
+         specificity_sem: 0.0088
+      seeds_A_gt_B_and_C: 8
+  [shuffled_PN-KC] pre-test done
+  [shuffled_PN-KC] training done: mean |dG| 0.0169, edges changed >0.01: 0.067
+  [shuffled_PN-KC] post-test done
+
+== shuffled_PN-KC (336s) ==
+                 n_seeds: 8
+     kc_frac_active_mean: 0.0987
+      kc_overlap_AB_mean: 0.0543
+       rel_change_A_mean: 0.3838
+       rel_change_B_mean: 0.0265
+       rel_change_C_mean: 0.0226
+        specificity_mean: 0.3592
+         specificity_sem: 0.0278
+      seeds_A_gt_B_and_C: 8
+
+saved -> D:\Projects\itsAlive\ohToBeAlive\experiments\flybrain\results\mb_learning_lr0.02.json
+GPU: NVIDIA GeForce RTX 3070 Laptop GPU
+bioneuron rule: A_plus=0.01 tau_plus=20.0ms tau_elig=1000.0ms neuromod_lr=0.002 da_gain=1.0 w=[0.0,1.0]
+circuit: {'PN': 685, 'KC': 5177, 'MBON': 96, 'APL': 2} edges=424,049  device=cuda
+D:\Projects\itsAlive\ohToBeAlive\experiments\flybrain\mb_learning.py:95: UserWarning: Sparse CSR tensor support is in beta state. If you miss a functionality in the sparse tensor support, please submit a feature request to https://github.com/pytorch/pytorch/issues. (Triggered internally at C:\actions-runner\_work\pytorch\pytorch\pytorch\aten\src\ATen\SparseCsrTensorImpl.cpp:55.)
+  self.WT = torch.sparse_coo_tensor(idx, w[st] * LIF["w_syn"], (N, N)).coalesce().to_sparse_csr()
+[self-test] batched rule vs SparseSynapses: max |dG| diff = 0.00e+00 (gains moved up to 0.003)  4.9s
+  [real] pre-test done
+  [real] training done: mean |dG| 0.0029, edges changed >0.01: 0.037
+  [real] post-test done
+
+== real (335s) ==
+                 n_seeds: 8
+     kc_frac_active_mean: 0.0960
+      kc_overlap_AB_mean: 0.0528
+       rel_change_A_mean: 0.1097
+       rel_change_B_mean: -0.0005
+       rel_change_C_mean: 0.0078
+        specificity_mean: 0.1060
+         specificity_sem: 0.0148
+      seeds_A_gt_B_and_C: 8
+  [shuffled_PN-KC] pre-test done
+  [shuffled_PN-KC] training done: mean |dG| 0.0029, edges changed >0.01: 0.038
+  [shuffled_PN-KC] post-test done
+
+== shuffled_PN-KC (315s) ==
+                 n_seeds: 8
+     kc_frac_active_mean: 0.0987
+      kc_overlap_AB_mean: 0.0543
+       rel_change_A_mean: 0.1281
+       rel_change_B_mean: 0.0104
+       rel_change_C_mean: 0.0008
+        specificity_mean: 0.1225
+         specificity_sem: 0.0112
+      seeds_A_gt_B_and_C: 8
+
+saved -> D:\Projects\itsAlive\ohToBeAlive\experiments\flybrain\results\mb_learning_lr_default.json
+finished 31-10-2026  3:46:29.89 exit=0 

@@ -1,0 +1,31 @@
+started 31-10-2026  2:25:00.10 
+torch 2.6.0+cu124 cuda True
+GPU: NVIDIA GeForce RTX 3070 Laptop GPU
+connectome: 127,400 neurons, 14,687,178 edges (52,793,650 synapses)  device=cuda
+D:\Projects\itsAlive\ohToBeAlive\experiments\flybrain\flybrain_replicate.py:116: UserWarning: Sparse CSR tensor support is in beta state. If you miss a functionality in the sparse tensor support, please submit a feature request to https://github.com/pytorch/pytorch/issues. (Triggered internally at C:\actions-runner\_work\pytorch\pytorch\pytorch\aten\src\ATen\SparseCsrTensorImpl.cpp:55.)
+  self.WT = torch.sparse_coo_tensor(idx, syn.w, (N, N)).coalesce().to_sparse_csr()
+[equivalence] SparseSynapses.propagate vs batched CSR, 300 steps: max spike-count diff = 0  (574 spikes)  9.3s
+  step   2000/10000   116.0s  (17 steps/s, 30 trials in parallel)
+  step   4000/10000   232.8s  (17 steps/s, 30 trials in parallel)
+  step   6000/10000   349.6s  (17 steps/s, 30 trials in parallel)
+  step   8000/10000   466.4s  (17 steps/s, 30 trials in parallel)
+  step  10000/10000   583.2s  (17 steps/s, 30 trials in parallel)
+
+=== replication vs Shiu et al. Brian2 output (sugarR) ===
+       n_active_mine: 447
+        n_active_ref: 448
+             n_union: 454
+        pearson_rate: 1.000
+       pearson_log1p: 0.999
+       top20_overlap: 19
+    active_only_mine: 0
+     active_only_ref: 0
+              trials: 30
+             rate_hz: 200.000
+         sim_seconds: 583.200
+              device: cuda
+       mn9_rate_mine: [90.7, 60.3]
+        mn9_rate_ref: [93.3, 61.8]
+
+saved -> D:\Projects\itsAlive\ohToBeAlive\experiments\flybrain\results
+finished 31-10-2026  2:35:04.59 exit=0 

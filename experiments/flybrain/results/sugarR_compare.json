@@ -1,0 +1,22 @@
+{
+  "n_active_mine": 447,
+  "n_active_ref": 448,
+  "n_union": 454,
+  "pearson_rate": 0.9997250167295653,
+  "pearson_log1p": 0.9993145282937362,
+  "top20_overlap": 19,
+  "active_only_mine": 0,
+  "active_only_ref": 0,
+  "trials": 30,
+  "rate_hz": 200.0,
+  "sim_seconds": 583.2,
+  "device": "cuda",
+  "mn9_rate_mine": [
+    90.7,
+    60.3
+  ],
+  "mn9_rate_ref": [
+    93.3,
+    61.8
+  ]
+}
