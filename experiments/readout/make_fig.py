@@ -36,7 +36,7 @@ def main():
             ax.plot([i, i], [m - sd, m + sd], color=INK, lw=1, zorder=4)
             ax.text(i, 1.065, f'{m:.2f}', ha='center', va='bottom', fontsize=8.5, color=INK)
         ax.axhline(ch, color=MUTED, ls='--', lw=1, zorder=0)
-        ax.text(len(COND) - 0.45, ch + 0.012, f'chance {ch:.2f}', ha='right', va='bottom',
+        ax.text(-0.55, ch - 0.012, f'chance {ch:.2f}', ha='left', va='top',
                 fontsize=8, color=MUTED)
         ax.set_xticks(x); ax.set_xticklabels([LABEL[c] for c in COND], fontsize=8.5)
         ax.set_title(TITLE[t], fontsize=10.5, color=INK, pad=18, loc='left')
@@ -48,9 +48,10 @@ def main():
         ax.grid(axis='y', color='#e6e6e6', lw=0.6, zorder=0)
     axes[0].set_ylabel('held-out accuracy', fontsize=9.5, color=INK)
     fig.text(0.01, 0.005, 'Dots: 8 seeds. Bar: mean, whisker: ±1 SD (ddof=1). Grey lines pair B and D '
-             'by seed. B, C, E: logistic regression on stimulus-window counts of all non-input neurons.',
+             'by seed.\nB, C, E: logistic regression on stimulus-window spike counts of all '
+             'non-input neurons. E: mean over 100 label shuffles.',
              fontsize=7.5, color=MUTED, ha='left', va='bottom')
-    fig.tight_layout(rect=(0, 0.04, 1, 1))
+    fig.tight_layout(rect=(0, 0.07, 1, 1))
     fig.savefig(os.path.join(HERE, 'fig_readout.png'), dpi=160)
 
 

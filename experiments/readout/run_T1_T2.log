@@ -1,0 +1,10 @@
+T1: 8 jobs, 6000 trials, N=150, cpu, 8 workers
+  T1 s7 done  times={'build_untrained': 27, 'record_untrained': 102, 'train': 5433, 'record_trained': 103} untrained==trial0 True  D_paper 0.250  max|dW| 1.62  [5672 s]
+  T1 s5 done  times={'build_untrained': 30, 'record_untrained': 98, 'train': 5440, 'record_trained': 99} untrained==trial0 True  D_paper 0.562  max|dW| 1.38  [5674 s]
+  T1 s2 done  times={'build_untrained': 29, 'record_untrained': 106, 'train': 5466, 'record_trained': 100} untrained==trial0 True  D_paper 0.250  max|dW| 1.67  [5707 s]
+  T1 s3 done  times={'build_untrained': 32, 'record_untrained': 103, 'train': 5471, 'record_trained': 95} untrained==trial0 True  D_paper 0.375  max|dW| 1.34  [5708 s]
+  T1 s0 done  times={'build_untrained': 24, 'record_untrained': 107, 'train': 5497, 'record_trained': 84} untrained==trial0 True  D_paper 0.312  max|dW| 1.89  [5718 s]
+  T1 s4 done  times={'build_untrained': 27, 'record_untrained': 113, 'train': 5487, 'record_trained': 85} untrained==trial0 True  D_paper 0.125  max|dW| 1.76  [5719 s]
+  T1 s1 done  times={'build_untrained': 25, 'record_untrained': 105, 'train': 5510, 'record_trained': 77} untrained==trial0 True  D_paper 0.438  max|dW| 1.82  [5724 s]
+  T1 s6 done  times={'build_untrained': 24, 'record_untrained': 108, 'train': 5538, 'record_trained': 59} untrained==trial0 True  D_paper 0.375  max|dW| 1.71  [5735 s]
+T2: 8 jobs, 6000 trials, N=150, cpu, 8 workers
