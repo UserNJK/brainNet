@@ -145,8 +145,8 @@ in these networks. A local rule with a per-trial teacher signal can, through the
 | stage (T2, per seed, mean) | seconds |
 |---|---|
 | regenerate: untrained session / 6000-trial training / verification | 165 / 8793 / 260 (9 workers) |
-| O1, O2, O5 training, 6000 trials + 31 blocks | 5557 / 6190 / 6292 |
-| O3 training (including the 4 pilot runs at 1500 trials) | 4388 (mean of 12) |
+| O1, O2, O5, O3 training, 6000 trials + 31 blocks | 5557 / 6190 / 6292 / 6229 |
+| O3 pilot training, 1500 trials, no blocks (4 runs, 4 workers) | 705 |
 | setup, endpoint recording | about 75 each |
 
 The T2 wall time from regeneration to the last condition was about 10 h: regeneration
