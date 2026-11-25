@@ -26,3 +26,15 @@ T2,regen,,1,verify,287.5
 T2,regen,,3,untrained_session,164.5
 T2,regen,,3,train,8818.2
 T2,regen,,3,verify,293.2
+T2,cond,O3,100,setup,42.6
+T2,cond,O3,100,train,701.1
+T2,cond,O3,100,endpoint,45.5
+T2,cond,O3,100,setup,43.0
+T2,cond,O3,100,train,704.2
+T2,cond,O3,100,endpoint,45.0
+T2,cond,O3,100,setup,43.0
+T2,cond,O3,100,train,705.8
+T2,cond,O3,100,endpoint,44.6
+T2,cond,O3,100,setup,43.3
+T2,cond,O3,100,train,707.3
+T2,cond,O3,100,endpoint,43.9
