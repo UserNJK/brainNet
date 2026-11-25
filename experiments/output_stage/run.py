@@ -84,6 +84,11 @@ def job_cond(task, seed, cond, eta=None, n_trials=os_.N_TRIALS, block_every=os_.
     times = {}
     t = time.time()
     saved = torch.load(net_path(task, seed), weights_only=False)
+    # Fix the global noise streams per seed (added after the T2 runs, before T1's):
+    # without this, a worker's torch RNG state carries over from its previous job,
+    # so membrane noise depended on scheduling and runs were not reproducible.
+    import random
+    torch.manual_seed(2000 + seed); np.random.seed(2000 + seed); random.seed(2000 + seed)
     loop = os_.setup_condition(saved['loop'], saved['W0'], cond, eta)
     start = pb.probe_copy(loop)
     rec0 = os_.record_endpoint(loop, task, seed)

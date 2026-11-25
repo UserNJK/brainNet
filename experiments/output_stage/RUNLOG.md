@@ -27,3 +27,18 @@
   was fixed before the pilot.
 - **Why the scores don't line up.** The selection criterion is training-exemplar accuracy. The
   held-out and endpoint columns are for information only.
+
+## 2026-11-26: noise-RNG reproducibility bug (found after T2, fixed before the T1 conditions)
+- **The symptom.** T2's trial-0 balanced blocks differ across conditions that start from the
+  same network. The means over seeds are O1 0.342, O2 0.368, O3 0.368 and O5 0.332.
+- **The cause.** `job_cond` never seeded the global torch RNG. A pool worker carried its RNG
+  state over from whichever job it had run before, so the membrane-noise stream during
+  training depended on scheduling.
+- **What still holds for T2.** The stimulus sequence was identical across conditions (its own
+  numpy Generator), and so were the endpoint noise draws (seeded inside the isolated copy).
+  The pairing by network, stimulus order and test trials therefore holds.
+- **What doesn't.** T2's training noise realisations differ between conditions, and the T2
+  runs are not bit-reproducible.
+- **The fix.** `job_cond` now seeds torch, numpy and python `random` to 2000 + seed right
+  after loading the network, before setup. The fix applies to T1 and to any rerun. T2 was
+  not rerun.
