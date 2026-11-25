@@ -2,8 +2,8 @@
 
 **Status (2026-11-26).**
 - **T2 (primary): complete.**
-- **T1 (secondary): still running.** Its networks are being regenerated, and its four
-  conditions follow automatically. This file will get a T1 section when it finishes.
+- **T1 (secondary): not run.** You stopped it during network regeneration; see the last
+  section.
 
 **Registration.** The design is in `PLAN.md` (approved with the recommended choices). The
 criteria are in `CRITERIA.md`, committed before any run, including the pilot. `RUNLOG.md` has
@@ -154,4 +154,12 @@ The T2 wall time from regeneration to the last condition was about 10 h: regener
 
 ## T1 XOR (secondary)
 
-Pending: the networks are regenerating, and O1, O2, O5 and O3 follow (about 7 h).
+**Not run.** You stopped it on 2026-11-26, during network regeneration and before any
+condition ran.
+- No T1 network or result was produced.
+- `log_regen_T1.txt` holds only its header line.
+- **To run it later:**
+  1. `python run.py regen --task T1 --seeds 0-7`
+  2. `python run.py cond --task T1 --conds O1,O2,O5,O3 --seeds 0-7 --eta 0.003`
+  3. `python fit.py`
+  4. `python make_figs.py`
