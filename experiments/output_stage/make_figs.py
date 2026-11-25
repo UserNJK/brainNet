@@ -9,8 +9,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 INK, MUTED, GRID = '#1f1f1f', '#8a8a8a', '#e6e6e6'
 # categorical slots 1-3 (validated: dataviz validate_palette.js, light); control in neutral grey
 COL = {'O1': '#2a78d6', 'O2': '#eb6834', 'O3': '#1baf7a', 'O5': '#8a8a8a', 'O4': '#1f1f1f'}
-NAME = {'O1': 'O1  paper rule', 'O2': 'O2  per-stimulus\nbaseline', 'O3': 'O3  local\nperceptron',
-        'O4': 'O4  linear readout\n(readout test B)', 'O5': 'O5  shuffled\nreward'}
+NAME = {'O1': 'O1\npaper\nrule', 'O2': 'O2\nper-stimulus\nbaseline', 'O3': 'O3\nlocal\nperceptron',
+        'O4': 'O4\nlinear\nreadout', 'O5': 'O5\nshuffled\nreward'}
 SHORT = {'O1': 'O1 paper rule', 'O2': 'O2 per-stimulus baseline', 'O3': 'O3 local perceptron',
          'O5': 'O5 shuffled reward'}
 
@@ -29,7 +29,7 @@ def endpoint(S):
     title = {('T2', 'all'): 'T2 row-count (primary)', ('T1', 'all'): 'T1 XOR, all 4 patterns',
              ('T1', 'driven'): 'T1 XOR, driven patterns (01, 10, 11)'}
     conds = ['O1', 'O2', 'O3', 'O4', 'O5']
-    fig, axes = plt.subplots(1, len(panels), figsize=(4.4 * len(panels), 4.6), sharey=True)
+    fig, axes = plt.subplots(1, len(panels), figsize=(max(6.0, 4.6 * len(panels)), 4.9), sharey=True)
     axes = np.atleast_1d(axes)
     rng = np.random.default_rng(0)
     for ax, (t, sub) in zip(axes, panels):
@@ -51,11 +51,11 @@ def endpoint(S):
         ax.set_title(title[(t, sub)], fontsize=10.5, color=INK, loc='left', pad=18)
         style(ax)
     axes[0].set_ylabel('held-out accuracy (motor WTA decision)', fontsize=9.5, color=INK)
-    fig.text(0.01, 0.005, 'Dots: seeds 0-7. Bar: mean, whisker: ±1 SD (ddof=1). O1-O3, O5: only '
-             'reservoir->motor weights learn, from their trial-0 values; scored on the readout test\'s '
-             'D trials.\nO4 is a logistic readout, not the WTA decision: the ceiling for any linear readout.',
+    fig.text(0.01, 0.005, 'Dots: seeds 0-7. Bar: mean, whisker: ±1 SD (ddof=1).\nO1-O3, O5: only '
+             'reservoir->motor weights learn, from trial-0 values; scored on the readout test\'s D trials.\n'
+             'O4 = readout test B, a logistic readout (not the WTA decision): the linear ceiling.',
              fontsize=7.5, color=MUTED, ha='left', va='bottom')
-    fig.tight_layout(rect=(0, 0.07, 1, 1))
+    fig.tight_layout(rect=(0, 0.1, 1, 1))
     fig.savefig(os.path.join(HERE, 'fig_endpoint.png'), dpi=160)
 
 
@@ -98,9 +98,10 @@ def curves(S):
     axes[0].set_ylabel('balanced-block accuracy (WTA decision)', fontsize=9.5, color=INK)
     axes[0].legend(loc='upper left', fontsize=8, frameon=False)
     fig.text(0.01, 0.005, 'Blocks every 200 trials (paper\'s balanced block: T2 held-out x 4, T1 clean '
-             'patterns x 4). Line: mean of 8 seeds, band: ±1 SD, thin lines: seeds.',
+             'patterns x 4).\nLine: mean of 8 seeds, band: ±1 SD, thin lines: seeds. '
+             'Only reservoir->motor weights learn.',
              fontsize=7.5, color=MUTED, ha='left', va='bottom')
-    fig.tight_layout(rect=(0, 0.04, 1, 1))
+    fig.tight_layout(rect=(0, 0.07, 1, 1))
     fig.savefig(os.path.join(HERE, 'fig_curves.png'), dpi=160)
 
 
