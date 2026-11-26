@@ -1,1 +1,10 @@
 regen T1: 8 jobs, 8 workers
+  regen T1 s5: bit_exact True {'train_X': True, 'test_X': True, 'test_decision': True, 'train_decision': True, 'D_paper': 0.5625}  D' {'all': 0.475, 'silent': 24, 'n': 120, 'driven': 0.6, 'n_driven': 90}  [3346 s]
+  regen T1 s7: bit_exact True {'train_X': True, 'test_X': True, 'test_decision': True, 'train_decision': True, 'D_paper': 0.25}  D' {'all': 0.375, 'silent': 32, 'n': 120, 'driven': 0.4444444444444444, 'n_driven': 90}  [3347 s]
+  regen T1 s4: bit_exact True {'train_X': True, 'test_X': True, 'test_decision': True, 'train_decision': True, 'D_paper': 0.125}  D' {'all': 0.39166666666666666, 'silent': 23, 'n': 120, 'driven': 0.4777777777777778, 'n_driven': 90}  [3348 s]
+  regen T1 s0: bit_exact True {'train_X': True, 'test_X': True, 'test_decision': True, 'train_decision': True, 'D_paper': 0.3125}  D' {'all': 0.4083333333333333, 'silent': 16, 'n': 120, 'driven': 0.45555555555555555, 'n_driven': 90}  [3352 s]
+  regen T1 s3: bit_exact True {'train_X': True, 'test_X': True, 'test_decision': True, 'train_decision': True, 'D_paper': 0.375}  D' {'all': 0.38333333333333336, 'silent': 25, 'n': 120, 'driven': 0.4888888888888889, 'n_driven': 90}  [3353 s]
+  regen T1 s2: bit_exact True {'train_X': True, 'test_X': True, 'test_decision': True, 'train_decision': True, 'D_paper': 0.25}  D' {'all': 0.375, 'silent': 24, 'n': 120, 'driven': 0.45555555555555555, 'n_driven': 90}  [3354 s]
+  regen T1 s1: bit_exact True {'train_X': True, 'test_X': True, 'test_decision': True, 'train_decision': True, 'D_paper': 0.4375}  D' {'all': 0.43333333333333335, 'silent': 24, 'n': 120, 'driven': 0.5444444444444444, 'n_driven': 90}  [3355 s]
+  regen T1 s6: bit_exact True {'train_X': True, 'test_X': True, 'test_decision': True, 'train_decision': True, 'D_paper': 0.375}  D' {'all': 0.36666666666666664, 'silent': 23, 'n': 120, 'driven': 0.4111111111111111, 'n_driven': 90}  [3356 s]
+exit 0
