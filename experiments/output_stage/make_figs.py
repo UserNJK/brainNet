@@ -45,7 +45,7 @@ def endpoint(S):
             ax.plot([i, i], [m - s, m + s], color=INK, lw=1, zorder=4)
             ax.text(i, 1.065, f'{m:.2f}', ha='center', va='bottom', fontsize=8.5, color=INK)
         ax.axhline(ch, color=MUTED, ls='--', lw=1, zorder=0)
-        ax.text(-0.55, ch - 0.012, f'chance {ch:.2f}', ha='left', va='top', fontsize=8, color=MUTED)
+        ax.text(-0.55, ch - 0.012, f'chance {ch:.2f}', ha='left', va='top', fontsize=8, color=MUTED, zorder=5, bbox=dict(facecolor='white', edgecolor='none', pad=1, alpha=0.85))
         ax.set_xticks(range(len(conds))); ax.set_xticklabels([NAME[c] for c in conds], fontsize=7.8)
         ax.set_ylim(0, 1.06); ax.set_xlim(-0.6, len(conds) - 0.4)
         ax.set_title(title[(t, sub)], fontsize=10.5, color=INK, loc='left', pad=18)
@@ -89,7 +89,7 @@ def curves(S):
             ax.text(x + 80, y2, SHORT[c].split(' ', 1)[0], color=INK, fontsize=8.5, va='center')
         ch = S[t]['chance']
         ax.axhline(ch, color=MUTED, ls='--', lw=1, zorder=0)
-        ax.text(60, ch - 0.012, f'chance {ch:.2f}', ha='left', va='top', fontsize=8, color=MUTED)
+        ax.text(60, ch - 0.012, f'chance {ch:.2f}', ha='left', va='top', fontsize=8, color=MUTED, zorder=5, bbox=dict(facecolor='white', edgecolor='none', pad=1, alpha=0.85))
         ax.set_xlim(0, 6450); ax.set_ylim(0, 1.0)
         ax.set_xlabel('training trial', fontsize=9.5, color=INK)
         ax.set_title({'T2': 'T2 row-count: held-out exemplars',

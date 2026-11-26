@@ -1,9 +1,7 @@
 # Output-stage credit test: summary
 
-**Status (2026-11-26).**
-- **T2 (primary): complete.**
-- **T1 (secondary): not run.** You stopped it during network regeneration; see the last
-  section.
+**Status (2026-11-26).** T2 (primary) and T1 (secondary) are both complete. The T1 runs were
+restarted at your request after the earlier stop.
 
 **Registration.** The design is in `PLAN.md` (approved with the recommended choices). The
 criteria are in `CRITERIA.md`, committed before any run, including the pilot. `RUNLOG.md` has
@@ -38,6 +36,12 @@ Under those conditions:
   - That gap is *not* a registered test, and O3's learning rate sits at the edge of its pilot
     grid. See "Surprises".
 - **The control is valid:** O5 (shuffled reward) = 0.355 ± 0.069.
+
+**T1 XOR (secondary) shows the same pattern on the 3 driven patterns.**
+- O1 = 0.464 and O3 = 0.699.
+- O3 − O1 = +0.235 ± 0.056, 8 of 8 seeds.
+- O2 does not fix it: O2 − O1 = +0.064 ± 0.076, 5 of 8 seeds.
+- Details are in the last section.
 
 ## Results (T2, held-out D trials: 18 exemplars × 10; chance 0.333)
 
@@ -133,6 +137,8 @@ in these networks. A local rule with a per-trial teacher signal can, through the
      not bit-reproducible.
    - **Fix.** The fix (seed 2000 + seed per job) went in before T1's conditions. T2 was not
      rerun; a rerun would take about 7 h.
+   - **The fix is confirmed on T1.** The trial-0 blocks are identical across O1, O2, O3 and O5
+     in every seed.
 4. **The trained networks had not been saved by the readout test.** They were regenerated, and
    bit-exactness was verified (above).
    - They are now saved in `nets/*.pt` (git-ignored, local only).
@@ -154,12 +160,77 @@ The T2 wall time from regeneration to the last condition was about 10 h: regener
 
 ## T1 XOR (secondary)
 
-**Not run.** You stopped it on 2026-11-26, during network regeneration and before any
-condition ran.
-- No T1 network or result was produced.
-- `log_regen_T1.txt` holds only its header line.
-- **To run it later:**
-  1. `python run.py regen --task T1 --seeds 0-7`
-  2. `python run.py cond --task T1 --conds O1,O2,O5,O3 --seeds 0-7 --eta 0.003`
-  3. `python fit.py`
-  4. `python make_figs.py`
+**Design.**
+- **Runs.** The same design as T2, run 2026-11-26 after the earlier stop, with the noise-RNG fix
+  in place. O3 uses T2's η of 3e-3; there was no separate T1 pilot.
+- **Test set.** The readout test's test half: 30 trials per pattern, 120 in all, 90 of them
+  driven.
+- **Silent trials.** The 00 pattern gives no input. Every condition is silent on 16–32 of the
+  120 test trials. 915 of the 932 silent trials across all T1 runs (98%) are 00 trials.
+
+**Integrity**
+- **Regeneration is bit-exact** in 8 of 8 seeds.
+- **Masking holds.** The maximum |ΔW| outside R→M is exactly 0 in all 32 runs. R→M changed in
+  every O1, O2 and O5 run (the smallest maximum |ΔW| is 0.67).
+- **O5 validity:**
+  - **Driven patterns: passes.** 0.492 ± 0.036, with a maximum of 0.556.
+  - **All 4 patterns: fails the letter of the bar.** 0.402 ± 0.033 is more than 0.05 *below*
+    chance. That is because silent 00 trials count as wrong: O_start and D′ sit at the same
+    0.40. It is not leakage, which would push O5 above chance. By `CRITERIA.md`, O1 and O2 are
+    not interpreted on the all-patterns subset, and the driven subset is the informative one,
+    as `PLAN.md` §4 anticipated.
+
+| condition | driven (01, 10, 11), chance 0.5 | all 4 patterns |
+|---|---|---|
+| **O1** paper rule, R→M only | **0.464 ± 0.073** | 0.382 ± 0.058 |
+| **O2** per-exemplar baseline | **0.528 ± 0.068** | 0.430 ± 0.062 |
+| **O3** local perceptron | **0.699 ± 0.058** | 0.560 ± 0.044 |
+| **O4** readout test B (logistic; driven = refit at its chosen C on driven test trials) | **0.774 ± 0.164** | 0.786 ± 0.155 |
+| **O5** shuffled reward | **0.492 ± 0.036** | 0.402 ± 0.033 |
+| O_start (reference) | 0.479 ± 0.043 | 0.400 ± 0.031 |
+| D′: trained network, all pathways (reference) | 0.485 ± 0.061 | 0.401 ± 0.037 |
+
+**Per seed, driven patterns**
+
+| seed | O1 | O2 | O3 | O4 | O5 | O3 − O1 | O2 − O1 |
+|---|---|---|---|---|---|---|---|
+| 0 | 0.500 | 0.589 | 0.700 | 0.722 | 0.478 | +0.200 | +0.089 |
+| 1 | 0.411 | 0.411 | 0.622 | 0.567 | 0.456 | +0.211 | +0.000 |
+| 2 | 0.444 | 0.578 | 0.744 | 0.933 | 0.478 | +0.300 | +0.133 |
+| 3 | 0.333 | 0.478 | 0.667 | 0.811 | 0.456 | +0.333 | +0.144 |
+| 4 | 0.578 | 0.533 | 0.778 | 0.911 | 0.489 | +0.200 | −0.044 |
+| 5 | 0.511 | 0.489 | 0.767 | 0.900 | 0.556 | +0.256 | −0.022 |
+| 6 | 0.489 | 0.622 | 0.667 | 0.844 | 0.489 | +0.178 | +0.133 |
+| 7 | 0.444 | 0.522 | 0.644 | 0.500 | 0.533 | +0.200 | +0.078 |
+
+**Rules applied descriptively** (T1 is secondary):
+
+| rule | driven | all 4 patterns |
+|---|---|---|
+| O3 − O1 > 2·SD, ≥ 7 of 8 | +0.235 ± 0.056, 8 of 8: **met** | +0.178 ± 0.032, 8 of 8: met (O5 invalid on this subset) |
+| O2 − O1 > 2·SD, ≥ 7 of 8, and \|O2 − O3\| ≤ 0.05 | +0.064 ± 0.076, 5 of 8; gap 0.171: **not met** | +0.048 ± 0.055, 5 of 8; gap 0.130: not met |
+| O3 near O1 | no | no |
+
+**Reading.**
+- **The scalar-reward rule does not learn XOR at the output stage.** On driven patterns, O1 is
+  at O5's level: O1 − O5 = −0.028 ± 0.066 (post hoc).
+- **The paper's rule on all pathways didn't learn it either:** D′ = 0.485.
+- **The per-stimulus baseline does not clearly help.** O2 is 0.528, and only 5 of 8 seeds beat
+  O1.
+- **The local perceptron learns it,** reaching 0.699 on driven patterns.
+- **The gap to the linear ceiling (post hoc)** is O4 − O3 = +0.075 ± 0.121 on driven patterns,
+  with O4 ahead in 6 of 8 seeds. In seeds 1 and 7, O3 beats the logistic readout.
+
+**Learning curves** (balanced block over the 4 clean patterns, mean of 8 seeds):
+
+| trial | 0 | 1000 | 3000 | 5000 | 6000 |
+|---|---|---|---|---|---|
+| O1 | 0.367 | 0.406 | 0.398 | 0.414 | 0.352 |
+| O2 | 0.367 | 0.391 | 0.477 | 0.453 | 0.461 |
+| O3 | 0.367 | 0.477 | 0.508 | 0.602 | 0.578 |
+| O5 | 0.367 | 0.383 | 0.430 | 0.438 | 0.383 |
+
+**T1 runtime** (8 workers, per seed, mean):
+- regeneration: 3200 s training plus 63 s verification;
+- O1, O2, O5 and O3 training: 2738, 2679, 2696 and 2700 s;
+- setup and endpoint: about 50 s each.
