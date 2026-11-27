@@ -1,0 +1,5 @@
+pilot: 4 jobs, 4 workers
+  G3_pilot_tau32 s100 tau 32: end 0.467 start 0.433  dW outside 0 on 1.89  explore 0.611 silent 0 ties 90 det last1000 [186, 769, 45]  train 436 s  [492 s]
+  G3_pilot_tau0.5 s100 tau 0.5: end 0.550 start 0.433  dW outside 0 on 1.89  explore 0.048 silent 0 ties 99 det last1000 [523, 447, 30]  train 437 s  [492 s]
+  G3_pilot_tau8 s100 tau 8: end 0.539 start 0.433  dW outside 0 on 1.91  explore 0.435 silent 0 ties 95 det last1000 [367, 607, 26]  train 438 s  [494 s]
+  G3_pilot_tau2 s100 tau 2: end 0.572 start 0.433  dW outside 0 on 1.85  explore 0.175 silent 0 ties 108 det last1000 [562, 418, 20]  train 439 s  [494 s]

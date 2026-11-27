@@ -1,0 +1,13 @@
+condition,tag,seed,stage,seconds
+G3,_pilot_tau32,100,setup,27.0
+G3,_pilot_tau32,100,train,436.1
+G3,_pilot_tau32,100,endpoint,25.5
+G3,_pilot_tau0.5,100,setup,26.8
+G3,_pilot_tau0.5,100,train,436.8
+G3,_pilot_tau0.5,100,endpoint,25.7
+G3,_pilot_tau8,100,setup,27.2
+G3,_pilot_tau8,100,train,438.2
+G3,_pilot_tau8,100,endpoint,25.6
+G3,_pilot_tau2,100,setup,26.9
+G3,_pilot_tau2,100,train,438.8
+G3,_pilot_tau2,100,endpoint,25.6
