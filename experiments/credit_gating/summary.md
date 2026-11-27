@@ -1,8 +1,10 @@
 # Credit-gating test: summary
 
-**Status (2026-11-27, 07:00).**
-- **T2 (primary) is complete:** 40 runs, 01:55–06:37.
-- **T1 (secondary) is running.** It started at 06:37; its section will be added when it finishes.
+**Status (2026-11-27, 10:45). Complete.**
+- **T2 (primary):** 40 runs, 01:55–06:37.
+- **T1 (secondary):** 40 runs, 06:37–10:27. Section at the end. In short, T1 changes nothing:
+  the paper's rule learns nothing on XOR in any pathway, the G2 control is invalid again, and
+  gated runs lock onto one motor group under true and shuffled reward alike.
 
 **Registration.**
 - The design is in `PLAN.md`. You delegated the decisions, so you did not review it; §7 lists
@@ -177,16 +179,84 @@ registered rule, and it would fail the bar anyway.**
 
 ## Runtime (CPU, 8 workers, N = 150)
 
-T2 wall time 16 896 s (01:55–06:37). Per condition, mean over seeds, seconds:
+Wall time: T2 16 896 s (01:55–06:37), T1 13 810 s (06:37–10:27). Per condition, mean over
+seeds, seconds:
 
-| condition | setup | train (6000 trials + 31 blocks) | endpoint |
-|---|---|---|---|
-| G1 | 40 | 3227 | 39 |
-| P1 | 40 | 3307 | 40 |
-| O1r | 40 | 3275 | 40 |
-| G2 | 40 | 3309 | 40 |
-| O3r | 40 | 3322 | 34 |
+| condition | T2 setup | T2 train (6000 trials + 31 blocks) | T2 endpoint | T1 setup | T1 train | T1 endpoint |
+|---|---|---|---|---|---|---|
+| G1 | 40 | 3227 | 39 | 57 | 2683 | 53 |
+| P1 | 40 | 3307 | 40 | 53 | 2643 | 53 |
+| O1r | 40 | 3275 | 40 | 53 | 2637 | 53 |
+| G2 | 40 | 3309 | 40 | 53 | 2647 | 53 |
+| O3r | 40 | 3322 | 34 | 53 | 2632 | 46 |
 
-## T1 XOR (secondary)
+## T1 XOR (secondary; `CRITERIA.md` rules applied descriptively)
 
-Running; added when complete.
+Endpoint: 120 test trials per seed, 30 per pattern; chance 0.5. "Driven" = the 90 trials of
+01, 10 and 11. Silent decisions count as wrong: 17–49 of 120 per run, mostly on 00.
+
+**Read this first: on the driven subset a constant response is not at chance.** Two of the three
+driven patterns (01, 10) have target 1, so always choosing group 1 scores **0.667** and always
+choosing group 0 scores **0.333**. Several values below are exactly these numbers.
+
+| condition | driven: mean ± SD | range | all 4: mean ± SD | range |
+|---|---|---|---|---|
+| **P1** paper rule, P→M only | **0.524 ± 0.091** | 0.333–0.611 | 0.428 ± 0.083 | 0.275–0.508 |
+| **O1r** paper rule, R→M only | **0.464 ± 0.073** | 0.333–0.578 | 0.382 ± 0.058 | 0.283–0.467 |
+| **O3r** local perceptron, R→M only | **0.699 ± 0.058** | 0.622–0.778 | 0.560 ± 0.044 | 0.500–0.617 |
+| **G1** winner-gated, R→M only | **0.529 ± 0.129** | 0.333–0.667 | 0.431 ± 0.108 | 0.267–0.525 |
+| **G2** G1 with shuffled reward | **0.521 ± 0.157** | 0.333–0.667 | 0.420 ± 0.124 | 0.258–0.533 |
+| D′ (reused) | 0.485 ± 0.061 | 0.411–0.600 | 0.401 ± 0.037 | 0.367–0.475 |
+| O_start (reused) | 0.479 ± 0.043 | 0.389–0.533 | 0.400 ± 0.031 | 0.342–0.442 |
+
+**Per seed, driven subset**
+
+| seed | P1 | O1r | O3r | G1 | G2 | D′ | O_start |
+|---|---|---|---|---|---|---|---|
+| 0 | 0.589 | 0.500 | 0.700 | 0.567 | 0.633 | 0.456 | 0.500 |
+| 1 | 0.511 | 0.411 | 0.622 | 0.522 | 0.544 | 0.544 | 0.467 |
+| 2 | 0.578 | 0.444 | 0.744 | 0.667 | 0.667 | 0.456 | 0.489 |
+| 3 | 0.489 | 0.333 | 0.667 | 0.333 | 0.333 | 0.489 | 0.467 |
+| 4 | 0.333 | 0.578 | 0.778 | 0.633 | 0.667 | 0.478 | 0.511 |
+| 5 | 0.489 | 0.511 | 0.767 | 0.333 | 0.333 | 0.600 | 0.533 |
+| 6 | 0.589 | 0.489 | 0.667 | 0.622 | 0.644 | 0.411 | 0.389 |
+| 7 | 0.611 | 0.444 | 0.644 | 0.556 | 0.344 | 0.444 | 0.478 |
+
+**Integrity and verdicts**
+
+| check / question | quantity (driven; all 4) | result |
+|---|---|---|
+| Masking | max \|ΔW\| outside = 0 in all 40 runs; smallest on-pathway max \|ΔW\| 0.81 | **pass** |
+| G2 validity (judged on driven): mean within 0.5 ± 0.05 and no seed > 0.65 | mean 0.521 passes; seeds 0, 2, 4, 6 at 0.633–0.667 | **fail** |
+| Q1 confirmed: \|P1 − D′\| ≤ 0.05 and P1 − O1r > 2·SD, ≥ 7/8 | gap 0.039; 0.027. P1 − O1r +0.060 ± 0.136 (6/8) vs 2·SD 0.272; +0.046 ± 0.107 (6/8) vs 0.213 | not met |
+| Q1 rejected: mean(P1 − O1r) ≤ 2·SD | 0.060 ≤ 0.272; 0.046 ≤ 0.213 | **rejected** (both subsets) |
+| Q2 gating helps: G1 − O1r > 2·SD, ≥ 7/8 | +0.065 ± 0.118 (6/8, 1 tie) vs 0.235; +0.049 ± 0.093 (6/8) vs 0.187 | **not interpreted** (G2 invalid); not met in any case |
+| Q2 closes the gap: also \|G1 − O3r\| ≤ 0.05 | 0.169; 0.129 (O3r > G1 in 8/8) | not met |
+
+**What T1 adds (post hoc, descriptive).**
+1. **The paper's rule learns nothing on T1, so Q1 has no learning to locate there.** D′ − O_start
+   = +0.006 ± 0.049 (driven), +0.001 ± 0.031 (all). The "|P1 − D′| ≤ 0.05" half of Q1 holds only
+   because both sit at the starting level. P1 − O_start = +0.044 ± 0.116 (driven, 6/8).
+2. **G1 and G2 are the same thing on T1.** G1 − G2 = +0.008 ± 0.085 (driven), with 3 exact ties.
+   Both lock onto one motor group: among driven non-silent endpoint choices, the more-chosen group
+   takes on average 0.948 (G1) and 0.978 (G2), against 0.856 P1, 0.719 O1r, 0.571 O3r. During
+   training the dominant group is the same under true and shuffled reward in 7 of 8 seeds
+   (group 0 in seeds 3 and 5 for both; seed 7 differs). So the direction of collapse is set by
+   the network, not by the reward, and G1's 0.529 and G2's 0.521 are mostly "which constant
+   answer did it lock onto" (0.667 vs 0.333). This is the same winner collapse as T2 Surprise 1,
+   only more complete.
+3. **G2's validity failure on T1 is this collapse,** not reward leakage: the four failing seeds
+   sit at or near the always-1 score of 0.667.
+4. **O3r is the only condition that learns,** and only modestly. It is 0.699 driven, 0.032 above
+   the always-1 score, but it is not a constant responder (top-group share 0.571). O3r − O1r =
+   +0.235 ± 0.056 (driven, 8/8). Its curve rises from 0.367 to about 0.6 by trial 5000; P1,
+   O1r, G1 and G2 stay in 0.35–0.46 throughout (balanced block, means of 8 seeds at trials
+   0/1000/…/6000: O3r 0.367 0.477 0.500 0.508 0.570 0.602 0.578; G1 0.367 0.383 0.359 0.359
+   0.461 0.438 0.438).
+5. **Gate silence on T1:** 913–996 of 6000 training trials were silent in G1 (933–968 in G2), so
+   got no update.
+
+**Rerun check on T1: bit-identical, as expected.** O1r and O3r reproduce the output-stage T1 O1 and
+O3 runs exactly in all 8 seeds each: 120/120 identical endpoint decisions and identical learning
+curves. (T1 already had the noise-RNG fix.) The trial-0 balanced block is 0.367 in all five
+conditions, and each run's O_start equals the output-stage O_start in all 40 runs.
