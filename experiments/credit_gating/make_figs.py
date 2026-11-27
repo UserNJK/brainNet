@@ -12,8 +12,8 @@ INK, MUTED, GRID = '#1f1f1f', '#8a8a8a', '#e6e6e6'
 COL = {'O1r': '#2a78d6', 'G1': '#eb6834', 'O3r': '#1baf7a', 'P1': '#eda100', 'G2': '#8a8a8a'}
 CONDS = ['P1', 'O1r', 'G1', 'O3r', 'G2']
 NAME = {'P1': 'P1\npaper rule\nP→M only', 'O1r': 'O1r\npaper rule\nR→M only',
-        'G1': 'G1\nwinner-gated\nR→M only', 'O3r': 'O3r\nlocal perceptron\nR→M only',
-        'G2': 'G2\nG1, shuffled\nreward'}
+        'G1': 'G1\ngated\nR→M only', 'O3r': 'O3r\nperceptron\nR→M only',
+        'G2': 'G2\nG1 with\nshuffled reward'}
 SHORT = {'P1': 'P1 paper rule, P→M', 'O1r': 'O1r paper rule, R→M', 'G1': 'G1 winner-gated, R→M',
          'O3r': 'O3r local perceptron, R→M', 'G2': 'G2 shuffled reward (control)'}
 REF = {'Dprime': ('D′ (all pathways)', 'D'), 'O_start': ('O_start (trial-0 motor)', 's')}
@@ -35,7 +35,7 @@ def endpoint(S):
     title = {('T2', 'all'): 'T2 row-count (primary)', ('T1', 'all'): 'T1 XOR, all 4 patterns',
              ('T1', 'driven'): 'T1 XOR, driven patterns (01, 10, 11)'}
     cols = CONDS + ['Dprime', 'O_start']
-    fig, axes = plt.subplots(1, len(panels), figsize=(max(6.8, 5.6 * len(panels)), 5.0),
+    fig, axes = plt.subplots(1, len(panels), figsize=(max(9.0, 6.6 * len(panels)), 5.3),
                              sharey=True)
     axes = np.atleast_1d(axes)
     rng = np.random.default_rng(0)
@@ -72,11 +72,11 @@ def endpoint(S):
     fig.text(0.01, 0.005,
              'Dots: seeds 0-7. Bar: mean, whisker: ±1 SD (ddof=1). Scored on the readout test\'s '
              'D trials, fixed noise seed.\nThe learning pathway starts from trial-0 values; the '
-             'other motor pathway is frozen at trial-0; the rest of the network at trained values.\n'
-             'Hollow, right of the divider: references reused from the output-stage test '
+             'other motor pathway is frozen at trial-0;\nthe rest of the network stays at trained '
+             'values. Hollow, right of the divider: references reused from the output-stage test\n'
              '(D′ = the paper\'s rule on all pathways; O_start = the shared starting network).',
              fontsize=7.5, color=MUTED, ha='left', va='bottom')
-    fig.tight_layout(rect=(0, 0.11, 1, 1))
+    fig.tight_layout(rect=(0, 0.17, 1, 1))
     fig.savefig(os.path.join(HERE, 'fig_endpoint.png'), dpi=160)
 
 
