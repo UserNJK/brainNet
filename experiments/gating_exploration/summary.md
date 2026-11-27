@@ -78,6 +78,35 @@ so the reader can see them. They are not results.
 
 No collapse for the other conditions (reported, not a verdict): E0 2/8, G4 1/8.
 
+## POST HOC: G4 checked against chance (added 2026-11-28; not registered)
+
+**Everything in this section is post hoc.** The registered verdict above does not change:
+validity failed, so the G3 verdicts are **not interpreted**.
+
+**Why the registered validity rule was mis-specified (post hoc).** The rule expected a clean
+shuffled-label control to stay near each seed's starting accuracy. But training R→M on shuffled
+labels erases the structure the starting network already had and pulls each seed toward chance.
+So a clean control is expected to fall below O_start, by about O_start − 0.333 (0.049 on
+average here), not stay near it. A rule referenced to chance tests the control's actual
+purpose: that no information from the true labels reaches the learner.
+
+| check (post hoc) | quantity | limit | post hoc result |
+|---|---|---|---|
+| mean(G4) vs chance | 0.301 (mean − 0.333 = −0.033) | 0.333 ± 0.05 | **pass (post hoc)** |
+| highest seed vs chance + 0.15 | 0.356 (seed 6) | ≤ 0.483 | **pass (post hoc)** |
+| **G4 as a control, judged against chance** | | | **valid (post hoc)** |
+
+- **What it would change (post hoc):** nothing positive. Read under this rule, every G3 verdict
+  in the table above is still **not met (post hoc)**: G3 − O1r and G3 − E0 both miss their 2·SD
+  bars, and the gap to O3r is 0.319.
+- **Caveat (post hoc): G4 does not sit at chance in every seed.** 4 of 8 seeds end below
+  chance. Seed 3 ends at 0.172, which is 0.161 below chance, and seed 7 ends at 0.239.
+  Neither rule bounds the low side per seed. On a balanced test, accuracy below chance means
+  systematically wrong answers. That is not leakage of the true labels, but it is not a
+  network sitting at chance either.
+- The chance-referenced form of the rule is the one registered for the next test (control G6
+  in `experiments/epsilon_greedy/CRITERIA.md`, on branch `epsilon-greedy`).
+
 ## Who wins the deterministic decision
 
 Win counts per group (g0 / g1 / g2). The first three columns cover the last 1000 training
@@ -140,7 +169,9 @@ reaches 0.172.
    8 seeds fell below O_start, and the mean landed near chance (0.301). The two seeds that
    started highest lost the most (seed 5: 0.522 → 0.350; seed 1: 0.506 → 0.350). By the registered rule
    this makes G4 an invalid control. The user decided (2026-11-28) to leave the result as
-   registered, with no post hoc chance-referenced analysis.
+   registered, with no post hoc chance-referenced analysis. Later on 2026-11-28 the user asked
+   for that analysis, clearly labelled. It is in the POST HOC section above and does not
+   change the registered verdict.
 2. **Exploration at τ = 2 cannot revive a dead group.** τ is measured in spikes. Once a group
    falls well behind in spike count, its softmax probability is effectively 0. In every
    collapsed G3 seed, the dead group was sampled 0 times in the last 1000 trials. G3 seed 7
