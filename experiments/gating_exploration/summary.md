@@ -139,8 +139,8 @@ reaches 0.172.
    training would leave a seed near its own starting accuracy. Instead G4 lost ground: 6 of
    8 seeds fell below O_start, and the mean landed near chance (0.301). The two seeds that
    started highest lost the most (seed 5: 0.522 → 0.350; seed 1: 0.506 → 0.350). By the registered rule
-   this makes G4 an invalid control. Whether a chance-referenced control would have been the
-   better design is a question for the user. It is not decided here.
+   this makes G4 an invalid control. The user decided (2026-11-28) to leave the result as
+   registered, with no post hoc chance-referenced analysis.
 2. **Exploration at τ = 2 cannot revive a dead group.** τ is measured in spikes. Once a group
    falls well behind in spike count, its softmax probability is effectively 0. In every
    collapsed G3 seed, the dead group was sampled 0 times in the last 1000 trials. G3 seed 7
