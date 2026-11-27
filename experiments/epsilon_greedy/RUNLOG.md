@@ -13,3 +13,11 @@
 - Code committed (`458c817`).
 - **Main run started 02:50:13**: pid 25592, `run_main.py`, 24 jobs, 8 workers, interleaved by
   seed. Log: `log_main.txt`.
+- **Batch 1 done 03:49** (G5 s0–2, E1 s0–2, G6 s0–1). Masking passes, every start equals
+  O_start, 0 silent trials. Training took 3389–3423 s in every run; G6 was **not** slower than
+  G5 or E1 in the same batch (G6/G5 = 0.996, 0.994). Per-trial time is flat at about 415–435 ms
+  per 500-trial bin, then jumps to about 530 ms for trials 5000–5999. It does so in every run
+  at the same time, so it marks a wall-clock window (about 03:38–03:49) of machine-wide
+  slowdown, not growth inside a run. Spikes per trial differ (G5 s0 333, G6 s0 282) with equal
+  cost. `ThoughtDetector.detect` takes about 88 s of about 2640 s of trial time. Subnormal floats:
+  0–5 in total at any checkpoint.

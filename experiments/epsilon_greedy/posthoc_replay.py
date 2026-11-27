@@ -1,0 +1,105 @@
+"""
+posthoc_replay.py - POST HOC diagnostic, not registered. Replays a G5 run (same nets, seeds,
+stream and exploration draws; no blocks, which draw nothing and leave the network untouched)
+and records, per training trial:
+
+  counts[g]   decode-window spike counts per motor group (what the WTA reads)
+  elig[g]     summed eligibility on R->M synapses onto group g, at the moment the action
+              is chosen (before that trial's dopamine)
+  dW[g]       summed change of R->M weights onto group g over the window in which that
+              trial's gate holds (from its decision to the next decision)
+
+The replay is checked against the saved main-run train_log (deterministic winners and
+actions must match on every trial).
+
+    python posthoc_replay.py --cond G5 --seeds 0,1,2 [--trials 6000] [--workers 3]
+"""
+from __future__ import annotations
+import argparse, json, os, random, sys, time
+from concurrent.futures import ProcessPoolExecutor, as_completed
+
+import numpy as np
+import torch
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import epsilon_greedy as eg  # noqa: E402
+import run as egrun  # noqa: E402
+ge, os_, pb = eg.ge, eg.os_, eg.pb
+OUT = os.path.join(HERE, 'posthoc')
+
+
+class ReplayLoop(eg.EpsLoop):
+    rec = None
+    _Wprev = None
+
+    def present(self, mask):                                   # type: ignore[override]
+        choice, counts = super().present(mask)
+        R = self.rec
+        if R is not None:
+            S = self.brain.synapses
+            W = S.W
+            if self._Wprev is not None:
+                d = (W - self._Wprev)[self._rows]
+                R['dW'].append([float(d[:, g].sum()) for g in self._gcols])
+            self._Wprev = W.clone()
+            E = S.elig[self._rows] if getattr(S, 'elig', None) is not None else None
+            R['elig'].append([0.0 if E is None else float((E[:, g] * self._rmr[:, g]).sum())
+                              for g in self._gcols])
+            R['counts'].append([float(x) for x in counts])
+        return choice, counts
+
+
+def job(seed, cond, n_trials):
+    torch.set_num_threads(1)
+    t = time.time()
+    saved = torch.load(egrun.os_run.net_path('T2', seed), weights_only=False)
+    torch.manual_seed(2000 + seed); np.random.seed(2000 + seed); random.seed(2000 + seed)
+    loop = eg.setup(saved['loop'], saved['W0'], cond, seed)
+    _ = os_.record_endpoint(loop, 'T2', seed)                  # as the main job, before training
+    rts = ge.permuted_targets('T2', seed, n_trials) if cond == 'G6' else None
+    loop.__class__ = ReplayLoop
+    L = loop.layout
+    rows = torch.zeros(loop.brain.N, dtype=torch.bool); rows[L.reservoir] = True
+    loop._rows = rows
+    loop._rmr = loop._rm[rows].float()
+    loop._gcols = [torch.tensor(g) for g in L.groups]
+    loop._Wprev = None
+    loop.rec = dict(counts=[], elig=[], dW=[])
+    loop.log = eg.new_log()
+    ge.train_explore(loop, 'T2', seed, n_trials, None, reward_targets=rts)
+    rec = loop.rec
+    rec['dW'].append([float(x) for x in [0.0] * len(L.groups)])  # last window not closed
+    main = json.load(open(egrun.out_path(cond, seed)))
+    tl = main['train_log']
+    same = (loop.log['det'] == tl['det'][:n_trials] and loop.log['act'] == tl['act'][:n_trials])
+    out = dict(cond=cond, seed=seed, n_trials=n_trials, replay_matches_main=bool(same),
+               det=loop.log['det'], act=loop.log['act'], target=loop.log['target'],
+               explore=[int(x) for x in loop.log['explore']],
+               reward_target=None if rts is None else rts.tolist(),
+               counts=rec['counts'], elig=rec['elig'], dW=rec['dW'], seconds=time.time() - t)
+    os.makedirs(OUT, exist_ok=True)
+    with open(os.path.join(OUT, f'replay_{cond}_s{seed}.json'), 'w') as f:
+        json.dump(out, f)
+    return cond, seed, same, time.time() - t
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--cond', default='G5')
+    ap.add_argument('--seeds', default='0,1,2')
+    ap.add_argument('--trials', type=int, default=eg.N_TRIALS)
+    ap.add_argument('--workers', type=int, default=3)
+    a = ap.parse_args()
+    seeds = [int(s) for s in a.seeds.split(',')]
+    with ProcessPoolExecutor(max_workers=a.workers) as ex:
+        futs = [ex.submit(job, s, a.cond, a.trials) for s in seeds]
+        for f in as_completed(futs):
+            try:
+                print('done', f.result(), flush=True)
+            except Exception as e:
+                print('FAILED', repr(e), flush=True)
+
+
+if __name__ == '__main__':
+    main()
