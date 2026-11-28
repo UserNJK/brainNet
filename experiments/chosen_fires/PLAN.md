@@ -1,11 +1,11 @@
-# Chosen-fires test: plan (DRAFT)
+# Chosen-fires test: plan
 
 Branch `chosen-fires`, cut from `epsilon-greedy` at `28991fd`. Nothing is pushed.
 
-**Status: draft, waiting for your OK.** The only thing run so far is `premeasure.py` (§2). It is
-read-only: it runs on copies with the learning rate at 0, and looks at no accuracy. The choices
-I made are in §9, each with the alternative. `CRITERIA.md` is a draft too. It gets registered
-in the commit after your OK, before the first run.
+**Status: approved by the user as drafted (2026-11-28), with no changes.** `CRITERIA.md` was
+registered in the commit after the approval, before any training run. Before the approval the
+only thing run was `premeasure.py` (§2). It is read-only: it runs on copies with the learning
+rate at 0, and looks at no accuracy.
 
 ## 1. Question
 
@@ -166,7 +166,7 @@ time and the batch times.
 
 ## 7. Criteria
 
-See `CRITERIA.md`, a draft until your OK. In short:
+See `CRITERIA.md`. In short:
 - **Integrity.** Masking. A manipulation check: in G7 the chosen group fires ≥ 19.6 spikes per
   window, in ≥ 7 of 8 seeds; in G8 it is ≤ 1 motor spike. Validity: G9 against chance.
 - **Rescues.** G7 − O1r and G7 − G9 both > 2·SD in ≥ 7 of 8.
@@ -193,9 +193,9 @@ See `CRITERIA.md`, a draft until your OK. In short:
 
 Commit as I go. No push.
 
-## 9. Choices for you to confirm
+## 9. Choices (approved as drafted)
 
-Each item gives my pick, then the alternative.
+Each item gives the pick, then the alternative.
 
 1. **The window opens only on window trials, not on every trial.**
    - This changes only the ~6–7% of trials the replay found broken.

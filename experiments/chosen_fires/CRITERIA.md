@@ -1,8 +1,8 @@
-# Chosen-fires test: criteria (DRAFT)
+# Chosen-fires test: pre-registered criteria
 
-**Status: draft, not registered.** This file becomes the registered version in the commit made
-after you approve `PLAN.md` and before the first run. From that commit on it does not change.
-Anything applied that is not written here is labelled **post hoc**.
+Registered 2026-11-28, after the user approved `PLAN.md` as drafted and before any training
+run. This file does not change after results are seen. Anything applied that is not written
+here is labelled **post hoc**.
 
 ## Quantities
 
