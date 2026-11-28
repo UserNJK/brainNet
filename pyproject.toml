@@ -1,14 +1,16 @@
 [build-system]
-requires = ["setuptools>=61.0", "wheel"]
-build-backend = "setuptools.build_meta"
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
 
 [project]
 name = "bioneuron"
-version = "1.8.0"
+# The version lives in one place only: __version__ in src/bioneuron/__init__.py.
+dynamic = ["version"]
 description = "Biologically accurate spiking neural network — STDP, neurochemistry, and closed-loop reinforcement learning"
 readme = "README.md"
-requires-python = ">=3.9"
-license = { text = "MIT" }
+requires-python = ">=3.10"
+license = "MIT"
+license-files = ["LICENSE"]
 authors = [{ name = "Jugal Kishore Nagulapalli" }]
 keywords = [
     "spiking neural network", "SNN", "STDP", "neuroscience",
@@ -21,35 +23,48 @@ dependencies = [
     # pairing numpy>=2 with an older torch raises "RuntimeError: Numpy is not
     # available" from tensor.numpy() (the failure seen in an early demo.ipynb run).
     "torch>=2.4",
-    "numpy>=1.21",
+    "numpy>=1.24",
 ]
 classifiers = [
     "Development Status :: 4 - Beta",
     "Intended Audience :: Science/Research",
-    "License :: OSI Approved :: MIT License",
     "Programming Language :: Python :: 3",
-    "Programming Language :: Python :: 3.9",
     "Programming Language :: Python :: 3.10",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
     "Topic :: Scientific/Engineering :: Artificial Intelligence",
     "Topic :: Scientific/Engineering :: Bio-Informatics",
+    "Typing :: Typed",
 ]
 
 [project.optional-dependencies]
-viz = ["matplotlib>=3.5"]
-dev = ["build", "pytest"]
-# run_passkey.py (BrainNet lobe as GPT-2 memory); tested with transformers 5.18.0
-transformer = ["transformers>=4.40", "matplotlib>=3.5"]
+# matplotlib is not used by the package; the tests need it because they import
+# the study runner experiments/run_pattern_study.py, which draws figures.
+dev = ["pytest", "pytest-cov", "ruff", "build", "twine", "matplotlib>=3.5"]
+
+[project.urls]
+Homepage = "https://github.com/UserNJK/brainNet"
+Paper = "https://doi.org/10.5281/zenodo.24447646"
 
 [project.scripts]
 bioneuron = "bioneuron.cli:main"
 
-[tool.setuptools.packages.find]
-where = ["src"]
+[tool.hatch.version]
+path = "src/bioneuron/__init__.py"
 
-[tool.setuptools.package-data]
-bioneuron = ["py.typed"]
+[tool.hatch.build.targets.wheel]
+packages = ["src/bioneuron"]
+
+[tool.hatch.build.targets.sdist]
+# Only the package and its metadata files. experiments/, docs/ and figures/ hold
+# study code, results and ~130 MB of data; they stay in the repository.
+include = [
+    "/src/bioneuron",
+    "/README.md",
+    "/LICENSE",
+    "/CHANGELOG.md",
+    "/CITATION.cff",
+]
 
 [tool.pytest.ini_options]
 # The study code (agents.py, lobe.py, run_*.py) lives in experiments/, outside the
