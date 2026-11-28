@@ -1,7 +1,7 @@
 # Chosen-fires test: summary
 
 **Status (2026-11-28).** Complete. T2, seeds 0–7, ε = 0.1, window drive +2.
-24 runs, 15:22–18:11 (wall time 10 167 s).
+24 runs, 15:22–18:11 (wall time 10 167 s). Post hoc replay of G7 and G8, 20:40–22:37.
 
 **Registration.**
 - You approved `PLAN.md` as drafted. Its §9 lists the ten design choices.
@@ -12,7 +12,10 @@
 **Sources.** Every number comes from these files:
 - `fit.py` → `stats.json`, `results.csv`, `curves.csv`, `window.csv`;
 - `tables.py`, which prints the tables from `stats.json` and `runs/*.json`;
-- the post hoc `posthoc.py` → `posthoc.json` (written after the results; not registered).
+- the post hoc `posthoc.py` → `posthoc.json` (written after the results; not registered);
+- the post hoc replay `posthoc_replay.py` → `posthoc/replay_*` and its analysis
+  `posthoc_mechanism.py` → `posthoc/mechanism.json`, `posthoc/mechanism_out.md` (not
+  registered).
 
 **Conventions.** Anything not in `CRITERIA.md` is labelled **post hoc**. ± is the sample SD
 over seeds 0–7 (ddof = 1). For a contrast it is the SD of the per-seed difference.
@@ -49,9 +52,20 @@ over seeds 0–7 (ddof = 1). For a contrast it is the SD of the per-seed differe
 
 The last test found that an explored dead group barely fires, so the three-factor rule barely
 tags its synapses. That cause is now removed. It fires hard and its eligibility rises, but
-learning does not improve. **So silence was not the only reason dead groups stay dead.** This
-run does not measure what the extra firing does to the weights. See *What this run cannot
-say*.
+learning does not improve. **So silence was not the only reason dead groups stay dead.**
+
+**Why (post hoc replay of all 16 G7 and G8 runs, identical to the main runs trial for
+trial).** The firing makes each explored choice move a dead group's weights about 3× more
+than the sham does. But the dead group is rewarded on only about 37% of those choices, and
+each update mostly moves its drive on all three classes together. So the rewarded and
+unrewarded choices cancel: the net change over the last 1000 trials is about zero (+0.51 in
+G7, −0.23 in G8). The part that would help it win its own class is smaller and also nets to
+about zero.
+- Meanwhile the gap it would have to close opened early. The dead groups started nearly level
+  with their rivals on their own class, and most of the gap opened within about 2000 trials.
+  The gap sits in the learned R→M weights.
+- So the obstacle is the credit signal, not silence. See *POST HOC: what the firing does to
+  the weights*.
 
 ## Integrity
 
@@ -239,17 +253,158 @@ Four tests now land in the same place. Gating with no exploration (G1), softmax 
 ε-greedy (G5) and ε-greedy with forced firing (G7) all end at 0.506–0.529. That is 0.32–0.34
 below the local perceptron (0.848).
 
-## What this run cannot say
+## POST HOC: what the firing does to the weights (replay; not registered)
 
-- **Why the firing does not help.** The runs log eligibility, not the weight change it produces.
-  So this run cannot show whether a rewarded window raises the dead group's drive, or whether
-  the unrewarded windows (about two thirds) undo it.
-  - One candidate (not tested): the extra eligibility is multiplied by a negative dopamine
-    signal as often as by a positive one. The previous test's replay method (net drive onto
-    the group before and after each trial) would measure this directly.
-- **Whether a gentler window would differ.** Only +2 with the stimulus on was run. The
-  pre-measurement put "+2, stimulus off" near the target rate (35.1 spikes at trial 0); it was
-  not trained.
+**Method.** `posthoc_replay.py` re-ran G7 and G8 for all 8 seeds, with no test blocks.
+- **The replay is identical to the main runs.** In all 16 runs it matches on every one of the
+  6000 trials: winners, actions, targets, windows, window spikes, reservoir spikes, and the
+  eligibility at the decision and at the window end. The rebuilt dopamine matches the
+  recorded value on every trial.
+- The gate held exactly: the weights onto ungated groups never changed (max |ΔW| = 0).
+- Per trial it recorded each group's R→M weight change in three phases, because the gate set
+  at a decision holds until the next decision:
+  - **A**, the window (or G5's plain steps);
+  - **B**, the rest of the settle;
+  - **C**, the next trial's presentation.
+- It also recorded the eligibility, per-neuron spike counts, weight snapshots, and the full
+  weight change of every R→M synapse for trials 5000–5999.
+
+`posthoc_mechanism.py` reads the replay (`posthoc/mechanism.json`; the printed tables are in
+`posthoc/mechanism_out.md`). Its conventions match the last test's replay:
+- "Drive" is Σ ΔW from excitatory presynaptic neurons minus Σ ΔW from inhibitory ones.
+- "Dead" means fewer than 100 deterministic wins in trials 5000–5999.
+- Everything below is pooled over trials 5000–5999.
+
+### 1. Firing makes each update about 3× larger, but the updates still cancel
+
+Pooled over the seeds that have a dead group (means of per-group values):
+
+| | G7 dead | G8 dead | G5 dead (last test) | G7 live | G8 live |
+|---|---|---|---|---|---|
+| groups | 8 | 8 | 8 | 10 | 13 |
+| chosen, of 1000 | 39 | 35 | 35 | 569 | 517 |
+| rewarded fraction when chosen | 0.369 | 0.375 | 0.365 | 0.457 | 0.475 |
+| window spikes when chosen | 80.7 | 0.0 | — | 3.3 | 0.0 |
+| eligibility (E), decision → window end | 3.57 → 6.21 | 1.85 → 1.67 | 1.95 at the decision | 14.13 → 12.96 | 13.28 → 12.04 |
+| drive change per rewarded choice | **+2.433** | +0.713 | +0.802 | +4.841 | +4.354 |
+| drive change per unrewarded choice | **−1.232** | −0.417 | −0.442 | −4.175 | −4.031 |
+| net drive change over the 1000 trials | **+0.51** | −0.23 | +0.16 | −6.67 | −2.24 |
+
+- **The firing does what it was meant to.** Against the sham, it makes a dead group's update
+  3.4× larger per rewarded choice and 3.0× larger per unrewarded one. A rewarded choice now
+  moves the group about half as much as it moves a live group (0.50).
+- **The updates still cancel.** An explored dead group is rewarded on only about 37% of its
+  choices, and each unrewarded choice pulls its drive back. Over 1000 trials the net change is
+  +0.51 in G7 and −0.23 in G8: about zero in both.
+- G7's dead groups include seed 0's g2, which is half alive. It was chosen 64 times and fires
+  53.7 decode spikes when chosen, so it pulls G7's dead-group means up. The per-group table is
+  in `posthoc/mechanism_out.md`.
+
+### 2. Most of each update lands after the window
+
+A G7 dead group's drive change per rewarded choice, by phase:
+
+| phase | change | share |
+|---|---|---|
+| A, the window | +0.645 | 26% |
+| B, the rest of the settle | +0.693 | 28% |
+| C, the next trial's presentation | +1.096 | 45% |
+
+The window creates eligibility, which decays over 300 ms. That eligibility keeps turning into
+weight change while the dopamine decays (200 ms) and the gate still holds, through the next
+trial's presentation.
+
+### 3. The dead groups fell behind early, in the learned weights
+
+**How "drive on a class" is measured.** A linear proxy: group g's drive on class c is
+P_g(c) = Σ_i sign_i · r_c,i · Σ_{j∈g} W_ij, summed over every presynaptic neuron (reservoir and
+pixels). r_c is the mean spike count of each neuron over the class-c trials among trials
+5000–5999. Two choices of when to count the spikes:
+- **Decode window** (steps 25–119): what the motor layer receives while it decides. It includes
+  the winner's feedback into the reservoir. The proxy picks the actual winner on 0.858 (G7) and
+  0.822 (G8) of the trials.
+- **Pre-WTA** (steps 0–24): stimulus-driven activity only. The proxy picks the actual winner
+  on 0.75 (G7) and 0.735 (G8) of the trials.
+
+The three classes' patterns overlap heavily. The mean cosine between class patterns is 0.94 in
+the decode window and 0.81 before the WTA.
+
+**The gap.** A dead group's drive on its own class, minus its strongest rival's drive on that
+class, as a fraction of the rival's drive (pooled; patterns fixed to trials 5000–5999):
+
+| trial | G7, decode window | G7, pre-WTA | G8, decode window | G8, pre-WTA |
+|---|---|---|---|---|
+| 0 | −2.1% | −1.6% | −2.2% | −2.1% |
+| 1000 | −25.8% | −3.8% | −28.3% | −5.0% |
+| 2000 | −42.7% | −7.4% | −43.8% | −8.1% |
+| 5000 | −49.2% | −9.5% | −56.4% | −11.2% |
+| 6000 | −48.8% | −9.3% | −56.1% | −11.0% |
+
+- **At the start, the dead groups were nearly level** with their rivals on their own class:
+  about 2% behind, pooled.
+- **Most of the gap opened early.** By trial 2000 it had reached 65–77% of its final size,
+  under both measures.
+- **The rival grew; the dead group did not.** In the decode window (G7), the rival's drive on
+  the dead group's class rose from 256 to 595. The dead group's own drive went from 251 to 305.
+  G8: rival 259 → 599, own 253 → 263.
+- **The gap is in the learned R→M weights, not in the frozen pixel inputs.** At the end the
+  decode-window gap splits into −1.7 from pixel → motor and −288.9 from R→M (G7); −0.9 and
+  −334.7 (G8).
+- **The two measures disagree on size.** In the decode window the gap is about five times
+  larger, relative to the rival, than before the WTA.
+  - A plausible reason (not tested): once the winner fires, its feedback into the reservoir
+    (634–683 motor → reservoir synapses per seed) recruits neurons whose learned weights
+    favour it.
+
+### 4. The class-specific part of each update is small and nets to zero
+
+Each weight change onto a group was split into two parts:
+- a **common part**, which moves the group's drive on all three classes together;
+- a **class-specific part**: its drive on its own class minus the mean on the other two.
+
+Only the class-specific part helps a dead group win its class without also winning the
+others.
+
+| | class-specific / common, per choice (decode / pre-WTA) | net class-specific change, 1000 trials (decode / pre-WTA) | gap at trial 6000 (decode / pre-WTA, proxy units) |
+|---|---|---|---|
+| G7 dead | 0.10 / 0.37 | +0.25 / +0.13 | −291 / −21 |
+| G8 dead | 0.13 / 0.45 | −0.27 / −0.06 | −336 / −24 |
+| G7 live | 0.12 / 0.44 | | |
+| G8 live | 0.12 / 0.37 | | |
+
+- **Under both measures, the class-specific part is the smaller one.** That holds for dead
+  and live groups alike.
+- **For a dead group it nets to about zero** over 1000 trials. The gap it would have to close
+  is 160–1240 times larger (G7: 1155× in the decode window, 161× before the WTA; G8: 1242× and
+  387×).
+- **Firing makes the update bigger, not more class-specific.** G7's ratio is no higher than
+  G8's.
+
+### Reading (post hoc; the mechanism is an inference from these numbers)
+
+1. **The window fixed what it was designed to fix.** The explored dead group now fires, its
+   synapses are tagged, and each choice moves its weights about 3× more than in the sham.
+2. **But exploration picks the dead group whatever the stimulus.** It is right about 37% of
+   the time. Each update mostly moves its drive on every class at once, so the unrewarded
+   choices undo the rewarded ones. The class-specific part, which is what it needs, is smaller
+   and nets to about zero.
+3. **The gap was set early, and by the rivals.** The dead groups started nearly level and fell
+   most of the way behind within about 2000 trials, while its rival's drive on its class kept growing.
+   - One reading (not tested): the updates are largely common-mode, so a group rewarded on its
+     own class also gains drive on the other classes.
+4. **So the obstacle is the credit signal, not silence.** A scalar reward on a randomly
+   explored choice gives a dead group updates that are sign-balanced and mostly
+   class-unspecific.
+   - The local perceptron (O3r, 0.848) differs in exactly this respect. On every error it
+     raises the correct group's synapses from the neurons the stimulus activated, whether or
+     not that group fired or was chosen. It also lowers the wrongly chosen group's.
+
+**Not tested here:** whether a gentler window would differ. Only +2 with the stimulus on was
+run. The pre-measurement put "+2, stimulus off" near the target rate (35.1 spikes at
+trial 0); it was not trained.
+
+**Replay runtime:** 16 jobs on 8 workers, 7007 s wall time (20:40–22:37). Each job took
+3186–3741 s. The main runs' training took 3226–3447 s, test blocks included.
 
 ## Runtime
 
@@ -291,4 +446,8 @@ below the local perceptron (0.848).
 - `make_figs.py` → `fig_endpoint.png`, `fig_curves.png`.
 - `tables.py`: prints every table above.
 - `posthoc.py` → `posthoc.json`: block-wise dead-group counts (post hoc).
+- `posthoc_replay.py`, `run_posthoc.py` → `posthoc/replay_{G7,G8}_s{0..7}.json` (committed)
+  and `.npz` (32 MB, not committed; the replay regenerates them exactly), `log_posthoc.txt`.
+- `posthoc_mechanism.py` → `posthoc/mechanism.json`, `posthoc/mechanism_out.md`: the weight
+  mechanism (post hoc).
 - `log_main.txt`, `runtime.csv`: run log and per-stage timings.
