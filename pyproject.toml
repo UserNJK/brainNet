@@ -70,3 +70,12 @@ include = [
 # The study code (agents.py, lobe.py, run_*.py) lives in experiments/, outside the
 # package; tests that cover it import it from there. bioneuron comes from the install.
 pythonpath = ["experiments"]
+# Default run: tests/ only, with the slow tests skipped.
+#   pytest -m slow                  only the slow tests
+#   pytest -m "slow or not slow"    everything
+#   pytest experiments/<study>      a study's own pre-registered checks
+testpaths = ["tests"]
+markers = [
+    "slow: full sessions, study-runner subprocesses and large preflights; excluded by default",
+]
+addopts = "-m 'not slow'"

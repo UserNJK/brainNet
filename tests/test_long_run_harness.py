@@ -21,6 +21,7 @@ from concurrent.futures import ThreadPoolExecutor
 HERE = os.path.dirname(os.path.abspath(__file__))
 EXP = os.path.abspath(os.path.join(HERE, '..', 'experiments'))   # the study runner
 
+import pytest
 import numpy as np
 import torch
 # One thread, as in the study workers: these ops are tiny, so threading only adds
@@ -155,6 +156,7 @@ def test_legacy_session_matches_head():
     assert d == GOLDEN_LEGACY, f"\n got  {d}\n want {GOLDEN_LEGACY}"
 
 
+@pytest.mark.slow
 def test_legacy_diagnostics_and_progress_are_read_only():
     """--diagnostics and a progress callback leave the legacy run bit-identical."""
     events = []
@@ -223,6 +225,7 @@ TRAINING_KEYS = ('train_curve', 'rate_trace', 'ro_trace', 'sel_trace', 'syn_trac
                  'weight_sd', 'S_final')
 
 
+@pytest.mark.slow
 def test_balanced_blocks_do_not_touch_training():
     """Training is bit-identical with blocks every 5, every 10, or none at all."""
     n = BAL_KW['n_trials']
@@ -258,6 +261,7 @@ def test_balanced_blocks_do_not_touch_training():
     assert len(runs['every5']['r']['diag_trace']) == n // BAL_KW['batch']  # always on
 
 
+@pytest.mark.slow
 def test_legacy_blocks_do_interfere():
     """
     Positive control for the test above: legacy probes DO change training. And
@@ -274,6 +278,7 @@ def test_legacy_blocks_do_interfere():
     assert _canon(z['r']['train_curve']) == _canon(bal['r']['train_curve'])
 
 
+@pytest.mark.slow
 def test_balanced_noninterference_every_condition_and_growth():
     """
     The guarantee above for the other reward paths and the structural arm:
@@ -365,6 +370,7 @@ def _column_ratio_spread(W_end, W0, rows, cols):
     return np.array(spread)
 
 
+@pytest.mark.slow
 def test_homeo_condition():
     """HOMEO: rate 0, label recorded, excitatory weights change only by column scaling."""
     assert 'HOMEO' in pb.ALL_CONDITIONS and 'HOMEO' not in pb.CONDITIONS
@@ -441,6 +447,7 @@ def _session_dirs(d):
         os.makedirs(os.path.join(d, sub))
 
 
+@pytest.mark.slow
 def test_job_dir_files_log_and_partial():
     """A session writes its log, checkpoints every block and batch, then the final file."""
     d = tempfile.mkdtemp(prefix='lrh_job_')
@@ -483,6 +490,7 @@ def test_job_dir_files_log_and_partial():
         shutil.rmtree(d, ignore_errors=True)
 
 
+@pytest.mark.slow
 def test_final_write_failure_is_parked_then_promoted_on_resume():
     """
     A finished session whose file cannot be written (a scanner holding it) is
@@ -720,6 +728,7 @@ def _start_background():
         _bg_future(key)
 
 
+@pytest.mark.slow
 def test_runner_resume_and_failure_isolation():
     """--out-dir end to end: per-session files, resume, aggregate identity, failure isolation."""
     A, B = _bg('complete'), _bg('failure')
@@ -779,6 +788,7 @@ def test_runner_resume_and_failure_isolation():
         "failure + resume gave a different result than an uninterrupted run"
 
 
+@pytest.mark.slow
 def test_runner_declares_sessions_that_are_not_in_the_plan():
     """Rerunning a smaller plan into the same --out-dir still aggregates every
     finished file, but the plan in meta lists them and a warning is printed."""
@@ -793,6 +803,7 @@ def test_runner_declares_sessions_that_are_not_in_the_plan():
     assert A['meta']['sessions_not_in_plan'] == [] and A['resume_meta']['sessions_not_in_plan'] == []
 
 
+@pytest.mark.slow
 def test_runner_worker_killed_from_outside_is_isolated_and_retried():
     """
     One session per process: a worker killed outright (os._exit — no traceback, no
@@ -823,6 +834,7 @@ def test_runner_worker_killed_from_outside_is_isolated_and_retried():
     assert 'FAILED' in C['text'] and '--resume' in C['text']
 
 
+@pytest.mark.slow
 def test_runner_interrupt_stops_workers_and_aggregates_finished():
     """Ctrl-C: the running worker is stopped (not left orphaned, not retried, not
     recorded as a failure), the finished session is kept and aggregated, the

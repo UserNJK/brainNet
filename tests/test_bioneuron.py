@@ -5,8 +5,6 @@ Run directly (`python tests/test_bioneuron.py`) or with pytest. These are the
 sub-second correctness checks; the longer learning demos live in closed_loop.py
 and are documented in RESULTS.md.
 """
-import os, sys
-
 import numpy as np
 import torch
 from bioneuron.core import (BrainNet, NeuronParams, NeuromodulatorState, SynapseMatrix,

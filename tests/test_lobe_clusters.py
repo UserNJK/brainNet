@@ -11,6 +11,7 @@ real-GPU gate test; a test that cannot run says so (SKIP, counted separately fro
 """
 import os, sys, io, json, hashlib, tempfile, contextlib, dataclasses
 
+import pytest
 import numpy as np
 import torch
 from lobe import Lobe, LobeConfig, VARIANTS, build_lobe, cluster_partition, bisect_scale_scan
@@ -454,6 +455,7 @@ def test_calib_nocross_closest_takes_the_scanned_point_with_the_closest_rate():
 
 # ── 6. the cluster-memory probe ───────────────────────────────────────────────
 
+@pytest.mark.slow
 def test_cluster_probe_windows_rates_and_split_match_a_scripted_lobe_run():
     """Without membrane noise an episode is deterministic, so the probe's accounting can be checked against
     the same episode scripted by hand on a Lobe: the baseline / stimulus / last-window rates, the silence
@@ -688,6 +690,7 @@ def test_gate_default_records_no_cluster_fields_and_nocross_closest_end_to_end_w
         rp._gpu_rate, rp._gpu_gate_variant = saved
 
 
+@pytest.mark.slow
 def test_gate_cluster_probe_end_to_end_on_the_gpu_with_stubbed_gpt2():
     if not torch.cuda.is_available():
         _skip("no CUDA: the real-GPU cluster-probe gate wiring was NOT tested")

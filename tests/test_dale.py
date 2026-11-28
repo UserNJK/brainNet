@@ -10,7 +10,6 @@ cache stale, so neurons flagged excitatory still transmitted as inhibitory.
 
 Run directly (`python tests/test_dale.py`) or with pytest.
 """
-import os, sys
 
 import torch
 from bioneuron.core import BrainNet, NeuronParams

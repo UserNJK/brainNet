@@ -3,7 +3,7 @@ Tests for src/lobe.py — the BrainNet memory lobe used by run_passkey.py.
 
 Run directly (`python tests/test_lobe.py`) or with pytest.
 """
-import os, sys, dataclasses
+import sys, dataclasses
 
 import numpy as np
 import torch

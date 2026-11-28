@@ -19,9 +19,10 @@ What is checked, per new task:
                 pair-count readout that scores exactly 1.0
 and that the four pre-existing tasks' task_def output is unchanged.
 """
-import os, sys, hashlib, json, itertools, types
+import os, hashlib, json, itertools, types
 HERE = os.path.dirname(os.path.abspath(__file__))
 
+import pytest
 import numpy as np
 from bioneuron import pattern_battery as pb
 from agents import AgentSpec, preflight, validate
@@ -240,6 +241,7 @@ def test_linear_bound_exact_matches_known_and_brute_force():
         assert got == brute(E0, E1), f"exact {got} vs brute force {brute(E0, E1)}"
 
 
+@pytest.mark.slow
 def test_pairwise_product_readout_criterion_4():
     """The fitted quadratic ceiling is >= 0.99 clean, and a hand-built pair count is 1.0."""
     for t in NEW:
@@ -260,6 +262,7 @@ def test_pairwise_product_readout_criterion_4():
                 assert (s0 > s1) == (c == 0) and s0 != s1, (t, c, np.flatnonzero(r))
 
 
+@pytest.mark.slow
 def test_preflight_verdict_requires_nonlinear():
     """agents.preflight: no router, vote at chance, not separable -> requires-nonlinear."""
     for t in NEW:
@@ -286,6 +289,7 @@ def test_preflight_verdict_requires_nonlinear():
         assert lb.split('/')[0] in ('-1',) + tuple(str(x) for x in range(33)), lb
 
 
+@pytest.mark.slow
 def test_session_and_study_meta_smoke():
     """A short balanced session runs on hv4 and adjpair3; the study meta is right on all three."""
     import torch

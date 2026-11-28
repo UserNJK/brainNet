@@ -8,6 +8,7 @@ numpy apart from importing the battery: no network is simulated.
 """
 import os, sys, dataclasses, itertools
 
+import pytest
 import numpy as np
 from bioneuron import pattern_battery as pb
 from agents import REGISTRY, AgentSpec, calibrate, preflight, validate
@@ -106,6 +107,7 @@ def test_posinv_has_no_marginal_information():
     assert a['solved'] is False
 
 
+@pytest.mark.slow
 def test_preflight_verdicts():
     """rowcount -> association-solvable; posinv and orientation-4 keep their verdicts."""
     rc = preflight(REGISTRY.spec('row-count'))
@@ -196,6 +198,7 @@ def test_bandit_is_reward_only():
     assert 25 <= unchanged <= 55, f"{unchanged}/60 one-trial runs left the policy unchanged"
 
 
+@pytest.mark.slow
 def test_preflight_association_needs_separability():
     """'association-solvable' only on a separable task; a vote can witness separability.
 

@@ -12,6 +12,7 @@ run should call this file.
 """
 import os, sys, io, json, tempfile, contextlib, dataclasses
 
+import pytest
 import numpy as np
 import torch
 from lobe import (Lobe, LobeConfig, VARIANTS, CODES, SNAPSHOT_STATES, kwta_mask, kwta_current,
@@ -713,6 +714,7 @@ def _run_gate_stubbed(out, argv):
         return json.load(f), a
 
 
+@pytest.mark.slow
 def test_gate_end_to_end_wiring_with_stubbed_gpt2():
     """The new gate options end to end on a small synthetic chunk set (GPU): the calibration
     record, the weight-scale rule, the constant-u flag, u-probe n_test, the H1 probe, the ping
