@@ -65,7 +65,8 @@ def job(seed, cond, n_trials, block_every, tag):
                 act_counts_last1000=ge.group_counts(act[last], n))
     meta = dict(kind='cond', task=TASK, seed=seed, condition=cond, mode=loop.mode,
                 drive=loop.drive, silence=loop.silence, err_steps=loop.err_steps,
-                window_steps=loop.window_steps, tail_steps=loop.tail_steps, tag=tag,
+                window_steps=loop.window_steps, tail_steps=loop.tail_steps,
+                recover_steps=loop.recover_steps, rival_mode=loop.rival_mode, tag=tag,
                 n_trials=n_trials, endpoint_score=os_.score(rec), start_score=os_.score(rec0),
                 max_dW_outside_learn=outside, max_dW_on_learn=on, gate=gate,
                 curve=tr['curve'], train_acc_by_500=tr['train_acc_by_500'], times_s=times,

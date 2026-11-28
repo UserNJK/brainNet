@@ -99,18 +99,20 @@ def test_predicate():
 
 
 def test_currents_and_timing():
-    """3. Window stimulus = present()'s; target +2, others -24 (sham: all -24); the target
-    fires, rivals do not (sham: no motor spikes); every trial is 240 steps."""
+    """3. Window stimulus = present()'s; target +2, others -8 (sham: all -8; Amendment 1);
+    the target fires, rivals do not (sham: no motor spikes); correct trials are 240 steps,
+    error trials 480 (240 rest steps, Amendment 1)."""
     for mode in ('drive', 'sham'):
         lp, steps, firsts, _ = run_some(mode, 30)
-        assert all(s == 240 for s in steps), steps
         L = lp.log
+        assert lp.silence == 8.0 and lp.recover_steps == 240
+        assert steps == [240 + 240 * int(w) for w in L['window']], steps
         for (x, I0), w, ws, r in zip(firsts, L['window'], L['wspk'], L['rtarget']):
             assert torch.equal(I0, lp.window_stim(x))
             d = lp.window_input(x, r) - lp.window_stim(x)
             for j in range(3):
                 sl = slice(lp._o0 + j * lp._gs, lp._o0 + (j + 1) * lp._gs)
-                want = 2.0 if (mode == 'drive' and j == r) else -24.0
+                want = 2.0 if (mode == 'drive' and j == r) else -8.0
                 assert torch.all(d[sl] == want)
             d[lp._o0:lp._o1] = 0
             assert torch.all(d == 0)
