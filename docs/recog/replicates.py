@@ -19,8 +19,7 @@ from __future__ import annotations
 import os, sys, json, time, argparse
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-SRC = os.path.abspath(os.path.join(HERE, '..', '..', 'src'))
-for p_ in (SRC, HERE):
+for p_ in (HERE,):
     if p_ not in sys.path:
         sys.path.insert(0, p_)
 

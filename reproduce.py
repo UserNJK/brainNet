@@ -21,15 +21,10 @@ matplotlib.use('Agg')            # headless: write PNGs, never open a window
 import matplotlib.pyplot as plt
 import torch
 
-# Import the library from a source checkout (src/) or an installed `bioneuron`.
+from bioneuron.core import BrainNet, NeuronParams, SpikeStatistics
+from bioneuron.cortex import build_cortex, excitatory_indices, fast_spiking_indices
+
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, os.path.join(HERE, 'src'))
-try:
-    from core import BrainNet, NeuronParams, SpikeStatistics
-    from cortex import build_cortex, excitatory_indices, fast_spiking_indices
-except ImportError:
-    from bioneuron.core import BrainNet, NeuronParams, SpikeStatistics
-    from bioneuron.cortex import build_cortex, excitatory_indices, fast_spiking_indices
 
 FIG_DIR = os.path.join(HERE, 'figures')
 

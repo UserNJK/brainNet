@@ -1,11 +1,12 @@
 """Tune the memory-token readout on ORACLE features using the VALIDATION split only."""
 import os, sys, json, time, types
 import numpy as np, torch
-sys.path.insert(0, r'D:\Projects\itsAlive\ohToBeAlive\src')
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                                '..', '..', '..', '..', 'experiments'))   # run_passkey.py, lobe.py
 import contextlib, io
 with contextlib.redirect_stdout(io.StringIO()):
     import run_passkey as rp
-OUT = r'D:\Projects\itsAlive\ohToBeAlive\docs\passkey\pilot'
+OUT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
 D = dict(np.load(os.path.join(OUT, 'episodes.npz')))
 probes = json.load(open(os.path.join(OUT, 'prepare.json')))['probes']
 split = {k: D[f'split_{k}'] for k in ('train', 'val', 'test')}

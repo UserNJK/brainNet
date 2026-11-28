@@ -57,10 +57,7 @@ from __future__ import annotations
 import numpy as np
 import torch
 
-try:
-    from core import BrainNet, NeuronParams
-except ImportError:                                   # installed-package layout
-    from .core import BrainNet, NeuronParams
+from .core import BrainNet, NeuronParams
 
 
 # ═════════════════════════════════════════════════════════════════

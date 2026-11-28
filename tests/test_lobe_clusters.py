@@ -10,7 +10,6 @@ real-GPU gate test; a test that cannot run says so (SKIP, counted separately fro
 `--require-gpu` (or REQUIRE_GPU=1) makes a skip a failure.
 """
 import os, sys, io, json, hashlib, tempfile, contextlib, dataclasses
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src'))
 
 import numpy as np
 import torch

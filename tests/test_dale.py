@@ -11,10 +11,9 @@ cache stale, so neurons flagged excitatory still transmitted as inhibitory.
 Run directly (`python tests/test_dale.py`) or with pytest.
 """
 import os, sys
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src'))
 
 import torch
-from core import BrainNet, NeuronParams
+from bioneuron.core import BrainNet, NeuronParams
 
 CPU = torch.device('cpu')
 
@@ -125,7 +124,7 @@ def test_transmission_follows_inplace_flip():
 def test_desire_battery_pathway_is_excitatory():
     """desire_battery.build() flags the 100 cue/ctrl/action/ctrl_out neurons excitatory
     in place; every neuron's sign must agree with is_inhibitory (seeds 0-2)."""
-    import desire_battery as db
+    from bioneuron import desire_battery as db
     for seed in (0, 1, 2):
         brain, cue, action, ctrl, ctrl_out = db.build(160, CPU, seed)
         pop = brain.population

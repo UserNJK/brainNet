@@ -10,8 +10,7 @@ and **every neurochemical exerts its influence by pushing those axes**. A
 tracking an arbitrary, user-extensible set of chemicals, each with its own
 release/clearance dynamics.
 
-    from core import BrainNet
-    from neurochemistry import default_neurochemistry
+    from bioneuron import BrainNet, default_neurochemistry
 
     brain = BrainNet(N=500, neurochem=default_neurochemistry())
     brain.modulator.release('adenosine', 1.0)     # build up sleep pressure
@@ -20,7 +19,7 @@ release/clearance dynamics.
 
 Add your own:
 
-    from neurochemistry import Neurochemical
+    from bioneuron import Neurochemical
     brain.modulator.add(Neurochemical(
         'caffeine', baseline=0.0, tau=20000.0, kind='xenobiotic',
         effects={'norepinephrine': +0.4, 'acetylcholine': +0.2},   # adenosine antagonist

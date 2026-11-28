@@ -9,8 +9,9 @@ venv/
 .venv/
 ENV/
 
-# ── Packaging / build (note: dist/ and bioneuron.egg-info/ are intentionally
-#    committed to ship the wheel — do NOT add them here) ──
+# ── Packaging / build (wheels and sdists are built by `python -m build` / CI) ──
+dist/
+*.egg-info/
 build/
 *.egg
 .eggs/
@@ -29,9 +30,9 @@ htmlcov/
 # ── Knowledge graph output (regenerate with `graphify update .`) ──
 graphify-out/
 
-# ── Desire-battery generated artifacts (regenerate with run_desire_study.py;
+# ── Desire-battery generated artifacts (regenerate with experiments/run_desire_study.py;
 #    the finished Desire_Study_Report.pdf is kept, like the other report PDFs) ──
-src/desire_results.json
+desire_results.json
 docs/desire_study.json
 docs/desire_figs/
 
@@ -67,7 +68,7 @@ docs/*.out
 docs/*.synctex.gz
 
 # ── Passkey gate feature dumps (large; deterministic on the GPU engine:
-#    re-run `python src/run_passkey.py gate --engine gpu ...` with the args in
+#    re-run `python experiments/run_passkey.py gate --engine gpu ...` with the args in
 #    each gate.json's provenance to regenerate). gate.json files are tracked. ──
 docs/passkey/gate*/**/gate_*.npz
 docs/passkey/gate/gate_*.npz

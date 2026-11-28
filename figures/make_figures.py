@@ -5,7 +5,6 @@ numbers agree. Prints the key measured values so the manuscript can be kept in
 sync. Output: PNG files in this directory.
 """
 import os, sys, time
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'src'))
 
 import numpy as np
 import torch
@@ -14,7 +13,7 @@ matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 from matplotlib.patches import FancyBboxPatch, FancyArrowPatch
 
-from core import (BrainNet, NeuronParams, NeuromodulatorState, SynapseMatrix)
+from bioneuron.core import (BrainNet, NeuronParams, NeuromodulatorState, SynapseMatrix)
 
 CPU = torch.device('cpu')
 OUT = os.path.dirname(os.path.abspath(__file__))
@@ -128,7 +127,7 @@ def fig_baseline():
 
 # ----------------------------------------------------------------- Fig 4
 def fig_gamma():
-    from cortex import build_cortex, excitatory_indices, fast_spiking_indices
+    from bioneuron.cortex import build_cortex, excitatory_indices, fast_spiking_indices
     b = build_cortex(N=800, columns=1, device=CPU, seed=1)
     exc = excitatory_indices(b); fs = fast_spiking_indices(b)
     I = torch.zeros(800); I[exc] = 3.5
@@ -226,7 +225,7 @@ def fig_dendrite():
 
 # ----------------------------------------------------------------- Fig 7
 def fig_conditioning():
-    from closed_loop import demo_conditioning, accuracy_curve
+    from bioneuron.closed_loop import demo_conditioning, accuracy_curve
     early, late, log = demo_conditioning(n_trials=150, N=120, seed=0,
                                          device=CPU, verbose=False)
     curve = accuracy_curve([{'correct': x} for x in log], window=20)

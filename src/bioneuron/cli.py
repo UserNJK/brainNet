@@ -20,20 +20,14 @@ def main(argv=None) -> int:
 
     args = parser.parse_args(argv)
 
-    try:
-        from . import __version__
-    except ImportError:                       # running flat
-        __version__ = "dev"
+    from . import __version__
 
     if args.cmd in (None, "version"):
         print(f"bioneuron {__version__}")
         return 0
 
     if args.cmd == "demo":
-        try:
-            from .closed_loop import demo_conditioning, demo_discrimination
-        except ImportError:
-            from closed_loop import demo_conditioning, demo_discrimination
+        from .closed_loop import demo_conditioning, demo_discrimination
         if args.which == "discrimination":
             kw = {"n_trials": args.trials}
             if args.neurons:

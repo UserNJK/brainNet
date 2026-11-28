@@ -22,7 +22,7 @@ import numpy as np
 import torch
 
 if TYPE_CHECKING:
-    from core import NeuronParams, NeuromodulatorState
+    from .core import NeuronParams, NeuromodulatorState
 
 
 class SparseSynapses:

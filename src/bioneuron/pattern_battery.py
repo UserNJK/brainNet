@@ -42,7 +42,7 @@ A logistic-regression readout on the same exemplar stream is reported as a
 reference ceiling, so the spiking result is quoted against what the *stimulus
 distribution* affords rather than against 100%.
 
-    import pattern_battery as pb
+    from bioneuron import pattern_battery as pb
     rows = pb.run_battery(N=300, seed=0)          # all three conditions
     print(rows['LEARN']['test_blocks'][-1]['acc_by_noise'])
 
@@ -67,12 +67,8 @@ import random
 import numpy as np
 import torch
 
-try:
-    from .core import BrainNet, NeuronParams
-    from .closed_loop import ClosedLoop
-except ImportError:                                  # flat / script use
-    from core import BrainNet, NeuronParams
-    from closed_loop import ClosedLoop
+from .core import BrainNet, NeuronParams
+from .closed_loop import ClosedLoop
 
 
 CONDITIONS = ['LEARN', 'SHUFFLED', 'FROZEN']          # the default plan

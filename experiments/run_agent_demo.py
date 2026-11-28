@@ -12,7 +12,7 @@ import os, json, time, argparse
 import numpy as np
 import torch
 
-import pattern_battery as pb
+from bioneuron import pattern_battery as pb
 from agents import REGISTRY
 
 HERE = os.path.dirname(os.path.abspath(__file__))

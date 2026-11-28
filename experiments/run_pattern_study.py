@@ -74,7 +74,7 @@ def _job(spec):
     cond, seed, kw = spec
     import torch
     torch.set_num_threads(1)
-    import pattern_battery as pb
+    from bioneuron import pattern_battery as pb
     t0 = time.time()
     r = pb.run_session(cond, seed=seed, device=torch.device('cpu'),
                        verbose=False, **kw)
@@ -277,7 +277,7 @@ def _job_dir(spec):
         try:
             import torch
             torch.set_num_threads(1)
-            import pattern_battery as pb
+            from bioneuron import pattern_battery as pb
             with contextlib.redirect_stdout(log):          # [BrainNet] chatter
                 r = pb.run_session(cond, seed=seed, device=torch.device('cpu'),
                                    verbose=False, progress=progress, **kw)
@@ -566,11 +566,20 @@ def failures_in(out_dir):
 
 # ── provenance ────────────────────────────────────────────────────
 def src_hashes():
-    """sha256 of every src/*.py, by file name."""
+    """sha256 of every bioneuron/*.py and experiments/*.py, by file name.
+
+    These are the files that sat together in src/ before the package moved to
+    src/bioneuron/ (the library) and experiments/ (the runners), so the keys
+    are the same as in older study files. The package is located without
+    importing it, so hashing still happens before any worker imports it.
+    """
+    import importlib.util
+    pkg = importlib.util.find_spec('bioneuron').submodule_search_locations[0]
     out = {}
-    for p in sorted(glob.glob(os.path.join(HERE, '*.py'))):
-        with open(p, 'rb') as f:
-            out[os.path.basename(p)] = hashlib.sha256(f.read()).hexdigest()
+    for d in (pkg, HERE):
+        for p in sorted(glob.glob(os.path.join(d, '*.py'))):
+            with open(p, 'rb') as f:
+                out[os.path.basename(p)] = hashlib.sha256(f.read()).hexdigest()
     return out
 
 
@@ -908,7 +917,7 @@ def parse_hooks(fail_text, crash_text):
 
 def build_meta(a, td, plan, conds, sessions):
     """The study meta exactly as it has always been written (key order kept)."""
-    import pattern_battery as pb
+    from bioneuron import pattern_battery as pb
     U = td.class_union()
     meta = {
         'seeds': sorted({s for _, s in plan}), 'plan': plan,
@@ -973,7 +982,7 @@ def build_meta(a, td, plan, conds, sessions):
 def protocol(a, kw, trials_by_cond, plan=()):
     """Every setting a session ran with that the legacy meta left implicit."""
     import inspect
-    import pattern_battery as pb
+    from bioneuron import pattern_battery as pb
     sig = inspect.signature(pb.run_session).parameters
     return dict(
         n_test_blocks=a.blocks, probes_per_noise=a.probes,
@@ -992,7 +1001,7 @@ def protocol(a, kw, trials_by_cond, plan=()):
 
 
 def main():
-    import pattern_battery as pb
+    from bioneuron import pattern_battery as pb
     utc_start, t_start = _utc(), time.time()
     ap = argparse.ArgumentParser()
     ap.add_argument('--trials', type=int, default=1500)

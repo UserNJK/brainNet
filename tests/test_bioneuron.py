@@ -6,15 +6,14 @@ sub-second correctness checks; the longer learning demos live in closed_loop.py
 and are documented in RESULTS.md.
 """
 import os, sys
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src'))
 
 import numpy as np
 import torch
-from core import (BrainNet, NeuronParams, NeuromodulatorState, SynapseMatrix,
+from bioneuron.core import (BrainNet, NeuronParams, NeuromodulatorState, SynapseMatrix,
                   ThoughtDetector, OscillationAnalyzer, CriticalityAnalyzer,
                   SpikeStatistics)
-from sparse_synapses import SparseSynapses
-from neurochemistry import default_neurochemistry, Neurochemical
+from bioneuron.sparse_synapses import SparseSynapses
+from bioneuron.neurochemistry import default_neurochemistry, Neurochemical
 
 CPU = torch.device('cpu')
 
@@ -160,7 +159,7 @@ def test_dendritic_supralinear_summation():
 
 def test_cell_types_fs_faster_than_rs():
     """Structured cortex: fast-spiking interneurons out-fire pyramidal cells."""
-    from cortex import build_cortex, excitatory_indices, fast_spiking_indices
+    from bioneuron.cortex import build_cortex, excitatory_indices, fast_spiking_indices
     b = build_cortex(N=300, columns=1, device=CPU, seed=1)
     exc = excitatory_indices(b); fs = fast_spiking_indices(b)
     assert len(fs) > 0 and len(exc) > 0

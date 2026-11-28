@@ -2,12 +2,13 @@
 Varies presentation length and membrane noise. FROZEN lobe, n_res 300."""
 import os, sys, json, time, dataclasses, contextlib, io
 import numpy as np, torch
-sys.path.insert(0, r'D:\Projects\itsAlive\ohToBeAlive\src')
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                                '..', '..', '..', '..', 'experiments'))   # run_passkey.py, lobe.py
 torch.set_num_threads(1)
 with contextlib.redirect_stdout(io.StringIO()):
     import run_passkey as rp
     from lobe import Lobe, LobeConfig, VARIANTS
-OUT = r'D:\Projects\itsAlive\ohToBeAlive\docs\passkey\pilot'
+OUT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
 D = dict(np.load(os.path.join(OUT, 'episodes.npz')))
 y = D['keys']; sp = {k: D[f'split_{k}'] for k in ('train', 'val', 'test')}
 idx = np.r_[sp['train'][:120], sp['val'][:40], sp['test'][:80]]

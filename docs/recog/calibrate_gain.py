@@ -39,8 +39,7 @@ from __future__ import annotations
 import os, sys, json, time, argparse
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-SRC = os.path.abspath(os.path.join(HERE, '..', '..', 'src'))
-for p_ in (SRC, HERE):
+for p_ in (HERE,):
     if p_ not in sys.path:
         sys.path.insert(0, p_)
 
@@ -64,7 +63,7 @@ def preferences(raw_path, window='all'):
 def _job(spec):
     import torch
     torch.set_num_threads(1)
-    import pattern_battery as pb
+    from bioneuron import pattern_battery as pb
     import feasibility as F
     (cid, task, arch, p, w, gain, subset, top, reps, raw_path, window, null_seed) = spec
     diff, t, Xs, ys = preferences(raw_path, window)

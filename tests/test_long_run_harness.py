@@ -19,16 +19,15 @@ import os, sys, io, json, copy, time, shutil, hashlib, tempfile, atexit
 import contextlib, subprocess
 from concurrent.futures import ThreadPoolExecutor
 HERE = os.path.dirname(os.path.abspath(__file__))
-SRC = os.path.abspath(os.path.join(HERE, '..', 'src'))
-sys.path.insert(0, SRC)
+EXP = os.path.abspath(os.path.join(HERE, '..', 'experiments'))   # the study runner
 
 import numpy as np
 import torch
 # One thread, as in the study workers: these ops are tiny, so threading only adds
 # synchronisation cost, and the hashes below must not depend on the core count.
 torch.set_num_threads(1)
-import core
-import pattern_battery as pb
+from bioneuron import core
+from bioneuron import pattern_battery as pb
 import run_pattern_study as rps
 
 CPU = torch.device('cpu')
@@ -545,7 +544,7 @@ def test_final_write_failure_is_parked_then_promoted_on_resume():
 
 def _cli(args, out_dir, check=True):
     """Run run_pattern_study.py as a user would; returns (returncode, stdout)."""
-    cmd = [sys.executable, os.path.join(SRC, 'run_pattern_study.py'),
+    cmd = [sys.executable, os.path.join(EXP, 'run_pattern_study.py'),
            '--task', 'rowcount', '--N', '150', '--lr', '0.005', '--trials', '10',
            '--blocks', '1', '--probes', '2', '--exemplar-reps', '1',
            '--workers', '2', '--out-dir', out_dir] + args
@@ -667,7 +666,7 @@ def _chain_interrupt(root):
             '--workers', '1', '--plan', 'LEARN:1,HOMEO:1', '--out-dir', out]
     driver = (
         "import sys, os, time, threading, _thread\n"
-        f"sys.path.insert(0, {SRC!r})\n"
+        f"sys.path.insert(0, {EXP!r})\n"
         "import run_pattern_study as rps\n"
         f"flag = os.path.join({out!r}, 'partial', 'HOMEO_s0.json')\n"
         "def fire():\n"

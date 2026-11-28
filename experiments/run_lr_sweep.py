@@ -34,7 +34,7 @@ def _job(spec):
     lr, seed, kw = spec
     import torch
     torch.set_num_threads(1)
-    import pattern_battery as pb
+    from bioneuron import pattern_battery as pb
     t0 = time.time()
     r = pb.run_session('LEARN', seed=seed, device=torch.device('cpu'),
                        verbose=False, neuromod_lr=lr, **kw)
@@ -49,7 +49,7 @@ def _job(spec):
 
 
 def main():
-    import pattern_battery as pb
+    from bioneuron import pattern_battery as pb
     ap = argparse.ArgumentParser()
     ap.add_argument('--trials', type=int, default=700)
     ap.add_argument('--seeds', type=int, default=2)

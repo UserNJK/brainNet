@@ -36,12 +36,8 @@ from typing import Optional
 import numpy as np
 import torch
 
-try:
-    from .lobe import Lobe, _check_state_names
-    from .pattern_battery import rng_isolated
-except ImportError:                                  # flat / script use
-    from lobe import Lobe, _check_state_names
-    from pattern_battery import rng_isolated
+from lobe import Lobe, _check_state_names
+from bioneuron.pattern_battery import rng_isolated
 
 
 class BatchedLobe:

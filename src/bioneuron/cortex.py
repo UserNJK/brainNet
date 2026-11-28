@@ -10,7 +10,7 @@ fast feedback inhibition to excitatory cells generate **gamma oscillations via
 the PING mechanism** (pyramidal–interneuron network gamma; Cardin et al. 2009,
 Buzsáki & Wang 2012) — a rhythm a homogeneous soup cannot produce.
 
-    from cortex import build_cortex, demo_gamma
+    from bioneuron.cortex import build_cortex, demo_gamma
     brain = build_cortex(N=800, columns=4)
     # drive the excitatory cells and watch a gamma rhythm emerge
     early, peak = demo_gamma()
@@ -82,10 +82,7 @@ def build_cortex(N: int = 800,
     inter-column connectivity. Plasticity/growth are frozen by default so the
     structure is fixed; pass params to change that. Returns the BrainNet.
     """
-    try:
-        from .core import BrainNet, NeuronParams
-    except ImportError:
-        from core import BrainNet, NeuronParams
+    from .core import BrainNet, NeuronParams
     device = device or torch.device('cuda' if torch.cuda.is_available() else 'cpu')
     cell_types = cell_types or DEFAULT_TYPES
 

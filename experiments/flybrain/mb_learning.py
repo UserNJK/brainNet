@@ -52,15 +52,8 @@ import numpy as np
 import torch
 
 HERE = Path(__file__).resolve().parent
-ROOT = HERE.parent.parent
-sys.path.insert(0, str(ROOT))
-try:
-    from bioneuron.sparse_synapses import SparseSynapses
-    from bioneuron.core import NeuronParams, NeuromodulatorState
-except ImportError:  # pragma: no cover
-    sys.path.insert(0, str(ROOT / "src"))
-    from sparse_synapses import SparseSynapses  # type: ignore
-    from core import NeuronParams, NeuromodulatorState  # type: ignore
+from bioneuron.sparse_synapses import SparseSynapses
+from bioneuron.core import NeuronParams, NeuromodulatorState
 
 LIF = dict(v_0=-52.0, v_rst=-52.0, v_th=-45.0, t_mbr=20.0, tau=5.0,
            t_rfc=2.2, t_dly=1.8, w_syn=0.275, f_poi=250.0, dt=0.1)

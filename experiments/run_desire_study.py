@@ -11,7 +11,7 @@ matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 from matplotlib.ticker import MaxNLocator
 
-import desire_battery as db
+from bioneuron import desire_battery as db
 
 SEEDS = [0, 1, 2, 3, 4]
 N = 160

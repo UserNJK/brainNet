@@ -35,8 +35,8 @@ import os, sys, json, time
 import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, os.path.abspath(os.path.join(HERE, '..', 'src')))
-import pattern_battery as pb                                    # noqa: E402
+sys.path.insert(0, os.path.abspath(os.path.join(HERE, '..', 'experiments')))   # agents.py
+from bioneuron import pattern_battery as pb                     # noqa: E402
 from agents import REGISTRY, preflight                         # noqa: E402
 
 OUT = os.path.join(HERE, 'rowcount_baselines.json')

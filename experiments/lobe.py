@@ -69,12 +69,8 @@ import copy
 import numpy as np
 import torch
 
-try:
-    from .core import BrainNet, NeuronParams
-    from .pattern_battery import rng_isolated
-except ImportError:                                  # flat / script use
-    from core import BrainNet, NeuronParams
-    from pattern_battery import rng_isolated
+from bioneuron.core import BrainNet, NeuronParams
+from bioneuron.pattern_battery import rng_isolated
 
 
 CODES = ('dense', 'kwta')

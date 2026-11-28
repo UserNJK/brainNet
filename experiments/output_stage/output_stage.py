@@ -25,8 +25,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 READOUT = os.path.normpath(os.path.join(HERE, '..', 'readout'))
 if READOUT not in sys.path:
     sys.path.insert(0, READOUT)
-import readout as ro  # noqa: E402  (also puts src/ on sys.path)
-import pattern_battery as pb  # noqa: E402
+import readout as ro  # noqa: E402
+from bioneuron import pattern_battery as pb  # noqa: E402
 
 CONDITIONS = ('O1', 'O2', 'O3', 'O5')
 N_TRIALS = 6000

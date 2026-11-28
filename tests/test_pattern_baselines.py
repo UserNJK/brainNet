@@ -7,10 +7,9 @@ Run directly (`python tests/test_pattern_baselines.py`) or with pytest. Pure
 numpy apart from importing the battery: no network is simulated.
 """
 import os, sys, dataclasses, itertools
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src'))
 
 import numpy as np
-import pattern_battery as pb
+from bioneuron import pattern_battery as pb
 from agents import REGISTRY, AgentSpec, calibrate, preflight, validate
 
 

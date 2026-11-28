@@ -4,7 +4,6 @@ Tests for src/lobe_gpu.py — the batched lobe engine must reproduce Lobe.
 Run directly (`python tests/test_lobe_gpu.py`) or with pytest.
 """
 import os, sys, dataclasses
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src'))
 
 import numpy as np
 import torch

@@ -15,11 +15,9 @@ matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-SRC = os.path.abspath(os.path.join(HERE, '..', 'src'))
 FIGS = os.path.join(HERE, 'pattern_figs')
-sys.path.insert(0, SRC)
 os.makedirs(FIGS, exist_ok=True)
-import pattern_battery as pb          # noqa: E402
+from bioneuron import pattern_battery as pb          # noqa: E402
 
 BLUE, AMBER, GREEN = '#0072B2', '#E69F00', '#009E73'
 INK, MUTED, GRID = '#1a1a2e', '#555555', '#d8d8d8'

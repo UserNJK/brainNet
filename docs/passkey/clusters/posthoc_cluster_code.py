@@ -16,7 +16,7 @@ import numpy as np
 import torch
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, os.path.join(HERE, '..', '..', '..', 'src'))
+sys.path.insert(0, os.path.join(HERE, '..', '..', '..', 'experiments'))   # run_passkey.py, lobe.py
 from run_passkey import load_gpt2, make_text, token_states, ridge_probe, input_vectors   # noqa: E402
 from lobe import LobeConfig, cluster_partition                                         # noqa: E402
 

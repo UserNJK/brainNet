@@ -21,8 +21,7 @@ Anatomy of a trial:
 Requires a BrainNet built with `enable_reward_learning=True` for the feedback to
 actually change weights.
 
-    from core import BrainNet, NeuronParams
-    from closed_loop import ClosedLoop
+    from bioneuron import BrainNet, NeuronParams, ClosedLoop
 
     p = NeuronParams(enable_reward_learning=True, noise_std=2.0, noise_sqrt_dt=True)
     brain = BrainNet(N=200, params=p)
@@ -195,10 +194,7 @@ def demo_discrimination(n_trials: int = 300, N: int = 160, seed: int = 0,
     + weight saturation). Track the per-batch curve, not just early/late. To
     stabilize, add homeostasis (`enable_homeostasis=True`) — see RESULTS.md.
     """
-    try:
-        from .core import BrainNet, NeuronParams
-    except ImportError:
-        from core import BrainNet, NeuronParams
+    from .core import BrainNet, NeuronParams
     device = device or torch.device('cuda' if torch.cuda.is_available() else 'cpu')
     p = NeuronParams(enable_reward_learning=True, noise_std=1.5, noise_sqrt_dt=True,
                      seek_interval=10**9, prune_interval=10**9,
@@ -248,10 +244,7 @@ def demo_conditioning(n_trials: int = 150, N: int = 120, seed: int = 0,
     Returns (early_rate, late_rate, log) where rate = fraction of trials the
     network produced the rewarded response.
     """
-    try:
-        from .core import BrainNet, NeuronParams
-    except ImportError:
-        from core import BrainNet, NeuronParams
+    from .core import BrainNet, NeuronParams
     device = device or torch.device('cuda' if torch.cuda.is_available() else 'cpu')
     p = NeuronParams(enable_reward_learning=True, noise_std=2.0, noise_sqrt_dt=True,
                      seek_interval=10**9, prune_interval=10**9,

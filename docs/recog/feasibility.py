@@ -61,9 +61,6 @@ from __future__ import annotations
 import os, sys, json, time, argparse
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-SRC = os.path.abspath(os.path.join(HERE, '..', '..', 'src'))
-if SRC not in sys.path:
-    sys.path.insert(0, SRC)
 
 import numpy as np
 
@@ -93,7 +90,7 @@ def collect(task: str, arch: str, inp: dict, n_per: int = 50, N: int = 200,
     """
     import torch
     torch.set_num_threads(1)
-    import pattern_battery as pb
+    from bioneuron import pattern_battery as pb
     net = dict(ARCH[arch]); net.update(inp); net.update(extra_net or {})
     td = pb.task_def(task, posinv_net=net)
     brain, L = pb.build_pattern_net(

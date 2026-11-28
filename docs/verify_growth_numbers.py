@@ -229,10 +229,9 @@ assert v1_coll == [1, 7] and sum(collapsed(H1[s]['syn_trace']) for s in SEEDS) =
 # The wiring is rebuilt with the same constructor the study used; the rebuilt counts
 # must equal the stored ones, which guards against the constructor having drifted.
 import sys
-sys.path.insert(0, os.path.join(HERE, '..', 'src'))
 import torch                                   # noqa: E402
 torch.set_num_threads(1)
-import pattern_battery as pb                   # noqa: E402
+from bioneuron import pattern_battery as pb    # noqa: E402
 
 _KW = dict(N=150, n_pixels=9, n_classes=3, group_size=20, plastic=True, neuromod_lr=0.005,
            tau_elig=300.0, w_pix_out=0.8, p_pix_out=1.0)

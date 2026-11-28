@@ -66,10 +66,7 @@ import itertools
 import numpy as np
 import torch
 
-try:
-    from . import pattern_battery as pb
-except ImportError:                                  # flat / script use
-    import pattern_battery as pb
+from bioneuron import pattern_battery as pb
 
 
 Pattern = Tuple[int, ...]                    # active pixel indices, row-major

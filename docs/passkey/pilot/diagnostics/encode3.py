@@ -2,7 +2,8 @@
 lobe's spikes during the key, and in a READ right after it? usage: encode3.py CONFIG"""
 import os, sys, time, dataclasses, contextlib, io
 import numpy as np, torch
-sys.path.insert(0, r'D:\Projects\itsAlive\ohToBeAlive\src')
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                                '..', '..', '..', '..', 'experiments'))   # run_passkey.py, lobe.py
 torch.set_num_threads(1)
 with contextlib.redirect_stdout(io.StringIO()):
     import run_passkey as rp

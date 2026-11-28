@@ -3,13 +3,14 @@ spike counts during the key presentation, (b) from a READ right after it (distan
 usage: encode2.py bias gain write_steps read_steps tag"""
 import os, sys, time, contextlib, io
 import numpy as np, torch
-sys.path.insert(0, r'D:\Projects\itsAlive\ohToBeAlive\src')
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                                '..', '..', '..', '..', 'experiments'))   # run_passkey.py, lobe.py
 torch.set_num_threads(1)
 with contextlib.redirect_stdout(io.StringIO()):
     import run_passkey as rp
     from lobe import Lobe, LobeConfig, VARIANTS
 bias, gain, ws, rs, tag = float(sys.argv[1]), float(sys.argv[2]), int(sys.argv[3]), int(sys.argv[4]), sys.argv[5]
-OUT = r'D:\Projects\itsAlive\ohToBeAlive\docs\passkey\pilot'
+OUT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
 D = dict(np.load(os.path.join(OUT, 'episodes.npz')))
 y = D['keys']; sp = {k: D[f'split_{k}'] for k in ('train', 'val', 'test')}
 tr, va, te = sp['train'][:120], sp['val'][:40], sp['test'][:80]

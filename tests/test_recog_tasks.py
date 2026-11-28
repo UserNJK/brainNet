@@ -21,10 +21,9 @@ and that the four pre-existing tasks' task_def output is unchanged.
 """
 import os, sys, hashlib, json, itertools, types
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, os.path.join(HERE, '..', 'src'))
 
 import numpy as np
-import pattern_battery as pb
+from bioneuron import pattern_battery as pb
 from agents import AgentSpec, preflight, validate
 
 NEW = ('hv4', 'adjpair3', 'adjpair4')

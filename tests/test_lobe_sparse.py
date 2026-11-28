@@ -11,7 +11,6 @@ environment variable REQUIRE_GPU=1) makes a skipped test a failure, which is how
 run should call this file.
 """
 import os, sys, io, json, tempfile, contextlib, dataclasses
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src'))
 
 import numpy as np
 import torch

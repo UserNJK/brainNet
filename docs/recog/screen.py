@@ -37,8 +37,8 @@ from __future__ import annotations
 import os, sys, json, time, argparse
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-SRC = os.path.abspath(os.path.join(HERE, '..', '..', 'src'))
-for p_ in (SRC, HERE):
+EXP = os.path.abspath(os.path.join(HERE, '..', '..', 'experiments'))   # agents.py
+for p_ in (EXP, HERE):
     if p_ not in sys.path:
         sys.path.insert(0, p_)
 
@@ -71,7 +71,7 @@ def configs():
 # ── task-level criteria ──────────────────────────────────────────
 def spec_from_taskdef(task):
     """An AgentSpec equivalent of task_def(task), for agents.preflight/calibrate."""
-    import pattern_battery as pb
+    from bioneuron import pattern_battery as pb
     from agents import AgentSpec
     td = pb.task_def(task)
     side = int(round(np.sqrt(td.n_pixels)))
@@ -86,7 +86,7 @@ def spec_from_taskdef(task):
 
 
 def task_criteria(task):
-    import pattern_battery as pb
+    from bioneuron import pattern_battery as pb
     from agents import preflight, calibrate
     td = pb.task_def(task)
     ex = td.exemplars

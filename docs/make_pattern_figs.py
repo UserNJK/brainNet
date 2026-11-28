@@ -16,12 +16,10 @@ matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-SRC = os.path.abspath(os.path.join(HERE, '..', 'src'))
 FIGS = os.path.join(HERE, 'pattern_figs')
-sys.path.insert(0, SRC)
 os.makedirs(FIGS, exist_ok=True)
 
-import pattern_battery as pb          # noqa: E402  (needs SRC on the path)
+from bioneuron import pattern_battery as pb          # noqa: E402
 
 # Okabe-Ito, as used across this repo; validated for categorical use
 # (lightness band, chroma floor, CVD separation, normal-vision floor all pass;

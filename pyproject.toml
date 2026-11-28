@@ -45,9 +45,13 @@ transformer = ["transformers>=4.40", "matplotlib>=3.5"]
 [project.scripts]
 bioneuron = "bioneuron.cli:main"
 
-# NOTE: the importable package name is `bioneuron`, but the source still lives in
-# src/ (the original layout). This mapping installs src/ as the `bioneuron`
-# package. If `bioneuron` is taken on PyPI, change `name` above and the keys here.
-[tool.setuptools]
-packages = ["bioneuron"]
-package-dir = { "bioneuron" = "src" }
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+bioneuron = ["py.typed"]
+
+[tool.pytest.ini_options]
+# The study code (agents.py, lobe.py, run_*.py) lives in experiments/, outside the
+# package; tests that cover it import it from there. bioneuron comes from the install.
+pythonpath = ["experiments"]

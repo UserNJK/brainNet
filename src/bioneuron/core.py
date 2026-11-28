@@ -1289,10 +1289,7 @@ class BrainNet:
 
         # Core components — dense or sparse connectivity backend
         if self.params.sparse_synapses:
-            try:
-                from .sparse_synapses import SparseSynapses   # installed package
-            except ImportError:
-                from sparse_synapses import SparseSynapses    # flat / script use
+            from .sparse_synapses import SparseSynapses
             Synapses = SparseSynapses
         else:
             Synapses = SynapseMatrix

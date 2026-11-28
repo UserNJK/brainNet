@@ -24,10 +24,10 @@ Memories compared (all receive the same written vectors):
 plus GPT-2 itself with the whole text when it fits in 1024 tokens (CEILING) and
 with only its last 1024 tokens when it does not (WINDOW), measured in `prepare`.
 
-    python src/run_passkey.py prepare  --out docs/passkey/pilot
-    python src/run_passkey.py simulate --out docs/passkey/pilot --workers 4
-    python src/run_passkey.py train    --out docs/passkey/pilot
-    python src/run_passkey.py report   --out docs/passkey/pilot
+    python experiments/run_passkey.py prepare  --out docs/passkey/pilot
+    python experiments/run_passkey.py simulate --out docs/passkey/pilot --workers 4
+    python experiments/run_passkey.py train    --out docs/passkey/pilot
+    python experiments/run_passkey.py report   --out docs/passkey/pilot
 
 Two measurements per memory and distance (number of distractor chunks between
 the key chunk and the question): a ridge PROBE of the key from the read
@@ -40,8 +40,6 @@ import numpy as np
 import torch
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-if HERE not in sys.path:
-    sys.path.insert(0, HERE)
 from lobe import (Lobe, LobeConfig, VARIANTS, calibrate_scale, write_rate_hz, bisect_scale,  # noqa: E402
                   bisect_scale_scan, cluster_partition)
 from run_pattern_study import provenance, _atomic_json                         # noqa: E402

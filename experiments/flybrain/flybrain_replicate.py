@@ -48,15 +48,8 @@ import torch
 
 HERE = Path(__file__).resolve().parent
 DATA = HERE / "data"
-ROOT = HERE.parent.parent                    # ohToBeAlive/
-sys.path.insert(0, str(ROOT))
 
-# bioneuron's package dir is src/ (installed as `bioneuron`); fall back to src/
-try:
-    from bioneuron.sparse_synapses import SparseSynapses
-except ImportError:  # pragma: no cover
-    sys.path.insert(0, str(ROOT / "src"))
-    from sparse_synapses import SparseSynapses  # type: ignore
+from bioneuron.sparse_synapses import SparseSynapses
 
 # ── Shiu et al. default parameters (model.py, default_params) ─────────────
 P = dict(

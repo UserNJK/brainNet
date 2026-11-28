@@ -41,14 +41,14 @@ curve.
 """
 import os, sys, io, json, time, argparse, contextlib, dataclasses
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, os.path.join(HERE, '..', '..', '..', 'src'))
+sys.path.insert(0, os.path.join(HERE, '..', '..', '..', 'experiments'))   # lobe.py
 
 import numpy as np
 import torch
 
 torch.set_num_threads(1)
 from lobe import LobeConfig, build_lobe          # noqa: E402
-from core import BrainNet                        # noqa: E402
+from bioneuron.core import BrainNet              # noqa: E402
 
 TARGETS_HZ = (20, 50, 100, 150, 200)
 

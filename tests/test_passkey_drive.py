@@ -6,7 +6,6 @@ numpy (a stub tokenizer stands in for GPT-2's): no GPU, no model download.
 Run directly (`python tests/test_passkey_drive.py`) or with pytest.
 """
 import os, sys, re
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src'))
 
 import numpy as np
 from run_passkey import (novelty_gate, build_drive, parse_fixed_scale, make_text,

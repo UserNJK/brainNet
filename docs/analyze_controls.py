@@ -170,9 +170,7 @@ def main():
 
     # context the tests do not provide, computed for whichever task this is
     meta = D['meta']
-    import sys as _sys
-    _sys.path.insert(0, os.path.abspath(os.path.join(HERE, '..', 'src')))
-    import pattern_battery as pb
+    from bioneuron import pattern_battery as pb
     td = pb.task_def(meta['task'].split('/')[0])
     router = pb.routing_baseline(td.exemplars, td.noise_levels, n=4000)
     r_clean = router.get('0.00', float('nan'))

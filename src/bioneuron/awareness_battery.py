@@ -33,7 +33,7 @@ device='cuda'. A small CPU demo (N≈400) runs in this file's __main__.
 from __future__ import annotations
 import numpy as np
 import torch
-from core import BrainNet, NeuronParams
+from .core import BrainNet, NeuronParams
 
 
 # ═════════════════════════════════════════════════════════════════
@@ -380,7 +380,7 @@ def _print_report(rows: dict):
 if __name__ == '__main__':
     import sys
     # Quick CPU-friendly demo by default; pass an integer N for a larger run.
-    #   python awareness_battery.py            # N=400 demo
-    #   python awareness_battery.py 2000        # RTX 3070-sized run (use CUDA)
+    #   python -m bioneuron.awareness_battery        # N=400 demo
+    #   python -m bioneuron.awareness_battery 2000   # RTX 3070-sized run (use CUDA)
     N = int(sys.argv[1]) if len(sys.argv) > 1 else 400
     run_battery(N=N)
