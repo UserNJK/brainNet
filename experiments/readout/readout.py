@@ -18,6 +18,16 @@ import torch
 HERE = os.path.dirname(os.path.abspath(__file__))
 from bioneuron import pattern_battery as pb  # noqa: E402
 
+# Networks saved with torch.save before the library moved to src/bioneuron/
+# (output_stage/nets/*.pt, loaded by every later study in this chain) record
+# their classes under the old flat module names `core` and `pattern_battery`.
+# Point those names at the package modules so the stored files still unpickle.
+# Name resolution only: the classes are the same objects either way.
+import importlib  # noqa: E402
+for _flat in ('core', 'closed_loop', 'sparse_synapses', 'neurochemistry', 'cortex',
+              'pattern_battery'):
+    sys.modules.setdefault(_flat, importlib.import_module(f'bioneuron.{_flat}'))
+
 # ─────────────────────────── tasks ───────────────────────────
 
 TASKS = ('T0', 'T1', 'T2')
