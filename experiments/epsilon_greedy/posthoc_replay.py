@@ -4,9 +4,10 @@ stream and exploration draws; no blocks, which draw nothing and leave the networ
 and records, per training trial:
 
   counts[g]   decode-window spike counts per motor group (what the WTA reads)
-  elig[g]     summed eligibility on R->M synapses onto group g, at the moment the action
+  elig_E/I[g] summed eligibility on R->M synapses onto group g from excitatory / inhibitory
+              reservoir neurons (W stores magnitudes, so I potentiation adds inhibition), at the moment the action
               is chosen (before that trial's dopamine)
-  dW[g]       summed change of R->M weights onto group g over the window in which that
+  dW_E/I[g]   summed change of those R->M weights onto group g (E / I presynaptic) over the window in which that
               trial's gate holds (from its decision to the next decision)
 
 The replay is checked against the saved main-run train_log (deterministic winners and
@@ -40,12 +41,14 @@ class ReplayLoop(eg.EpsLoop):
             S = self.brain.synapses
             W = S.W
             if self._Wprev is not None:
-                d = (W - self._Wprev)[self._rows]
-                R['dW'].append([float(d[:, g].sum()) for g in self._gcols])
+                d = W - self._Wprev
+                for key, rows in (('dW_E', self._rowsE), ('dW_I', self._rowsI)):
+                    dr = d[rows]
+                    R[key].append([float(dr[:, g].sum()) for g in self._gcols])
             self._Wprev = W.clone()
-            E = S.elig[self._rows] if getattr(S, 'elig', None) is not None else None
-            R['elig'].append([0.0 if E is None else float((E[:, g] * self._rmr[:, g]).sum())
-                              for g in self._gcols])
+            for key, rows, m in (('elig_E', self._rowsE, self._rmE), ('elig_I', self._rowsI, self._rmI)):
+                Er = S.elig[rows]
+                R[key].append([float((Er[:, g] * m[:, g]).sum()) for g in self._gcols])
             R['counts'].append([float(x) for x in counts])
         return choice, counts
 
@@ -61,15 +64,20 @@ def job(seed, cond, n_trials):
     loop.__class__ = ReplayLoop
     L = loop.layout
     rows = torch.zeros(loop.brain.N, dtype=torch.bool); rows[L.reservoir] = True
-    loop._rows = rows
-    loop._rmr = loop._rm[rows].float()
+    inh = loop.brain.population.is_inhibitory.to('cpu').bool()
+    loop._rowsE, loop._rowsI = rows & ~inh, rows & inh
+    loop._rmE = loop._rm[loop._rowsE].float()
+    loop._rmI = loop._rm[loop._rowsI].float()
     loop._gcols = [torch.tensor(g) for g in L.groups]
     loop._Wprev = None
-    loop.rec = dict(counts=[], elig=[], dW=[])
+    loop.rec = dict(counts=[], elig_E=[], elig_I=[], dW_E=[], dW_I=[])
     loop.log = eg.new_log()
     ge.train_explore(loop, 'T2', seed, n_trials, None, reward_targets=rts)
     rec = loop.rec
-    rec['dW'].append([float(x) for x in [0.0] * len(L.groups)])  # last window not closed
+    for k in ('dW_E', 'dW_I'):
+        rec[k].append([0.0] * len(L.groups))                     # last window not closed
+    sign = dict(n_res_exc=int(loop._rowsE.sum()), n_res_inh=int(loop._rowsI.sum()),
+                n_RM_exc=int(loop._rmE.sum()), n_RM_inh=int(loop._rmI.sum()))
     main = json.load(open(egrun.out_path(cond, seed)))
     tl = main['train_log']
     same = (loop.log['det'] == tl['det'][:n_trials] and loop.log['act'] == tl['act'][:n_trials])
@@ -77,7 +85,8 @@ def job(seed, cond, n_trials):
                det=loop.log['det'], act=loop.log['act'], target=loop.log['target'],
                explore=[int(x) for x in loop.log['explore']],
                reward_target=None if rts is None else rts.tolist(),
-               counts=rec['counts'], elig=rec['elig'], dW=rec['dW'], seconds=time.time() - t)
+               sign=sign, counts=rec['counts'], elig_E=rec['elig_E'], elig_I=rec['elig_I'],
+               dW_E=rec['dW_E'], dW_I=rec['dW_I'], seconds=time.time() - t)
     os.makedirs(OUT, exist_ok=True)
     with open(os.path.join(OUT, f'replay_{cond}_s{seed}.json'), 'w') as f:
         json.dump(out, f)

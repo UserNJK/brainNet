@@ -21,3 +21,11 @@
   slowdown, not growth inside a run. Spikes per trial differ (G5 s0 333, G6 s0 282) with equal
   cost. `ThoughtDetector.detect` takes about 88 s of about 2640 s of trial time. Subnormal floats:
   0–5 in total at any checkpoint.
+- **Batch 2 done 04:45** (G5 s3–5, E1 s3–4, G6 s2–4). Training took 3313–3339 s in every run,
+  with G6 no slower than G5 or E1 in the same batch. Batch 2 ran about 80 s faster than batch 1,
+  so worker reuse (each worker's 2nd job) does not slow jobs down.
+- **Batch 3 done; main run ended 05:41:20**, rc = 0, wall time 10 267 s. All 24 runs: masking
+  passes, every start equals O_start, 0 silent trials. `fit.py` and `make_figs.py` were run.
+- **Post hoc replay of the 8 G5 seeds,** for the dead-group mechanism. It was first launched at
+  05:41. I stopped it after about 6 min because it summed ΔW over E and I presynaptic neurons
+  together, and relaunched it at 05:47 with E and I recorded separately.
