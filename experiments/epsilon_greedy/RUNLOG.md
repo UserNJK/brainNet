@@ -29,3 +29,6 @@
 - **Post hoc replay of the 8 G5 seeds,** for the dead-group mechanism. It was first launched at
   05:41. I stopped it after about 6 min because it summed ΔW over E and I presynaptic neurons
   together, and relaunched it at 05:47 with E and I recorded separately.
+- **Replay done 06:30.** All 8 seeds match the main runs on every trial (deterministic winners
+  and actions). `posthoc_analysis.py` was run → `posthoc/analysis.json`. `summary.md` was
+  written.
