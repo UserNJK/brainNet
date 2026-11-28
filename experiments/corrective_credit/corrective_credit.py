@@ -61,6 +61,10 @@ class CorrectLoop(ge.ExploreLoop):
     err_steps, window_steps, tail_steps = ERR_STEPS, WINDOW, TAIL
     tail_mode = 'plain'       # 'plain' (registered) or 'silence': all motor groups -24 in the
                               # trailing steps of a window trial (carry-over measurement)
+    recover_steps = 0         # extra plain steps after the tail, on window trials only
+    rival_mode = 'silence'    # how the window keeps the other groups quiet: 'silence'
+                              # (registered: -self.silence), 'wta' (present()'s WTA inhibition,
+                              # from step wta_delay of the window) or 'none'
     _W_open = None            # logging: W at the end of the previous trial's settle
     _pending = None           # logging: the previous trial's drive record, phase 'next' open
 
@@ -78,7 +82,7 @@ class CorrectLoop(ge.ExploreLoop):
             sl = slice(o0 + j * gs, o0 + (j + 1) * gs)
             if self.mode == 'drive' and j == target:
                 I[sl] += self.drive
-            else:
+            elif self.mode == 'sham' or self.rival_mode == 'silence':
                 I[sl] -= self.silence
         return I
 
@@ -149,10 +153,19 @@ class CorrectLoop(ge.ExploreLoop):
             if L is not None:
                 e0 = self.elig_onto(rt)
             I = self.window_input(mask, rt)
-            for _ in range(self.window_steps):
-                sp = self.brain.step(I, dt=self.dt)[0]
+            wta = self.rival_mode == 'wta' and self.mode == 'drive'
+            act = np.zeros(n)
+            for k in range(self.window_steps):
+                Ik = I
+                if wta and k >= self.wta_delay:               # present()'s WTA inhibition
+                    Ik = I.clone()
+                    Ik[o0:o1] -= torch.from_numpy(np.repeat(
+                        self.wta_strength * (act.sum() - act), gs).astype(np.float32)).to(self._dev)
+                sp = self.brain.step(Ik, dt=self.dt)[0]
+                ga = sp[o0:o1].detach().to('cpu').numpy().reshape(n, gs).sum(1)
+                act = 0.8 * act + 0.2 * ga
                 if L is not None:
-                    wspk += sp[o0:o1].detach().to('cpu').numpy().reshape(n, gs).sum(1)
+                    wspk += ga
                     rspk += float(sp[self._resv].sum())
             if L is not None:
                 e1 = self.elig_onto(rt)
@@ -168,6 +181,9 @@ class CorrectLoop(ge.ExploreLoop):
                 self.brain.step(It, dt=self.dt)
         else:
             for _ in range(self.tail_steps):
+                self.brain.step(dt=self.dt)
+        if window:
+            for _ in range(self.recover_steps):              # d. recovery (window trials)
                 self.brain.step(dt=self.dt)
 
         if L is not None:

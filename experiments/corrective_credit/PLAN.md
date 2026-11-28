@@ -194,3 +194,61 @@ Commit as I go, on the local branch `corrective-credit`. No push.
    information is removed.
 9. **No pre-measurement** (§2). Check 6 reports the carry-over instead.
 10. **Everything else as G1:** 6000 trials, blocks every 200, seeds 0–7, T2 only.
+
+## Amendment 1 (PROPOSED 2026-11-29, awaiting your OK; nothing has trained)
+
+**What check 6 found.** On the trial-0 networks, after the registered window, the next trial's
+decision went to the previous target in 226 of 226 paired cases. After G1's plain settle it
+went there 28.8% of the time. A run as registered would have spent C1's training decisions
+after every error on the previous trial's answer, not on the stimulus.
+
+**Why.** The neuron model has no floor on hyperpolarization. The −24 "silencing" current
+drives a motor neuron's membrane to about −446 mV. With τ_m = 20 ms it takes about 240 steps
+(120 ms) to return to rest, and the next presentation begins 30 steps after the window ends.
+The rivals are still crippled, so the previous target wins.
+- The chosen-fires run had the same effect, smaller, with 60 plain steps after its window.
+  After a G7 window the next decision went to the driven group 42.9% of the time, against
+  21.1% after a G8 sham window. A caveat is now in `chosen_fires/summary.md`.
+
+**Measured fixes** (`carryover_variants.py` → `carryover_variants.json`; read-only, trial-0
+networks, 8 seeds, 226 paired error trials). "Bias" is P(next decision = previous target)
+minus the same for a plain settle with the same number of steps.
+
+| window | target spikes | rival spikes | bias | early motor spikes next trial (plain) |
+|---|---|---|---|---|
+| registered: rivals −24, 30 / 60 / 30 | about 90 | 0 | **+0.712** | 18.5 (58.5) |
+| rivals −8 | 89.1 | 0.0 | −0.212 | 26.0 (58.5) |
+| rivals −2 | 88.6 | 33.3 | −0.088 | 54.0 (58.5) |
+| present()'s WTA inhibition | 79.0 | 66.2 | −0.093 | 54.0 (58.5) |
+| no suppression | 86.9 | 109.6 | −0.053 | 50.4 (58.5) |
+| rivals −8, + 120 rest steps | 89.1 | 0.0 | −0.146 | 56.8 (59.0) |
+| **rivals −8, + 240 rest steps** | **89.1** | **0.0** | **−0.071** | **58.9 (59.6)** |
+| sham of that (all −8), + 240 rest steps | 0.0 | 0.0 | −0.013 | 59.5 (59.6) |
+
+- Gentler suppression removes the hyperpolarization trap. But a group that has just fired
+  about 90 spikes is then adapted (τ_w = 120 ms), so it is *less* likely to win the next trial.
+  Rest steps let both effects fade.
+- −8 is the gentlest current that keeps the rivals at 0 spikes. Rival firing would add the
+  rivals' feedback into the reservoir to the target's eligibility.
+
+**Proposed changes:**
+1. **The rivals get −8, not −24, in C1 and C3.** In C2 all three groups get −8.
+2. **240 plain rest steps after the 30 trailing steps, on error trials only.**
+   - The target's gate and the decaying teacher dopamine hold through them, as every gate
+     holds until the next decision.
+   - Error trials become 480 steps; correct trials stay G1's 240.
+3. **Consequences:**
+   - The torch noise stream no longer stays aligned with G1 after the first error. It could not
+     matter much: the first window already makes C1's weights differ from G1's.
+   - Runtime grows with the error rate. My estimate is about 4–4½ h instead of 2 h 50 min.
+   - A small residual bias remains in C1: on the trial-0 networks the target wins the next
+     trial 21.7% of the time, against 28.8%. It is logged and reported as the carry-over
+     quantity `CRITERIA.md` already lists.
+4. **Nothing else changes:** the conditions, the drive +2, the 30 / 60 / 30 split, the teacher
+   dopamine, the verdicts, thresholds and references.
+5. **Edits to `CRITERIA.md`** (the conditions paragraph only):
+   - "−24.0" → "−8.0" for the window;
+   - the 240 rest steps added to C1's description;
+   - an "Amended 2026-11-29 before any training run" note.
+
+   The pre-run checks are updated to these values and rerun before the main run.
