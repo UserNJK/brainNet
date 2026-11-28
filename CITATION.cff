@@ -1,0 +1,27 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it using the metadata below."
+type: software
+title: "bioneuron: a biologically accurate spiking neural network library"
+abstract: >-
+  Spiking neural network simulator with conductance-based neurons, STDP,
+  inhibitory STDP, short-term plasticity, homeostatic scaling, three-factor
+  (dopamine/cortisol) reward learning, activity-dependent synapse growth and an
+  extensible neurochemical system, built on PyTorch.
+authors:
+  - given-names: Jugal Kishore
+    family-names: Nagulapalli
+    orcid: "https://orcid.org/0009-0007-0585-0038"
+version: 1.8.0
+doi: 10.5281/zenodo.24447646
+identifiers:
+  - type: doi
+    value: 10.5281/zenodo.24447646
+license: MIT
+repository-code: "https://github.com/UserNJK/brainNet"
+url: "https://github.com/UserNJK/brainNet"
+keywords:
+  - spiking neural network
+  - STDP
+  - computational neuroscience
+  - synaptic plasticity
+  - reinforcement learning

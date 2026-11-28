@@ -2,6 +2,70 @@
 
 A from-scratch implementation of a cortical spiking neural network where each neuron operates on real biophysical principles — no backpropagation, no gradient descent. Learning is driven entirely by **Spike-Timing Dependent Plasticity (STDP)**, and connectivity is self-organized through **activity-dependent axon growth**.
 
+## Install
+
+```bash
+pip install bioneuron
+```
+
+Python 3.10 or newer. PyTorch is a required dependency, and `pip` installs its default build.
+**For GPU support, install the PyTorch build that matches your CUDA version first**, using the
+selector at [pytorch.org](https://pytorch.org/get-started/locally/), and then `pip install bioneuron`;
+pip keeps the torch you already have. On a CPU-only machine the smaller CPU wheel is enough:
+
+```bash
+pip install torch --index-url https://download.pytorch.org/whl/cpu
+pip install bioneuron
+```
+
+## Quick start
+
+A 150-neuron network learns the row-count task with the three-factor rule (STDP lays down an
+eligibility trace, dopamine reward turns it into weight change) and is then scored on exemplars
+it never trained on:
+
+```python
+import torch
+from bioneuron import pattern_battery as pb
+
+torch.set_num_threads(1)   # small networks run fastest on one thread
+r = pb.run_session("LEARN", task="rowcount", N=150, n_trials=300, neuromod_lr=0.005,
+                   n_test_blocks=2, seed=0, device=torch.device("cpu"), verbose=False)
+print(f"held-out accuracy {r['final_test']['0.00']:.2f}  (chance {r['chance']:.2f})")
+```
+
+It prints `held-out accuracy 0.50  (chance 0.33)`: three classes, scored on 18 exemplars kept
+out of training. This takes a few minutes on one CPU core (about 6 minutes on a fully loaded
+8-core machine). Training longer helps up to a point: in the paper, 600 trials reach 0.73 held-out
+accuracy averaged over eight seeds, and a 6000-trial run plateaus near 0.68.
+
+## Reproducing the paper
+
+The code that produced the tables and figures of the papers built on this library (the
+pattern-recognition paper, the spiking memory-lobe paper and the original BrainNet report, all
+in [`docs/`](https://github.com/UserNJK/brainNet/tree/main/docs)) is not part of the package. It lives in
+[`experiments/`](https://github.com/UserNJK/brainNet/tree/main/experiments) and runs against the installed
+package; [`experiments/README.md`](https://github.com/UserNJK/brainNet/blob/main/experiments/README.md) gives one command per table and
+figure, and [`experiments/requirements-paper.txt`](https://github.com/UserNJK/brainNet/blob/main/experiments/requirements-paper.txt) pins
+the versions used for the paper runs. Results and figures are in
+[`docs/`](https://github.com/UserNJK/brainNet/tree/main/docs).
+
+## Citation
+
+If you use bioneuron, please cite it via its DOI,
+[10.5281/zenodo.24447646](https://doi.org/10.5281/zenodo.24447646). The citation metadata are in
+[`CITATION.cff`](https://github.com/UserNJK/brainNet/blob/main/CITATION.cff) (GitHub's "Cite this repository" button reads it):
+
+```bibtex
+@software{nagulapalli_bioneuron,
+  author  = {Nagulapalli, Jugal Kishore},
+  title   = {bioneuron: a biologically accurate spiking neural network library},
+  version = {1.8.0},
+  doi     = {10.5281/zenodo.24447646},
+  url     = {https://doi.org/10.5281/zenodo.24447646}
+}
+```
+
 ---
 
 ## Core Architecture
@@ -55,13 +119,13 @@ Globally-broadcast chemical signals that retune the network:
 | `norepinephrine` | Shifts firing threshold and noise amplitude (arousal) |
 | `cortisol` | Stress hormone — depresses eligible synapses, impairs plasticity |
 
-For richer experiments, [`neurochemistry.py`](src/neurochemistry.py) provides a full, extensible chemical system (see *Library Modules* below) that drops into `BrainNet` in place of the four-scalar default.
+For richer experiments, [`neurochemistry.py`](https://github.com/UserNJK/brainNet/blob/main/src/bioneuron/neurochemistry.py) provides a full, extensible chemical system (see *Library Modules* below) that drops into `BrainNet` in place of the four-scalar default.
 
 ---
 
 ## System Architecture — how it all wires together
 
-The mechanisms above are not a loose toolbox; they are assembled by a single **composition root**, `BrainNet` ([`core.py`](src/core.py)). `BrainNet.__init__` instantiates one of every subsystem as an attribute, and `BrainNet.step()` drives them in a fixed order each timestep. Every subsystem is reachable only *through* `BrainNet` — it is the hub the rest of the library (the closed-loop harness, the cortex builder, the awareness battery) routes through.
+The mechanisms above are not a loose toolbox; they are assembled by a single **composition root**, `BrainNet` ([`core.py`](https://github.com/UserNJK/brainNet/blob/main/src/bioneuron/core.py)). `BrainNet.__init__` instantiates one of every subsystem as an attribute, and `BrainNet.step()` drives them in a fixed order each timestep. Every subsystem is reachable only *through* `BrainNet` — it is the hub the rest of the library (the closed-loop harness, the cortex builder, the awareness battery) routes through.
 
 ```
             I_ext ──▶  ┌─────────────────────────┐  ──▶  (spikes, state)
@@ -85,8 +149,8 @@ The mechanisms above are not a loose toolbox; they are assembled by a single **c
 
 | Axis | Default | Alternative | Selected by | Verified equivalent |
 |---|---|---|---|---|
-| **Connectivity backend** (`self.synapses`) | `SynapseMatrix` — dense `[N,N]` | `SparseSynapses` — edge-list, O(E) | `params.sparse_synapses` | [RESULTS §3](docs/RESULTS.md) — identical spike trains, 0.0 STDP diff |
-| **Neuromodulation** (`self.modulator`) | `NeuromodulatorState` — 5 scalars | `Neurochemistry` — kinetic chemical system | `neurochem=` constructor arg | [RESULTS §5](docs/RESULTS.md) — axis read/write compatible drop-in |
+| **Connectivity backend** (`self.synapses`) | `SynapseMatrix` — dense `[N,N]` | `SparseSynapses` — edge-list, O(E) | `params.sparse_synapses` | [RESULTS §3](https://github.com/UserNJK/brainNet/blob/main/docs/RESULTS.md) — identical spike trains, 0.0 STDP diff |
+| **Neuromodulation** (`self.modulator`) | `NeuromodulatorState` — 5 scalars | `Neurochemistry` — kinetic chemical system | `neurochem=` constructor arg | [RESULTS §5](https://github.com/UserNJK/brainNet/blob/main/docs/RESULTS.md) — axis read/write compatible drop-in |
 
 Both alternatives expose the *same interface* as the default (`SparseSynapses`/`SynapseMatrix` share `apply_stdp` / `apply_istdp` / `apply_neuromodulation` / `add_synapses_bulk`; `Neurochemistry` exposes the same control axes as `NeuromodulatorState`), so `step()` calls them without knowing which is in place. That is exactly why `test_sparse_matches_dense()` is the most load-bearing regression test in the suite — it pins the equivalence the architecture relies on.
 
@@ -126,19 +190,22 @@ The package is split so heavy users can compose and extend pieces independently:
 
 | Module | Purpose |
 |---|---|
-| [`core.py`](src/core.py) | LIF neurons, synapses, STDP, growth cone, assemblies, oscillation/criticality analyzers, `BrainNet` orchestration |
-| [`sparse_synapses.py`](src/sparse_synapses.py) | Edge-list connectivity backend for scaling past the dense `[N,N]` ceiling (`sparse_synapses=True`) |
-| [`neurochemistry.py`](src/neurochemistry.py) | Extensible neurochemical system (below) |
-| [`closed_loop.py`](src/closed_loop.py) | Closed-loop task harness — learning from self-generated feedback (below) |
-| [`cortex.py`](src/cortex.py) | Cell types (fast-spiking interneurons) + cortical E–I microcircuit → gamma (below) |
+| [`core.py`](https://github.com/UserNJK/brainNet/blob/main/src/bioneuron/core.py) | LIF neurons, synapses, STDP, growth cone, assemblies, oscillation/criticality analyzers, `BrainNet` orchestration |
+| [`sparse_synapses.py`](https://github.com/UserNJK/brainNet/blob/main/src/bioneuron/sparse_synapses.py) | Edge-list connectivity backend for scaling past the dense `[N,N]` ceiling (`sparse_synapses=True`) |
+| [`neurochemistry.py`](https://github.com/UserNJK/brainNet/blob/main/src/bioneuron/neurochemistry.py) | Extensible neurochemical system (below) |
+| [`closed_loop.py`](https://github.com/UserNJK/brainNet/blob/main/src/bioneuron/closed_loop.py) | Closed-loop task harness — learning from self-generated feedback (below) |
+| [`cortex.py`](https://github.com/UserNJK/brainNet/blob/main/src/bioneuron/cortex.py) | Cell types (fast-spiking interneurons) + cortical E–I microcircuit → gamma (below) |
+| [`pattern_battery.py`](https://github.com/UserNJK/brainNet/blob/main/src/bioneuron/pattern_battery.py) | Pattern-recognition tasks (random, shapes, row-count, position-invariant, hv4/adjpair) with the routing, association and readout-ceiling baselines |
+| [`awareness_battery.py`](https://github.com/UserNJK/brainNet/blob/main/src/bioneuron/awareness_battery.py) | Operational markers of minimal awareness (perturbational complexity, Lempel–Ziv) |
+| [`desire_battery.py`](https://github.com/UserNJK/brainNet/blob/main/src/bioneuron/desire_battery.py) | Operational markers of incentive motivation |
+| [`cli.py`](https://github.com/UserNJK/brainNet/blob/main/src/bioneuron/cli.py) | The `bioneuron` console command (`bioneuron version`, `bioneuron demo ...`) |
 
 ### Neurochemistry
 
 `neurochemistry.py` models neurochemicals as first-class objects with their own release/clearance kinetics. Every chemical influences the network by **pushing the five control axes** the simulator reads (`dopamine`, `serotonin`, `norepinephrine`, `acetylcholine`, `cortisol`), so a `Neurochemistry` object is a drop-in superset of the default `NeuromodulatorState` — and arbitrary new chemicals affect the dynamics without touching `core.py`.
 
 ```python
-from core import BrainNet
-from neurochemistry import default_neurochemistry, Neurochemical
+from bioneuron import BrainNet, default_neurochemistry, Neurochemical
 
 brain = BrainNet(N=500, neurochem=default_neurochemistry())
 brain.modulator.release('adenosine', 1.0)   # sleep pressure → suppresses arousal/attention
@@ -155,7 +222,7 @@ The default palette models dopamine, serotonin, norepinephrine, acetylcholine an
 `closed_loop.py` closes the reinforcement loop: the network's **own decoded output** decides whether it was right, and `brain.feedback(correct)` is applied automatically — reward (dopamine) if right, stress (cortisol) if wrong — so the synapses that produced the action are reinforced or weakened (R-STDP; Izhikevich 2007, Legenstein et al. 2008). Each trial *encodes* a stimulus into sensory neurons, lets the network *act*, *decodes* the most active motor group as its choice, *scores* it against the task, and *consolidates* via the eligibility-gated reward signal.
 
 ```python
-from closed_loop import demo_conditioning
+from bioneuron import demo_conditioning
 early, late, log = demo_conditioning(n_trials=150)   # ≈0.30 → 1.00 response rate
 ```
 
@@ -170,14 +237,14 @@ early, late, log = demo_conditioning(n_trials=150)   # ≈0.30 → 1.00 response
 `cortex.py` replaces the homogeneous random soup with a model of cortex: distinct **cell types** (each with its own intrinsic dynamics — fast-spiking PV⁺ interneurons are fast and non-adapting, regular-spiking pyramidal cells are slow and strongly adapting) wired by the canonical **E–I microcircuit**, optionally in **columns**.
 
 ```python
-from cortex import build_cortex, demo_gamma
+from bioneuron import build_cortex, demo_gamma
 brain = build_cortex(N=800, columns=4)
 demo_gamma()   # drive the excitatory cells → a gamma-band rhythm emerges
 ```
 
 The payoff is biological: fast feedback inhibition from FS interneurons generates **gamma oscillations via the PING mechanism** (Cardin et al. 2009) — measured by the `OscillationAnalyzer` as a dominant gamma band, with FS interneurons firing at ~160 Hz vs ~54 Hz for pyramidal cells. This is the first emergent rhythm a random network cannot produce. Per-neuron heterogeneity is exposed generally via `NeuronPopulation.set_cell_params(...)`.
 
-See [`docs/RESULTS.md`](docs/RESULTS.md) for the full test record and [`docs/HARDWARE.md`](docs/HARDWARE.md) for the scaling / "what hardware runs a bare consciousness" analysis.
+See [`docs/RESULTS.md`](https://github.com/UserNJK/brainNet/blob/main/docs/RESULTS.md) for the full test record and [`docs/HARDWARE.md`](https://github.com/UserNJK/brainNet/blob/main/docs/HARDWARE.md) for the scaling / "what hardware runs a bare consciousness" analysis.
 
 ---
 
@@ -187,32 +254,31 @@ Most "biologically inspired" networks are just MLPs with a renamed activation fu
 
 ---
 
-## Installation
+## Development install
 
-The project is a pip-installable package (`bioneuron`). From the repo root:
+From a clone of the repository (install the torch build you want first, as above):
 
 ```bash
-pip install -e ohToBeAlive          # editable / development install
-# or build distributables for PyPI:
-pip install build twine
-python -m build ohToBeAlive         # creates dist/*.whl and *.tar.gz
+pip install -e ".[dev]"     # editable install + pytest, ruff, build, twine, matplotlib
+pytest -q                   # fast default run; `pytest -m slow` for the long tests
+python -m build             # dist/*.whl and dist/*.tar.gz
 ```
 
-Dependencies: `torch>=2.0`, `numpy>=1.21` (plus `matplotlib` for the notebook visuals, via the `viz` extra). A console entry point is installed:
+Dependencies: `torch>=2.4`, `numpy>=1.24`. A console entry point is installed:
 
 ```bash
 bioneuron version
 bioneuron demo conditioning --trials 150
 ```
 
-> The importable package is `bioneuron`; the source still lives in `src/` (mapped via `pyproject.toml`). If the name `bioneuron` is taken on PyPI, change `name` in `pyproject.toml`.
+> The library is in `src/bioneuron/`; the study code that produced the papers is in `experiments/`, outside the package.
 
 ---
 
-## Quickstart
+## Stepping a network by hand
 
 ```python
-from bioneuron import BrainNet, default_neurochemistry   # or: from core import BrainNet (flat)
+from bioneuron import BrainNet, default_neurochemistry
 
 brain = BrainNet(N=300, neurochem=default_neurochemistry())
 
