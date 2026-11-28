@@ -1,0 +1,4898 @@
+{
+ "summary": {
+  "n_pairs": 221,
+  "early_target_spikes": {
+   "window": 18.479638009049772,
+   "plain": 19.520361990950228
+  },
+  "early_motor_spikes": {
+   "window": 18.479638009049772,
+   "plain": 58.470588235294116
+  },
+  "next_choice_is_prev_target": {
+   "window": 1.0,
+   "plain": 0.2850678733031674
+  },
+  "next_choice_differs": 0.7149321266968326
+ },
+ "per_seed": {
+  "0": [
+   {
+    "drive": {
+     "early": [
+      0.0,
+      0.0,
+      19.0
+     ],
+     "choice": 2,
+     "prev_target": 2,
+     "prev_action": 1
+    },
+    "off": {
+     "early": [
+      20.0,
+      18.0,
+      19.0
+     ],
+     "choice": 1,
+     "prev_target": 2,
+     "prev_action": 1
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      19.0,
+      0.0,
+      0.0
+     ],
+     "choice": 0,
+     "prev_target": 0,
+     "prev_action": 1
+    },
+    "off": {
+     "early": [
+      19.0,
+      19.0,
+      16.0
+     ],
+     "choice": 0,
+     "prev_target": 0,
+     "prev_action": 1
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      0.0,
+      21.0,
+      0.0
+     ],
+     "choice": 1,
+     "prev_target": 1,
+     "prev_action": 0
+    },
+    "off": {
+     "early": [
+      21.0,
+      22.0,
+      20.0
+     ],
+     "choice": 0,
+     "prev_target": 1,
+     "prev_action": 0
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      0.0,
+      0.0,
+      18.0
+     ],
+     "choice": 2,
+     "prev_target": 2,
+     "prev_action": 1
+    },
+    "off": {
+     "early": [
+      19.0,
+      20.0,
+      18.0
+     ],
+     "choice": 0,
+     "prev_target": 2,
+     "prev_action": 1
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      0.0,
+      20.0,
+      0.0
+     ],
+     "choice": 1,
+     "prev_target": 1,
+     "prev_action": 0
+    },
+    "off": {
+     "early": [
+      20.0,
+      20.0,
+      18.0
+     ],
+     "choice": 0,
+     "prev_target": 1,
+     "prev_action": 0
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      0.0,
+      0.0,
+      16.0
+     ],
+     "choice": 2,
+     "prev_target": 2,
+     "prev_action": 1
+    },
+    "off": {
+     "early": [
+      20.0,
+      20.0,
+      20.0
+     ],
+     "choice": 0,
+     "prev_target": 2,
+     "prev_action": 1
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      20.0,
+      0.0,
+      0.0
+     ],
+     "choice": 0,
+     "prev_target": 0,
+     "prev_action": 1
+    },
+    "off": {
+     "early": [
+      19.0,
+      19.0,
+      20.0
+     ],
+     "choice": 0,
+     "prev_target": 0,
+     "prev_action": 1
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      0.0,
+      0.0,
+      20.0
+     ],
+     "choice": 2,
+     "prev_target": 2,
+     "prev_action": 0
+    },
+    "off": {
+     "early": [
+      20.0,
+      20.0,
+      20.0
+     ],
+     "choice": 0,
+     "prev_target": 2,
+     "prev_action": 0
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      0.0,
+      0.0,
+      17.0
+     ],
+     "choice": 2,
+     "prev_target": 2,
+     "prev_action": 0
+    },
+    "off": {
+     "early": [
+      20.0,
+      20.0,
+      18.0
+     ],
+     "choice": 1,
+     "prev_target": 2,
+     "prev_action": 0
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      21.0,
+      0.0,
+      0.0
+     ],
+     "choice": 0,
+     "prev_target": 0,
+     "prev_action": 1
+    },
+    "off": {
+     "early": [
+      20.0,
+      18.0,
+      20.0
+     ],
+     "choice": 1,
+     "prev_target": 0,
+     "prev_action": 1
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      19.0,
+      0.0,
+      0.0
+     ],
+     "choice": 0,
+     "prev_target": 0,
+     "prev_action": 1
+    },
+    "off": {
+     "early": [
+      18.0,
+      19.0,
+      19.0
+     ],
+     "choice": 0,
+     "prev_target": 0,
+     "prev_action": 1
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      0.0,
+      16.0,
+      0.0
+     ],
+     "choice": 1,
+     "prev_target": 1,
+     "prev_action": 0
+    },
+    "off": {
+     "early": [
+      19.0,
+      20.0,
+      18.0
+     ],
+     "choice": 2,
+     "prev_target": 1,
+     "prev_action": 0
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      0.0,
+      0.0,
+      19.0
+     ],
+     "choice": 2,
+     "prev_target": 2,
+     "prev_action": 1
+    },
+    "off": {
+     "early": [
+      20.0,
+      17.0,
+      19.0
+     ],
+     "choice": 0,
+     "prev_target": 2,
+     "prev_action": 1
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      0.0,
+      0.0,
+      20.0
+     ],
+     "choice": 2,
+     "prev_target": 2,
+     "prev_action": 0
+    },
+    "off": {
+     "early": [
+      17.0,
+      19.0,
+      20.0
+     ],
+     "choice": 1,
+     "prev_target": 2,
+     "prev_action": 0
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      19.0,
+      0.0,
+      0.0
+     ],
+     "choice": 0,
+     "prev_target": 0,
+     "prev_action": 1
+    },
+    "off": {
+     "early": [
+      20.0,
+      19.0,
+      17.0
+     ],
+     "choice": 1,
+     "prev_target": 0,
+     "prev_action": 1
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      21.0,
+      0.0,
+      0.0
+     ],
+     "choice": 0,
+     "prev_target": 0,
+     "prev_action": 1
+    },
+    "off": {
+     "early": [
+      20.0,
+      19.0,
+      18.0
+     ],
+     "choice": 0,
+     "prev_target": 0,
+     "prev_action": 1
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      19.0,
+      0.0,
+      0.0
+     ],
+     "choice": 0,
+     "prev_target": 0,
+     "prev_action": 1
+    },
+    "off": {
+     "early": [
+      20.0,
+      22.0,
+      20.0
+     ],
+     "choice": 1,
+     "prev_target": 0,
+     "prev_action": 1
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      22.0,
+      0.0,
+      0.0
+     ],
+     "choice": 0,
+     "prev_target": 0,
+     "prev_action": 1
+    },
+    "off": {
+     "early": [
+      21.0,
+      20.0,
+      19.0
+     ],
+     "choice": 0,
+     "prev_target": 0,
+     "prev_action": 1
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      0.0,
+      0.0,
+      15.0
+     ],
+     "choice": 2,
+     "prev_target": 2,
+     "prev_action": 0
+    },
+    "off": {
+     "early": [
+      21.0,
+      20.0,
+      18.0
+     ],
+     "choice": 0,
+     "prev_target": 2,
+     "prev_action": 0
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      0.0,
+      21.0,
+      0.0
+     ],
+     "choice": 1,
+     "prev_target": 1,
+     "prev_action": 0
+    },
+    "off": {
+     "early": [
+      20.0,
+      21.0,
+      20.0
+     ],
+     "choice": 0,
+     "prev_target": 1,
+     "prev_action": 0
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      0.0,
+      0.0,
+      19.0
+     ],
+     "choice": 2,
+     "prev_target": 2,
+     "prev_action": 0
+    },
+    "off": {
+     "early": [
+      17.0,
+      19.0,
+      19.0
+     ],
+     "choice": 0,
+     "prev_target": 2,
+     "prev_action": 0
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      0.0,
+      0.0,
+      16.0
+     ],
+     "choice": 2,
+     "prev_target": 2,
+     "prev_action": 1
+    },
+    "off": {
+     "early": [
+      18.0,
+      20.0,
+      20.0
+     ],
+     "choice": 2,
+     "prev_target": 2,
+     "prev_action": 1
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      0.0,
+      19.0,
+      0.0
+     ],
+     "choice": 1,
+     "prev_target": 1,
+     "prev_action": 0
+    },
+    "off": {
+     "early": [
+      19.0,
+      20.0,
+      19.0
+     ],
+     "choice": 1,
+     "prev_target": 1,
+     "prev_action": 0
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      20.0,
+      0.0,
+      0.0
+     ],
+     "choice": 0,
+     "prev_target": 0,
+     "prev_action": 1
+    },
+    "off": {
+     "early": [
+      18.0,
+      19.0,
+      19.0
+     ],
+     "choice": 1,
+     "prev_target": 0,
+     "prev_action": 1
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      0.0,
+      0.0,
+      18.0
+     ],
+     "choice": 2,
+     "prev_target": 2,
+     "prev_action": 0
+    },
+    "off": {
+     "early": [
+      20.0,
+      21.0,
+      19.0
+     ],
+     "choice": 1,
+     "prev_target": 2,
+     "prev_action": 0
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      0.0,
+      0.0,
+      19.0
+     ],
+     "choice": 2,
+     "prev_target": 2,
+     "prev_action": 1
+    },
+    "off": {
+     "early": [
+      19.0,
+      20.0,
+      19.0
+     ],
+     "choice": 0,
+     "prev_target": 2,
+     "prev_action": 1
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      20.0,
+      0.0,
+      0.0
+     ],
+     "choice": 0,
+     "prev_target": 0,
+     "prev_action": 1
+    },
+    "off": {
+     "early": [
+      20.0,
+      21.0,
+      19.0
+     ],
+     "choice": 1,
+     "prev_target": 0,
+     "prev_action": 1
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      18.0,
+      0.0,
+      0.0
+     ],
+     "choice": 0,
+     "prev_target": 0,
+     "prev_action": 1
+    },
+    "off": {
+     "early": [
+      20.0,
+      19.0,
+      20.0
+     ],
+     "choice": 0,
+     "prev_target": 0,
+     "prev_action": 1
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      0.0,
+      22.0,
+      0.0
+     ],
+     "choice": 1,
+     "prev_target": 1,
+     "prev_action": 0
+    },
+    "off": {
+     "early": [
+      19.0,
+      20.0,
+      19.0
+     ],
+     "choice": 1,
+     "prev_target": 1,
+     "prev_action": 0
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      20.0,
+      0.0,
+      0.0
+     ],
+     "choice": 0,
+     "prev_target": 0,
+     "prev_action": 1
+    },
+    "off": {
+     "early": [
+      21.0,
+      18.0,
+      20.0
+     ],
+     "choice": 1,
+     "prev_target": 0,
+     "prev_action": 1
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      0.0,
+      0.0,
+      16.0
+     ],
+     "choice": 2,
+     "prev_target": 2,
+     "prev_action": 0
+    },
+    "off": {
+     "early": [
+      19.0,
+      20.0,
+      17.0
+     ],
+     "choice": 1,
+     "prev_target": 2,
+     "prev_action": 0
+    }
+   }
+  ],
+  "1": [
+   {
+    "drive": {
+     "early": [
+      18.0,
+      0.0,
+      0.0
+     ],
+     "choice": 0,
+     "prev_target": 0,
+     "prev_action": 1
+    },
+    "off": {
+     "early": [
+      19.0,
+      19.0,
+      20.0
+     ],
+     "choice": 0,
+     "prev_target": 0,
+     "prev_action": 1
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      0.0,
+      0.0,
+      19.0
+     ],
+     "choice": 2,
+     "prev_target": 2,
+     "prev_action": 0
+    },
+    "off": {
+     "early": [
+      19.0,
+      19.0,
+      20.0
+     ],
+     "choice": 2,
+     "prev_target": 2,
+     "prev_action": 0
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      14.0,
+      0.0,
+      0.0
+     ],
+     "choice": 0,
+     "prev_target": 0,
+     "prev_action": 2
+    },
+    "off": {
+     "early": [
+      17.0,
+      18.0,
+      20.0
+     ],
+     "choice": 1,
+     "prev_target": 0,
+     "prev_action": 2
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      0.0,
+      17.0,
+      0.0
+     ],
+     "choice": 1,
+     "prev_target": 1,
+     "prev_action": 2
+    },
+    "off": {
+     "early": [
+      22.0,
+      21.0,
+      20.0
+     ],
+     "choice": 2,
+     "prev_target": 1,
+     "prev_action": 2
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      0.0,
+      20.0,
+      0.0
+     ],
+     "choice": 1,
+     "prev_target": 1,
+     "prev_action": 2
+    },
+    "off": {
+     "early": [
+      22.0,
+      21.0,
+      20.0
+     ],
+     "choice": 1,
+     "prev_target": 1,
+     "prev_action": 2
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      0.0,
+      20.0,
+      0.0
+     ],
+     "choice": 1,
+     "prev_target": 1,
+     "prev_action": 2
+    },
+    "off": {
+     "early": [
+      20.0,
+      19.0,
+      20.0
+     ],
+     "choice": 0,
+     "prev_target": 1,
+     "prev_action": 2
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      0.0,
+      0.0,
+      22.0
+     ],
+     "choice": 2,
+     "prev_target": 2,
+     "prev_action": 0
+    },
+    "off": {
+     "early": [
+      20.0,
+      20.0,
+      21.0
+     ],
+     "choice": 2,
+     "prev_target": 2,
+     "prev_action": 0
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      18.0,
+      0.0,
+      0.0
+     ],
+     "choice": 0,
+     "prev_target": 0,
+     "prev_action": 2
+    },
+    "off": {
+     "early": [
+      17.0,
+      21.0,
+      19.0
+     ],
+     "choice": 0,
+     "prev_target": 0,
+     "prev_action": 2
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      18.0,
+      0.0,
+      0.0
+     ],
+     "choice": 0,
+     "prev_target": 0,
+     "prev_action": 2
+    },
+    "off": {
+     "early": [
+      20.0,
+      18.0,
+      17.0
+     ],
+     "choice": 2,
+     "prev_target": 0,
+     "prev_action": 2
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      0.0,
+      21.0,
+      0.0
+     ],
+     "choice": 1,
+     "prev_target": 1,
+     "prev_action": 2
+    },
+    "off": {
+     "early": [
+      19.0,
+      20.0,
+      18.0
+     ],
+     "choice": 2,
+     "prev_target": 1,
+     "prev_action": 2
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      0.0,
+      0.0,
+      20.0
+     ],
+     "choice": 2,
+     "prev_target": 2,
+     "prev_action": 0
+    },
+    "off": {
+     "early": [
+      21.0,
+      19.0,
+      20.0
+     ],
+     "choice": 1,
+     "prev_target": 2,
+     "prev_action": 0
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      19.0,
+      0.0,
+      0.0
+     ],
+     "choice": 0,
+     "prev_target": 0,
+     "prev_action": 1
+    },
+    "off": {
+     "early": [
+      21.0,
+      20.0,
+      20.0
+     ],
+     "choice": 2,
+     "prev_target": 0,
+     "prev_action": 1
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      0.0,
+      17.0,
+      0.0
+     ],
+     "choice": 1,
+     "prev_target": 1,
+     "prev_action": 2
+    },
+    "off": {
+     "early": [
+      19.0,
+      21.0,
+      18.0
+     ],
+     "choice": 2,
+     "prev_target": 1,
+     "prev_action": 2
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      0.0,
+      0.0,
+      19.0
+     ],
+     "choice": 2,
+     "prev_target": 2,
+     "prev_action": 0
+    },
+    "off": {
+     "early": [
+      22.0,
+      20.0,
+      18.0
+     ],
+     "choice": 2,
+     "prev_target": 2,
+     "prev_action": 0
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      0.0,
+      0.0,
+      18.0
+     ],
+     "choice": 2,
+     "prev_target": 2,
+     "prev_action": 0
+    },
+    "off": {
+     "early": [
+      18.0,
+      17.0,
+      17.0
+     ],
+     "choice": 1,
+     "prev_target": 2,
+     "prev_action": 0
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      0.0,
+      19.0,
+      0.0
+     ],
+     "choice": 1,
+     "prev_target": 1,
+     "prev_action": 0
+    },
+    "off": {
+     "early": [
+      17.0,
+      20.0,
+      18.0
+     ],
+     "choice": 1,
+     "prev_target": 1,
+     "prev_action": 0
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      0.0,
+      19.0,
+      0.0
+     ],
+     "choice": 1,
+     "prev_target": 1,
+     "prev_action": 0
+    },
+    "off": {
+     "early": [
+      19.0,
+      21.0,
+      21.0
+     ],
+     "choice": 1,
+     "prev_target": 1,
+     "prev_action": 0
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      18.0,
+      0.0,
+      0.0
+     ],
+     "choice": 0,
+     "prev_target": 0,
+     "prev_action": 1
+    },
+    "off": {
+     "early": [
+      20.0,
+      18.0,
+      20.0
+     ],
+     "choice": 2,
+     "prev_target": 0,
+     "prev_action": 1
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      0.0,
+      17.0,
+      0.0
+     ],
+     "choice": 1,
+     "prev_target": 1,
+     "prev_action": 2
+    },
+    "off": {
+     "early": [
+      23.0,
+      19.0,
+      19.0
+     ],
+     "choice": 2,
+     "prev_target": 1,
+     "prev_action": 2
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      14.0,
+      0.0,
+      0.0
+     ],
+     "choice": 0,
+     "prev_target": 0,
+     "prev_action": 2
+    },
+    "off": {
+     "early": [
+      19.0,
+      19.0,
+      20.0
+     ],
+     "choice": 2,
+     "prev_target": 0,
+     "prev_action": 2
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      17.0,
+      0.0,
+      0.0
+     ],
+     "choice": 0,
+     "prev_target": 0,
+     "prev_action": 1
+    },
+    "off": {
+     "early": [
+      18.0,
+      20.0,
+      20.0
+     ],
+     "choice": 1,
+     "prev_target": 0,
+     "prev_action": 1
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      0.0,
+      0.0,
+      18.0
+     ],
+     "choice": 2,
+     "prev_target": 2,
+     "prev_action": 1
+    },
+    "off": {
+     "early": [
+      19.0,
+      20.0,
+      20.0
+     ],
+     "choice": 0,
+     "prev_target": 2,
+     "prev_action": 1
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      0.0,
+      20.0,
+      0.0
+     ],
+     "choice": 1,
+     "prev_target": 1,
+     "prev_action": 0
+    },
+    "off": {
+     "early": [
+      22.0,
+      19.0,
+      21.0
+     ],
+     "choice": 2,
+     "prev_target": 1,
+     "prev_action": 0
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      0.0,
+      0.0,
+      17.0
+     ],
+     "choice": 2,
+     "prev_target": 2,
+     "prev_action": 0
+    },
+    "off": {
+     "early": [
+      19.0,
+      18.0,
+      20.0
+     ],
+     "choice": 1,
+     "prev_target": 2,
+     "prev_action": 0
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      0.0,
+      18.0,
+      0.0
+     ],
+     "choice": 1,
+     "prev_target": 1,
+     "prev_action": 0
+    },
+    "off": {
+     "early": [
+      20.0,
+      19.0,
+      21.0
+     ],
+     "choice": 1,
+     "prev_target": 1,
+     "prev_action": 0
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      0.0,
+      16.0,
+      0.0
+     ],
+     "choice": 1,
+     "prev_target": 1,
+     "prev_action": 2
+    },
+    "off": {
+     "early": [
+      19.0,
+      17.0,
+      20.0
+     ],
+     "choice": 0,
+     "prev_target": 1,
+     "prev_action": 2
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      0.0,
+      16.0,
+      0.0
+     ],
+     "choice": 1,
+     "prev_target": 1,
+     "prev_action": 0
+    },
+    "off": {
+     "early": [
+      19.0,
+      19.0,
+      21.0
+     ],
+     "choice": 1,
+     "prev_target": 1,
+     "prev_action": 0
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      17.0,
+      0.0,
+      0.0
+     ],
+     "choice": 0,
+     "prev_target": 0,
+     "prev_action": 2
+    },
+    "off": {
+     "early": [
+      20.0,
+      21.0,
+      18.0
+     ],
+     "choice": 2,
+     "prev_target": 0,
+     "prev_action": 2
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      20.0,
+      0.0,
+      0.0
+     ],
+     "choice": 0,
+     "prev_target": 0,
+     "prev_action": 1
+    },
+    "off": {
+     "early": [
+      21.0,
+      20.0,
+      21.0
+     ],
+     "choice": 0,
+     "prev_target": 0,
+     "prev_action": 1
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      0.0,
+      0.0,
+      22.0
+     ],
+     "choice": 2,
+     "prev_target": 2,
+     "prev_action": 0
+    },
+    "off": {
+     "early": [
+      19.0,
+      21.0,
+      20.0
+     ],
+     "choice": 2,
+     "prev_target": 2,
+     "prev_action": 0
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      18.0,
+      0.0,
+      0.0
+     ],
+     "choice": 0,
+     "prev_target": 0,
+     "prev_action": 1
+    },
+    "off": {
+     "early": [
+      21.0,
+      20.0,
+      20.0
+     ],
+     "choice": 0,
+     "prev_target": 0,
+     "prev_action": 1
+    }
+   }
+  ],
+  "2": [
+   {
+    "drive": {
+     "early": [
+      0.0,
+      19.0,
+      0.0
+     ],
+     "choice": 1,
+     "prev_target": 1,
+     "prev_action": 2
+    },
+    "off": {
+     "early": [
+      20.0,
+      19.0,
+      18.0
+     ],
+     "choice": 0,
+     "prev_target": 1,
+     "prev_action": 2
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      0.0,
+      20.0,
+      0.0
+     ],
+     "choice": 1,
+     "prev_target": 1,
+     "prev_action": 0
+    },
+    "off": {
+     "early": [
+      21.0,
+      21.0,
+      20.0
+     ],
+     "choice": 0,
+     "prev_target": 1,
+     "prev_action": 0
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      20.0,
+      0.0,
+      0.0
+     ],
+     "choice": 0,
+     "prev_target": 0,
+     "prev_action": 2
+    },
+    "off": {
+     "early": [
+      22.0,
+      19.0,
+      19.0
+     ],
+     "choice": 2,
+     "prev_target": 0,
+     "prev_action": 2
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      14.0,
+      0.0,
+      0.0
+     ],
+     "choice": 0,
+     "prev_target": 0,
+     "prev_action": 2
+    },
+    "off": {
+     "early": [
+      20.0,
+      19.0,
+      21.0
+     ],
+     "choice": 2,
+     "prev_target": 0,
+     "prev_action": 2
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      17.0,
+      0.0,
+      0.0
+     ],
+     "choice": 0,
+     "prev_target": 0,
+     "prev_action": 2
+    },
+    "off": {
+     "early": [
+      19.0,
+      20.0,
+      19.0
+     ],
+     "choice": 2,
+     "prev_target": 0,
+     "prev_action": 2
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      0.0,
+      20.0,
+      0.0
+     ],
+     "choice": 1,
+     "prev_target": 1,
+     "prev_action": 2
+    },
+    "off": {
+     "early": [
+      20.0,
+      21.0,
+      20.0
+     ],
+     "choice": 2,
+     "prev_target": 1,
+     "prev_action": 2
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      0.0,
+      18.0,
+      0.0
+     ],
+     "choice": 1,
+     "prev_target": 1,
+     "prev_action": 2
+    },
+    "off": {
+     "early": [
+      20.0,
+      22.0,
+      20.0
+     ],
+     "choice": 1,
+     "prev_target": 1,
+     "prev_action": 2
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      0.0,
+      0.0,
+      17.0
+     ],
+     "choice": 2,
+     "prev_target": 2,
+     "prev_action": 0
+    },
+    "off": {
+     "early": [
+      20.0,
+      20.0,
+      18.0
+     ],
+     "choice": 2,
+     "prev_target": 2,
+     "prev_action": 0
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      0.0,
+      18.0,
+      0.0
+     ],
+     "choice": 1,
+     "prev_target": 1,
+     "prev_action": 2
+    },
+    "off": {
+     "early": [
+      21.0,
+      18.0,
+      19.0
+     ],
+     "choice": 2,
+     "prev_target": 1,
+     "prev_action": 2
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      20.0,
+      0.0,
+      0.0
+     ],
+     "choice": 0,
+     "prev_target": 0,
+     "prev_action": 2
+    },
+    "off": {
+     "early": [
+      19.0,
+      20.0,
+      22.0
+     ],
+     "choice": 2,
+     "prev_target": 0,
+     "prev_action": 2
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      17.0,
+      0.0,
+      0.0
+     ],
+     "choice": 0,
+     "prev_target": 0,
+     "prev_action": 2
+    },
+    "off": {
+     "early": [
+      19.0,
+      20.0,
+      20.0
+     ],
+     "choice": 2,
+     "prev_target": 0,
+     "prev_action": 2
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      0.0,
+      20.0,
+      0.0
+     ],
+     "choice": 1,
+     "prev_target": 1,
+     "prev_action": 2
+    },
+    "off": {
+     "early": [
+      21.0,
+      19.0,
+      20.0
+     ],
+     "choice": 1,
+     "prev_target": 1,
+     "prev_action": 2
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      0.0,
+      19.0,
+      0.0
+     ],
+     "choice": 1,
+     "prev_target": 1,
+     "prev_action": 2
+    },
+    "off": {
+     "early": [
+      19.0,
+      20.0,
+      21.0
+     ],
+     "choice": 1,
+     "prev_target": 1,
+     "prev_action": 2
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      0.0,
+      21.0,
+      0.0
+     ],
+     "choice": 1,
+     "prev_target": 1,
+     "prev_action": 2
+    },
+    "off": {
+     "early": [
+      20.0,
+      20.0,
+      21.0
+     ],
+     "choice": 2,
+     "prev_target": 1,
+     "prev_action": 2
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      19.0,
+      0.0,
+      0.0
+     ],
+     "choice": 0,
+     "prev_target": 0,
+     "prev_action": 2
+    },
+    "off": {
+     "early": [
+      20.0,
+      18.0,
+      17.0
+     ],
+     "choice": 2,
+     "prev_target": 0,
+     "prev_action": 2
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      0.0,
+      19.0,
+      0.0
+     ],
+     "choice": 1,
+     "prev_target": 1,
+     "prev_action": 2
+    },
+    "off": {
+     "early": [
+      21.0,
+      19.0,
+      18.0
+     ],
+     "choice": 0,
+     "prev_target": 1,
+     "prev_action": 2
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      0.0,
+      0.0,
+      20.0
+     ],
+     "choice": 2,
+     "prev_target": 2,
+     "prev_action": 1
+    },
+    "off": {
+     "early": [
+      19.0,
+      20.0,
+      20.0
+     ],
+     "choice": 2,
+     "prev_target": 2,
+     "prev_action": 1
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      20.0,
+      0.0,
+      0.0
+     ],
+     "choice": 0,
+     "prev_target": 0,
+     "prev_action": 2
+    },
+    "off": {
+     "early": [
+      20.0,
+      20.0,
+      20.0
+     ],
+     "choice": 0,
+     "prev_target": 0,
+     "prev_action": 2
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      21.0,
+      0.0,
+      0.0
+     ],
+     "choice": 0,
+     "prev_target": 0,
+     "prev_action": 2
+    },
+    "off": {
+     "early": [
+      20.0,
+      19.0,
+      19.0
+     ],
+     "choice": 2,
+     "prev_target": 0,
+     "prev_action": 2
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      0.0,
+      18.0,
+      0.0
+     ],
+     "choice": 1,
+     "prev_target": 1,
+     "prev_action": 2
+    },
+    "off": {
+     "early": [
+      19.0,
+      20.0,
+      20.0
+     ],
+     "choice": 2,
+     "prev_target": 1,
+     "prev_action": 2
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      0.0,
+      18.0,
+      0.0
+     ],
+     "choice": 1,
+     "prev_target": 1,
+     "prev_action": 2
+    },
+    "off": {
+     "early": [
+      18.0,
+      21.0,
+      19.0
+     ],
+     "choice": 2,
+     "prev_target": 1,
+     "prev_action": 2
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      20.0,
+      0.0,
+      0.0
+     ],
+     "choice": 0,
+     "prev_target": 0,
+     "prev_action": 2
+    },
+    "off": {
+     "early": [
+      20.0,
+      19.0,
+      20.0
+     ],
+     "choice": 2,
+     "prev_target": 0,
+     "prev_action": 2
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      17.0,
+      0.0,
+      0.0
+     ],
+     "choice": 0,
+     "prev_target": 0,
+     "prev_action": 2
+    },
+    "off": {
+     "early": [
+      21.0,
+      20.0,
+      19.0
+     ],
+     "choice": 2,
+     "prev_target": 0,
+     "prev_action": 2
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      0.0,
+      19.0,
+      0.0
+     ],
+     "choice": 1,
+     "prev_target": 1,
+     "prev_action": 0
+    },
+    "off": {
+     "early": [
+      20.0,
+      20.0,
+      20.0
+     ],
+     "choice": 2,
+     "prev_target": 1,
+     "prev_action": 0
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      18.0,
+      0.0,
+      0.0
+     ],
+     "choice": 0,
+     "prev_target": 0,
+     "prev_action": 2
+    },
+    "off": {
+     "early": [
+      19.0,
+      19.0,
+      20.0
+     ],
+     "choice": 2,
+     "prev_target": 0,
+     "prev_action": 2
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      19.0,
+      0.0,
+      0.0
+     ],
+     "choice": 0,
+     "prev_target": 0,
+     "prev_action": 2
+    },
+    "off": {
+     "early": [
+      19.0,
+      16.0,
+      19.0
+     ],
+     "choice": 2,
+     "prev_target": 0,
+     "prev_action": 2
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      0.0,
+      12.0,
+      0.0
+     ],
+     "choice": 1,
+     "prev_target": 1,
+     "prev_action": 2
+    },
+    "off": {
+     "early": [
+      19.0,
+      19.0,
+      20.0
+     ],
+     "choice": 2,
+     "prev_target": 1,
+     "prev_action": 2
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      0.0,
+      20.0,
+      0.0
+     ],
+     "choice": 1,
+     "prev_target": 1,
+     "prev_action": 2
+    },
+    "off": {
+     "early": [
+      20.0,
+      18.0,
+      19.0
+     ],
+     "choice": 2,
+     "prev_target": 1,
+     "prev_action": 2
+    }
+   }
+  ],
+  "3": [
+   {
+    "drive": {
+     "early": [
+      0.0,
+      16.0,
+      0.0
+     ],
+     "choice": 1,
+     "prev_target": 1,
+     "prev_action": 0
+    },
+    "off": {
+     "early": [
+      20.0,
+      19.0,
+      18.0
+     ],
+     "choice": 2,
+     "prev_target": 1,
+     "prev_action": 0
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      22.0,
+      0.0,
+      0.0
+     ],
+     "choice": 0,
+     "prev_target": 0,
+     "prev_action": 2
+    },
+    "off": {
+     "early": [
+      21.0,
+      20.0,
+      22.0
+     ],
+     "choice": 0,
+     "prev_target": 0,
+     "prev_action": 2
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      0.0,
+      0.0,
+      19.0
+     ],
+     "choice": 2,
+     "prev_target": 2,
+     "prev_action": 0
+    },
+    "off": {
+     "early": [
+      19.0,
+      19.0,
+      20.0
+     ],
+     "choice": 1,
+     "prev_target": 2,
+     "prev_action": 0
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      0.0,
+      18.0,
+      0.0
+     ],
+     "choice": 1,
+     "prev_target": 1,
+     "prev_action": 2
+    },
+    "off": {
+     "early": [
+      18.0,
+      20.0,
+      19.0
+     ],
+     "choice": 0,
+     "prev_target": 1,
+     "prev_action": 2
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      0.0,
+      21.0,
+      0.0
+     ],
+     "choice": 1,
+     "prev_target": 1,
+     "prev_action": 0
+    },
+    "off": {
+     "early": [
+      19.0,
+      20.0,
+      21.0
+     ],
+     "choice": 1,
+     "prev_target": 1,
+     "prev_action": 0
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      18.0,
+      0.0,
+      0.0
+     ],
+     "choice": 0,
+     "prev_target": 0,
+     "prev_action": 1
+    },
+    "off": {
+     "early": [
+      18.0,
+      18.0,
+      20.0
+     ],
+     "choice": 2,
+     "prev_target": 0,
+     "prev_action": 1
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      0.0,
+      18.0,
+      0.0
+     ],
+     "choice": 1,
+     "prev_target": 1,
+     "prev_action": 0
+    },
+    "off": {
+     "early": [
+      20.0,
+      19.0,
+      18.0
+     ],
+     "choice": 2,
+     "prev_target": 1,
+     "prev_action": 0
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      0.0,
+      17.0,
+      0.0
+     ],
+     "choice": 1,
+     "prev_target": 1,
+     "prev_action": 2
+    },
+    "off": {
+     "early": [
+      19.0,
+      18.0,
+      20.0
+     ],
+     "choice": 2,
+     "prev_target": 1,
+     "prev_action": 2
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      18.0,
+      0.0,
+      0.0
+     ],
+     "choice": 0,
+     "prev_target": 0,
+     "prev_action": 1
+    },
+    "off": {
+     "early": [
+      18.0,
+      19.0,
+      20.0
+     ],
+     "choice": 2,
+     "prev_target": 0,
+     "prev_action": 1
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      0.0,
+      17.0,
+      0.0
+     ],
+     "choice": 1,
+     "prev_target": 1,
+     "prev_action": 0
+    },
+    "off": {
+     "early": [
+      18.0,
+      20.0,
+      20.0
+     ],
+     "choice": 1,
+     "prev_target": 1,
+     "prev_action": 0
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      0.0,
+      0.0,
+      19.0
+     ],
+     "choice": 2,
+     "prev_target": 2,
+     "prev_action": 1
+    },
+    "off": {
+     "early": [
+      18.0,
+      20.0,
+      20.0
+     ],
+     "choice": 0,
+     "prev_target": 2,
+     "prev_action": 1
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      0.0,
+      18.0,
+      0.0
+     ],
+     "choice": 1,
+     "prev_target": 1,
+     "prev_action": 0
+    },
+    "off": {
+     "early": [
+      20.0,
+      18.0,
+      20.0
+     ],
+     "choice": 2,
+     "prev_target": 1,
+     "prev_action": 0
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      0.0,
+      0.0,
+      22.0
+     ],
+     "choice": 2,
+     "prev_target": 2,
+     "prev_action": 0
+    },
+    "off": {
+     "early": [
+      19.0,
+      18.0,
+      20.0
+     ],
+     "choice": 2,
+     "prev_target": 2,
+     "prev_action": 0
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      16.0,
+      0.0,
+      0.0
+     ],
+     "choice": 0,
+     "prev_target": 0,
+     "prev_action": 2
+    },
+    "off": {
+     "early": [
+      19.0,
+      20.0,
+      20.0
+     ],
+     "choice": 1,
+     "prev_target": 0,
+     "prev_action": 2
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      0.0,
+      18.0,
+      0.0
+     ],
+     "choice": 1,
+     "prev_target": 1,
+     "prev_action": 2
+    },
+    "off": {
+     "early": [
+      19.0,
+      19.0,
+      20.0
+     ],
+     "choice": 2,
+     "prev_target": 1,
+     "prev_action": 2
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      0.0,
+      0.0,
+      18.0
+     ],
+     "choice": 2,
+     "prev_target": 2,
+     "prev_action": 0
+    },
+    "off": {
+     "early": [
+      18.0,
+      20.0,
+      18.0
+     ],
+     "choice": 2,
+     "prev_target": 2,
+     "prev_action": 0
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      0.0,
+      20.0,
+      0.0
+     ],
+     "choice": 1,
+     "prev_target": 1,
+     "prev_action": 0
+    },
+    "off": {
+     "early": [
+      17.0,
+      22.0,
+      21.0
+     ],
+     "choice": 0,
+     "prev_target": 1,
+     "prev_action": 0
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      0.0,
+      21.0,
+      0.0
+     ],
+     "choice": 1,
+     "prev_target": 1,
+     "prev_action": 2
+    },
+    "off": {
+     "early": [
+      20.0,
+      21.0,
+      18.0
+     ],
+     "choice": 1,
+     "prev_target": 1,
+     "prev_action": 2
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      0.0,
+      17.0,
+      0.0
+     ],
+     "choice": 1,
+     "prev_target": 1,
+     "prev_action": 2
+    },
+    "off": {
+     "early": [
+      21.0,
+      20.0,
+      20.0
+     ],
+     "choice": 0,
+     "prev_target": 1,
+     "prev_action": 2
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      0.0,
+      19.0,
+      0.0
+     ],
+     "choice": 1,
+     "prev_target": 1,
+     "prev_action": 0
+    },
+    "off": {
+     "early": [
+      19.0,
+      18.0,
+      19.0
+     ],
+     "choice": 2,
+     "prev_target": 1,
+     "prev_action": 0
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      22.0,
+      0.0,
+      0.0
+     ],
+     "choice": 0,
+     "prev_target": 0,
+     "prev_action": 2
+    },
+    "off": {
+     "early": [
+      20.0,
+      21.0,
+      19.0
+     ],
+     "choice": 2,
+     "prev_target": 0,
+     "prev_action": 2
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      0.0,
+      0.0,
+      15.0
+     ],
+     "choice": 2,
+     "prev_target": 2,
+     "prev_action": 1
+    },
+    "off": {
+     "early": [
+      21.0,
+      21.0,
+      20.0
+     ],
+     "choice": 2,
+     "prev_target": 2,
+     "prev_action": 1
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      0.0,
+      16.0,
+      0.0
+     ],
+     "choice": 1,
+     "prev_target": 1,
+     "prev_action": 0
+    },
+    "off": {
+     "early": [
+      19.0,
+      18.0,
+      19.0
+     ],
+     "choice": 0,
+     "prev_target": 1,
+     "prev_action": 0
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      15.0,
+      0.0,
+      0.0
+     ],
+     "choice": 0,
+     "prev_target": 0,
+     "prev_action": 1
+    },
+    "off": {
+     "early": [
+      19.0,
+      17.0,
+      23.0
+     ],
+     "choice": 2,
+     "prev_target": 0,
+     "prev_action": 1
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      0.0,
+      18.0,
+      0.0
+     ],
+     "choice": 1,
+     "prev_target": 1,
+     "prev_action": 0
+    },
+    "off": {
+     "early": [
+      19.0,
+      20.0,
+      18.0
+     ],
+     "choice": 2,
+     "prev_target": 1,
+     "prev_action": 0
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      18.0,
+      0.0,
+      0.0
+     ],
+     "choice": 0,
+     "prev_target": 0,
+     "prev_action": 1
+    },
+    "off": {
+     "early": [
+      19.0,
+      18.0,
+      20.0
+     ],
+     "choice": 2,
+     "prev_target": 0,
+     "prev_action": 1
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      0.0,
+      0.0,
+      19.0
+     ],
+     "choice": 2,
+     "prev_target": 2,
+     "prev_action": 0
+    },
+    "off": {
+     "early": [
+      19.0,
+      18.0,
+      20.0
+     ],
+     "choice": 1,
+     "prev_target": 2,
+     "prev_action": 0
+    }
+   }
+  ],
+  "4": [
+   {
+    "drive": {
+     "early": [
+      0.0,
+      0.0,
+      18.0
+     ],
+     "choice": 2,
+     "prev_target": 2,
+     "prev_action": 0
+    },
+    "off": {
+     "early": [
+      20.0,
+      21.0,
+      20.0
+     ],
+     "choice": 2,
+     "prev_target": 2,
+     "prev_action": 0
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      0.0,
+      20.0,
+      0.0
+     ],
+     "choice": 1,
+     "prev_target": 1,
+     "prev_action": 2
+    },
+    "off": {
+     "early": [
+      20.0,
+      20.0,
+      19.0
+     ],
+     "choice": 1,
+     "prev_target": 1,
+     "prev_action": 2
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      17.0,
+      0.0,
+      0.0
+     ],
+     "choice": 0,
+     "prev_target": 0,
+     "prev_action": 1
+    },
+    "off": {
+     "early": [
+      20.0,
+      19.0,
+      19.0
+     ],
+     "choice": 1,
+     "prev_target": 0,
+     "prev_action": 1
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      13.0,
+      0.0,
+      0.0
+     ],
+     "choice": 0,
+     "prev_target": 0,
+     "prev_action": 2
+    },
+    "off": {
+     "early": [
+      22.0,
+      22.0,
+      20.0
+     ],
+     "choice": 1,
+     "prev_target": 0,
+     "prev_action": 2
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      0.0,
+      0.0,
+      18.0
+     ],
+     "choice": 2,
+     "prev_target": 2,
+     "prev_action": 0
+    },
+    "off": {
+     "early": [
+      19.0,
+      20.0,
+      19.0
+     ],
+     "choice": 1,
+     "prev_target": 2,
+     "prev_action": 0
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      0.0,
+      0.0,
+      19.0
+     ],
+     "choice": 2,
+     "prev_target": 2,
+     "prev_action": 0
+    },
+    "off": {
+     "early": [
+      18.0,
+      20.0,
+      19.0
+     ],
+     "choice": 0,
+     "prev_target": 2,
+     "prev_action": 0
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      0.0,
+      0.0,
+      21.0
+     ],
+     "choice": 2,
+     "prev_target": 2,
+     "prev_action": 1
+    },
+    "off": {
+     "early": [
+      19.0,
+      20.0,
+      19.0
+     ],
+     "choice": 0,
+     "prev_target": 2,
+     "prev_action": 1
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      0.0,
+      0.0,
+      21.0
+     ],
+     "choice": 2,
+     "prev_target": 2,
+     "prev_action": 0
+    },
+    "off": {
+     "early": [
+      22.0,
+      21.0,
+      20.0
+     ],
+     "choice": 0,
+     "prev_target": 2,
+     "prev_action": 0
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      0.0,
+      0.0,
+      19.0
+     ],
+     "choice": 2,
+     "prev_target": 2,
+     "prev_action": 1
+    },
+    "off": {
+     "early": [
+      21.0,
+      20.0,
+      19.0
+     ],
+     "choice": 1,
+     "prev_target": 2,
+     "prev_action": 1
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      19.0,
+      0.0,
+      0.0
+     ],
+     "choice": 0,
+     "prev_target": 0,
+     "prev_action": 1
+    },
+    "off": {
+     "early": [
+      20.0,
+      20.0,
+      20.0
+     ],
+     "choice": 1,
+     "prev_target": 0,
+     "prev_action": 1
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      0.0,
+      18.0,
+      0.0
+     ],
+     "choice": 1,
+     "prev_target": 1,
+     "prev_action": 0
+    },
+    "off": {
+     "early": [
+      18.0,
+      20.0,
+      20.0
+     ],
+     "choice": 0,
+     "prev_target": 1,
+     "prev_action": 0
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      0.0,
+      0.0,
+      21.0
+     ],
+     "choice": 2,
+     "prev_target": 2,
+     "prev_action": 0
+    },
+    "off": {
+     "early": [
+      20.0,
+      21.0,
+      20.0
+     ],
+     "choice": 0,
+     "prev_target": 2,
+     "prev_action": 0
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      19.0,
+      0.0,
+      0.0
+     ],
+     "choice": 0,
+     "prev_target": 0,
+     "prev_action": 1
+    },
+    "off": {
+     "early": [
+      20.0,
+      19.0,
+      20.0
+     ],
+     "choice": 1,
+     "prev_target": 0,
+     "prev_action": 1
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      0.0,
+      0.0,
+      19.0
+     ],
+     "choice": 2,
+     "prev_target": 2,
+     "prev_action": 1
+    },
+    "off": {
+     "early": [
+      18.0,
+      21.0,
+      18.0
+     ],
+     "choice": 2,
+     "prev_target": 2,
+     "prev_action": 1
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      18.0,
+      0.0,
+      0.0
+     ],
+     "choice": 0,
+     "prev_target": 0,
+     "prev_action": 1
+    },
+    "off": {
+     "early": [
+      21.0,
+      23.0,
+      21.0
+     ],
+     "choice": 0,
+     "prev_target": 0,
+     "prev_action": 1
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      0.0,
+      0.0,
+      14.0
+     ],
+     "choice": 2,
+     "prev_target": 2,
+     "prev_action": 0
+    },
+    "off": {
+     "early": [
+      21.0,
+      21.0,
+      19.0
+     ],
+     "choice": 0,
+     "prev_target": 2,
+     "prev_action": 0
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      0.0,
+      0.0,
+      15.0
+     ],
+     "choice": 2,
+     "prev_target": 2,
+     "prev_action": 0
+    },
+    "off": {
+     "early": [
+      20.0,
+      19.0,
+      19.0
+     ],
+     "choice": 0,
+     "prev_target": 2,
+     "prev_action": 0
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      0.0,
+      0.0,
+      20.0
+     ],
+     "choice": 2,
+     "prev_target": 2,
+     "prev_action": 1
+    },
+    "off": {
+     "early": [
+      19.0,
+      20.0,
+      20.0
+     ],
+     "choice": 1,
+     "prev_target": 2,
+     "prev_action": 1
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      0.0,
+      0.0,
+      19.0
+     ],
+     "choice": 2,
+     "prev_target": 2,
+     "prev_action": 1
+    },
+    "off": {
+     "early": [
+      19.0,
+      22.0,
+      18.0
+     ],
+     "choice": 0,
+     "prev_target": 2,
+     "prev_action": 1
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      18.0,
+      0.0,
+      0.0
+     ],
+     "choice": 0,
+     "prev_target": 0,
+     "prev_action": 1
+    },
+    "off": {
+     "early": [
+      19.0,
+      18.0,
+      17.0
+     ],
+     "choice": 0,
+     "prev_target": 0,
+     "prev_action": 1
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      18.0,
+      0.0,
+      0.0
+     ],
+     "choice": 0,
+     "prev_target": 0,
+     "prev_action": 2
+    },
+    "off": {
+     "early": [
+      19.0,
+      20.0,
+      19.0
+     ],
+     "choice": 1,
+     "prev_target": 0,
+     "prev_action": 2
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      0.0,
+      20.0,
+      0.0
+     ],
+     "choice": 1,
+     "prev_target": 1,
+     "prev_action": 0
+    },
+    "off": {
+     "early": [
+      17.0,
+      20.0,
+      21.0
+     ],
+     "choice": 1,
+     "prev_target": 1,
+     "prev_action": 0
+    }
+   }
+  ],
+  "5": [
+   {
+    "drive": {
+     "early": [
+      0.0,
+      0.0,
+      20.0
+     ],
+     "choice": 2,
+     "prev_target": 2,
+     "prev_action": 0
+    },
+    "off": {
+     "early": [
+      19.0,
+      18.0,
+      19.0
+     ],
+     "choice": 2,
+     "prev_target": 2,
+     "prev_action": 0
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      0.0,
+      0.0,
+      18.0
+     ],
+     "choice": 2,
+     "prev_target": 2,
+     "prev_action": 0
+    },
+    "off": {
+     "early": [
+      19.0,
+      15.0,
+      22.0
+     ],
+     "choice": 2,
+     "prev_target": 2,
+     "prev_action": 0
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      0.0,
+      18.0,
+      0.0
+     ],
+     "choice": 1,
+     "prev_target": 1,
+     "prev_action": 2
+    },
+    "off": {
+     "early": [
+      19.0,
+      21.0,
+      20.0
+     ],
+     "choice": 0,
+     "prev_target": 1,
+     "prev_action": 2
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      0.0,
+      20.0,
+      0.0
+     ],
+     "choice": 1,
+     "prev_target": 1,
+     "prev_action": 0
+    },
+    "off": {
+     "early": [
+      19.0,
+      21.0,
+      20.0
+     ],
+     "choice": 0,
+     "prev_target": 1,
+     "prev_action": 0
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      0.0,
+      0.0,
+      18.0
+     ],
+     "choice": 2,
+     "prev_target": 2,
+     "prev_action": 0
+    },
+    "off": {
+     "early": [
+      18.0,
+      18.0,
+      19.0
+     ],
+     "choice": 1,
+     "prev_target": 2,
+     "prev_action": 0
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      19.0,
+      0.0,
+      0.0
+     ],
+     "choice": 0,
+     "prev_target": 0,
+     "prev_action": 1
+    },
+    "off": {
+     "early": [
+      20.0,
+      19.0,
+      21.0
+     ],
+     "choice": 0,
+     "prev_target": 0,
+     "prev_action": 1
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      0.0,
+      19.0,
+      0.0
+     ],
+     "choice": 1,
+     "prev_target": 1,
+     "prev_action": 2
+    },
+    "off": {
+     "early": [
+      19.0,
+      19.0,
+      19.0
+     ],
+     "choice": 2,
+     "prev_target": 1,
+     "prev_action": 2
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      19.0,
+      0.0,
+      0.0
+     ],
+     "choice": 0,
+     "prev_target": 0,
+     "prev_action": 2
+    },
+    "off": {
+     "early": [
+      20.0,
+      20.0,
+      18.0
+     ],
+     "choice": 0,
+     "prev_target": 0,
+     "prev_action": 2
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      0.0,
+      0.0,
+      16.0
+     ],
+     "choice": 2,
+     "prev_target": 2,
+     "prev_action": 1
+    },
+    "off": {
+     "early": [
+      21.0,
+      18.0,
+      20.0
+     ],
+     "choice": 1,
+     "prev_target": 2,
+     "prev_action": 1
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      19.0,
+      0.0,
+      0.0
+     ],
+     "choice": 0,
+     "prev_target": 0,
+     "prev_action": 2
+    },
+    "off": {
+     "early": [
+      19.0,
+      19.0,
+      18.0
+     ],
+     "choice": 0,
+     "prev_target": 0,
+     "prev_action": 2
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      15.0,
+      0.0,
+      0.0
+     ],
+     "choice": 0,
+     "prev_target": 0,
+     "prev_action": 1
+    },
+    "off": {
+     "early": [
+      19.0,
+      19.0,
+      21.0
+     ],
+     "choice": 2,
+     "prev_target": 0,
+     "prev_action": 1
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      20.0,
+      0.0,
+      0.0
+     ],
+     "choice": 0,
+     "prev_target": 0,
+     "prev_action": 2
+    },
+    "off": {
+     "early": [
+      20.0,
+      21.0,
+      19.0
+     ],
+     "choice": 1,
+     "prev_target": 0,
+     "prev_action": 2
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      0.0,
+      0.0,
+      22.0
+     ],
+     "choice": 2,
+     "prev_target": 2,
+     "prev_action": 1
+    },
+    "off": {
+     "early": [
+      22.0,
+      20.0,
+      20.0
+     ],
+     "choice": 0,
+     "prev_target": 2,
+     "prev_action": 1
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      0.0,
+      19.0,
+      0.0
+     ],
+     "choice": 1,
+     "prev_target": 1,
+     "prev_action": 0
+    },
+    "off": {
+     "early": [
+      19.0,
+      18.0,
+      20.0
+     ],
+     "choice": 0,
+     "prev_target": 1,
+     "prev_action": 0
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      0.0,
+      0.0,
+      20.0
+     ],
+     "choice": 2,
+     "prev_target": 2,
+     "prev_action": 0
+    },
+    "off": {
+     "early": [
+      20.0,
+      17.0,
+      20.0
+     ],
+     "choice": 1,
+     "prev_target": 2,
+     "prev_action": 0
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      0.0,
+      19.0,
+      0.0
+     ],
+     "choice": 1,
+     "prev_target": 1,
+     "prev_action": 2
+    },
+    "off": {
+     "early": [
+      19.0,
+      20.0,
+      20.0
+     ],
+     "choice": 0,
+     "prev_target": 1,
+     "prev_action": 2
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      19.0,
+      0.0,
+      0.0
+     ],
+     "choice": 0,
+     "prev_target": 0,
+     "prev_action": 2
+    },
+    "off": {
+     "early": [
+      19.0,
+      19.0,
+      20.0
+     ],
+     "choice": 0,
+     "prev_target": 0,
+     "prev_action": 2
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      0.0,
+      24.0,
+      0.0
+     ],
+     "choice": 1,
+     "prev_target": 1,
+     "prev_action": 2
+    },
+    "off": {
+     "early": [
+      20.0,
+      21.0,
+      20.0
+     ],
+     "choice": 2,
+     "prev_target": 1,
+     "prev_action": 2
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      0.0,
+      20.0,
+      0.0
+     ],
+     "choice": 1,
+     "prev_target": 1,
+     "prev_action": 2
+    },
+    "off": {
+     "early": [
+      20.0,
+      20.0,
+      22.0
+     ],
+     "choice": 0,
+     "prev_target": 1,
+     "prev_action": 2
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      0.0,
+      19.0,
+      0.0
+     ],
+     "choice": 1,
+     "prev_target": 1,
+     "prev_action": 2
+    },
+    "off": {
+     "early": [
+      20.0,
+      20.0,
+      20.0
+     ],
+     "choice": 2,
+     "prev_target": 1,
+     "prev_action": 2
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      0.0,
+      20.0,
+      0.0
+     ],
+     "choice": 1,
+     "prev_target": 1,
+     "prev_action": 2
+    },
+    "off": {
+     "early": [
+      21.0,
+      20.0,
+      19.0
+     ],
+     "choice": 0,
+     "prev_target": 1,
+     "prev_action": 2
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      19.0,
+      0.0,
+      0.0
+     ],
+     "choice": 0,
+     "prev_target": 0,
+     "prev_action": 1
+    },
+    "off": {
+     "early": [
+      19.0,
+      15.0,
+      20.0
+     ],
+     "choice": 0,
+     "prev_target": 0,
+     "prev_action": 1
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      19.0,
+      0.0,
+      0.0
+     ],
+     "choice": 0,
+     "prev_target": 0,
+     "prev_action": 2
+    },
+    "off": {
+     "early": [
+      21.0,
+      19.0,
+      19.0
+     ],
+     "choice": 1,
+     "prev_target": 0,
+     "prev_action": 2
+    }
+   }
+  ],
+  "6": [
+   {
+    "drive": {
+     "early": [
+      0.0,
+      21.0,
+      0.0
+     ],
+     "choice": 1,
+     "prev_target": 1,
+     "prev_action": 0
+    },
+    "off": {
+     "early": [
+      20.0,
+      19.0,
+      19.0
+     ],
+     "choice": 1,
+     "prev_target": 1,
+     "prev_action": 0
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      19.0,
+      0.0,
+      0.0
+     ],
+     "choice": 0,
+     "prev_target": 0,
+     "prev_action": 1
+    },
+    "off": {
+     "early": [
+      20.0,
+      20.0,
+      17.0
+     ],
+     "choice": 1,
+     "prev_target": 0,
+     "prev_action": 1
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      0.0,
+      0.0,
+      17.0
+     ],
+     "choice": 2,
+     "prev_target": 2,
+     "prev_action": 0
+    },
+    "off": {
+     "early": [
+      18.0,
+      18.0,
+      20.0
+     ],
+     "choice": 1,
+     "prev_target": 2,
+     "prev_action": 0
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      20.0,
+      0.0,
+      0.0
+     ],
+     "choice": 0,
+     "prev_target": 0,
+     "prev_action": 1
+    },
+    "off": {
+     "early": [
+      19.0,
+      21.0,
+      18.0
+     ],
+     "choice": 0,
+     "prev_target": 0,
+     "prev_action": 1
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      0.0,
+      0.0,
+      19.0
+     ],
+     "choice": 2,
+     "prev_target": 2,
+     "prev_action": 1
+    },
+    "off": {
+     "early": [
+      20.0,
+      19.0,
+      19.0
+     ],
+     "choice": 1,
+     "prev_target": 2,
+     "prev_action": 1
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      0.0,
+      0.0,
+      19.0
+     ],
+     "choice": 2,
+     "prev_target": 2,
+     "prev_action": 1
+    },
+    "off": {
+     "early": [
+      21.0,
+      19.0,
+      19.0
+     ],
+     "choice": 2,
+     "prev_target": 2,
+     "prev_action": 1
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      16.0,
+      0.0,
+      0.0
+     ],
+     "choice": 0,
+     "prev_target": 0,
+     "prev_action": 1
+    },
+    "off": {
+     "early": [
+      19.0,
+      20.0,
+      21.0
+     ],
+     "choice": 1,
+     "prev_target": 0,
+     "prev_action": 1
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      17.0,
+      0.0,
+      0.0
+     ],
+     "choice": 0,
+     "prev_target": 0,
+     "prev_action": 1
+    },
+    "off": {
+     "early": [
+      18.0,
+      20.0,
+      18.0
+     ],
+     "choice": 1,
+     "prev_target": 0,
+     "prev_action": 1
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      18.0,
+      0.0,
+      0.0
+     ],
+     "choice": 0,
+     "prev_target": 0,
+     "prev_action": 2
+    },
+    "off": {
+     "early": [
+      20.0,
+      20.0,
+      19.0
+     ],
+     "choice": 0,
+     "prev_target": 0,
+     "prev_action": 2
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      0.0,
+      0.0,
+      18.0
+     ],
+     "choice": 2,
+     "prev_target": 2,
+     "prev_action": 1
+    },
+    "off": {
+     "early": [
+      18.0,
+      19.0,
+      20.0
+     ],
+     "choice": 0,
+     "prev_target": 2,
+     "prev_action": 1
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      14.0,
+      0.0,
+      0.0
+     ],
+     "choice": 0,
+     "prev_target": 0,
+     "prev_action": 1
+    },
+    "off": {
+     "early": [
+      18.0,
+      20.0,
+      19.0
+     ],
+     "choice": 1,
+     "prev_target": 0,
+     "prev_action": 1
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      19.0,
+      0.0,
+      0.0
+     ],
+     "choice": 0,
+     "prev_target": 0,
+     "prev_action": 1
+    },
+    "off": {
+     "early": [
+      20.0,
+      19.0,
+      16.0
+     ],
+     "choice": 1,
+     "prev_target": 0,
+     "prev_action": 1
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      0.0,
+      20.0,
+      0.0
+     ],
+     "choice": 1,
+     "prev_target": 1,
+     "prev_action": 0
+    },
+    "off": {
+     "early": [
+      17.0,
+      19.0,
+      18.0
+     ],
+     "choice": 0,
+     "prev_target": 1,
+     "prev_action": 0
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      19.0,
+      0.0,
+      0.0
+     ],
+     "choice": 0,
+     "prev_target": 0,
+     "prev_action": 1
+    },
+    "off": {
+     "early": [
+      20.0,
+      20.0,
+      23.0
+     ],
+     "choice": 1,
+     "prev_target": 0,
+     "prev_action": 1
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      0.0,
+      0.0,
+      20.0
+     ],
+     "choice": 2,
+     "prev_target": 2,
+     "prev_action": 1
+    },
+    "off": {
+     "early": [
+      19.0,
+      19.0,
+      20.0
+     ],
+     "choice": 1,
+     "prev_target": 2,
+     "prev_action": 1
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      0.0,
+      0.0,
+      19.0
+     ],
+     "choice": 2,
+     "prev_target": 2,
+     "prev_action": 1
+    },
+    "off": {
+     "early": [
+      20.0,
+      19.0,
+      20.0
+     ],
+     "choice": 0,
+     "prev_target": 2,
+     "prev_action": 1
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      16.0,
+      0.0,
+      0.0
+     ],
+     "choice": 0,
+     "prev_target": 0,
+     "prev_action": 1
+    },
+    "off": {
+     "early": [
+      18.0,
+      20.0,
+      20.0
+     ],
+     "choice": 1,
+     "prev_target": 0,
+     "prev_action": 1
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      17.0,
+      0.0,
+      0.0
+     ],
+     "choice": 0,
+     "prev_target": 0,
+     "prev_action": 1
+    },
+    "off": {
+     "early": [
+      18.0,
+      21.0,
+      18.0
+     ],
+     "choice": 2,
+     "prev_target": 0,
+     "prev_action": 1
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      0.0,
+      0.0,
+      16.0
+     ],
+     "choice": 2,
+     "prev_target": 2,
+     "prev_action": 1
+    },
+    "off": {
+     "early": [
+      22.0,
+      21.0,
+      18.0
+     ],
+     "choice": 0,
+     "prev_target": 2,
+     "prev_action": 1
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      20.0,
+      0.0,
+      0.0
+     ],
+     "choice": 0,
+     "prev_target": 0,
+     "prev_action": 1
+    },
+    "off": {
+     "early": [
+      20.0,
+      20.0,
+      17.0
+     ],
+     "choice": 0,
+     "prev_target": 0,
+     "prev_action": 1
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      0.0,
+      0.0,
+      19.0
+     ],
+     "choice": 2,
+     "prev_target": 2,
+     "prev_action": 0
+    },
+    "off": {
+     "early": [
+      20.0,
+      20.0,
+      18.0
+     ],
+     "choice": 0,
+     "prev_target": 2,
+     "prev_action": 0
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      0.0,
+      0.0,
+      19.0
+     ],
+     "choice": 2,
+     "prev_target": 2,
+     "prev_action": 0
+    },
+    "off": {
+     "early": [
+      19.0,
+      20.0,
+      20.0
+     ],
+     "choice": 1,
+     "prev_target": 2,
+     "prev_action": 0
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      0.0,
+      0.0,
+      21.0
+     ],
+     "choice": 2,
+     "prev_target": 2,
+     "prev_action": 0
+    },
+    "off": {
+     "early": [
+      21.0,
+      18.0,
+      20.0
+     ],
+     "choice": 2,
+     "prev_target": 2,
+     "prev_action": 0
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      0.0,
+      0.0,
+      17.0
+     ],
+     "choice": 2,
+     "prev_target": 2,
+     "prev_action": 1
+    },
+    "off": {
+     "early": [
+      21.0,
+      19.0,
+      20.0
+     ],
+     "choice": 1,
+     "prev_target": 2,
+     "prev_action": 1
+    }
+   }
+  ],
+  "7": [
+   {
+    "drive": {
+     "early": [
+      16.0,
+      0.0,
+      0.0
+     ],
+     "choice": 0,
+     "prev_target": 0,
+     "prev_action": 1
+    },
+    "off": {
+     "early": [
+      19.0,
+      19.0,
+      18.0
+     ],
+     "choice": 1,
+     "prev_target": 0,
+     "prev_action": 1
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      0.0,
+      0.0,
+      21.0
+     ],
+     "choice": 2,
+     "prev_target": 2,
+     "prev_action": 1
+    },
+    "off": {
+     "early": [
+      20.0,
+      18.0,
+      20.0
+     ],
+     "choice": 0,
+     "prev_target": 2,
+     "prev_action": 1
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      0.0,
+      19.0,
+      0.0
+     ],
+     "choice": 1,
+     "prev_target": 1,
+     "prev_action": 0
+    },
+    "off": {
+     "early": [
+      20.0,
+      21.0,
+      21.0
+     ],
+     "choice": 1,
+     "prev_target": 1,
+     "prev_action": 0
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      17.0,
+      0.0,
+      0.0
+     ],
+     "choice": 0,
+     "prev_target": 0,
+     "prev_action": 2
+    },
+    "off": {
+     "early": [
+      18.0,
+      21.0,
+      18.0
+     ],
+     "choice": 1,
+     "prev_target": 0,
+     "prev_action": 2
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      20.0,
+      0.0,
+      0.0
+     ],
+     "choice": 0,
+     "prev_target": 0,
+     "prev_action": 1
+    },
+    "off": {
+     "early": [
+      20.0,
+      20.0,
+      19.0
+     ],
+     "choice": 0,
+     "prev_target": 0,
+     "prev_action": 1
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      0.0,
+      0.0,
+      20.0
+     ],
+     "choice": 2,
+     "prev_target": 2,
+     "prev_action": 0
+    },
+    "off": {
+     "early": [
+      20.0,
+      21.0,
+      21.0
+     ],
+     "choice": 0,
+     "prev_target": 2,
+     "prev_action": 0
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      0.0,
+      16.0,
+      0.0
+     ],
+     "choice": 1,
+     "prev_target": 1,
+     "prev_action": 0
+    },
+    "off": {
+     "early": [
+      18.0,
+      19.0,
+      21.0
+     ],
+     "choice": 0,
+     "prev_target": 1,
+     "prev_action": 0
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      17.0,
+      0.0,
+      0.0
+     ],
+     "choice": 0,
+     "prev_target": 0,
+     "prev_action": 1
+    },
+    "off": {
+     "early": [
+      20.0,
+      18.0,
+      20.0
+     ],
+     "choice": 0,
+     "prev_target": 0,
+     "prev_action": 1
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      0.0,
+      16.0,
+      0.0
+     ],
+     "choice": 1,
+     "prev_target": 1,
+     "prev_action": 0
+    },
+    "off": {
+     "early": [
+      19.0,
+      20.0,
+      18.0
+     ],
+     "choice": 0,
+     "prev_target": 1,
+     "prev_action": 0
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      0.0,
+      0.0,
+      19.0
+     ],
+     "choice": 2,
+     "prev_target": 2,
+     "prev_action": 0
+    },
+    "off": {
+     "early": [
+      20.0,
+      19.0,
+      19.0
+     ],
+     "choice": 0,
+     "prev_target": 2,
+     "prev_action": 0
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      0.0,
+      0.0,
+      19.0
+     ],
+     "choice": 2,
+     "prev_target": 2,
+     "prev_action": 0
+    },
+    "off": {
+     "early": [
+      17.0,
+      19.0,
+      19.0
+     ],
+     "choice": 0,
+     "prev_target": 2,
+     "prev_action": 0
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      0.0,
+      0.0,
+      20.0
+     ],
+     "choice": 2,
+     "prev_target": 2,
+     "prev_action": 0
+    },
+    "off": {
+     "early": [
+      20.0,
+      23.0,
+      21.0
+     ],
+     "choice": 1,
+     "prev_target": 2,
+     "prev_action": 0
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      19.0,
+      0.0,
+      0.0
+     ],
+     "choice": 0,
+     "prev_target": 0,
+     "prev_action": 1
+    },
+    "off": {
+     "early": [
+      20.0,
+      19.0,
+      18.0
+     ],
+     "choice": 0,
+     "prev_target": 0,
+     "prev_action": 1
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      0.0,
+      19.0,
+      0.0
+     ],
+     "choice": 1,
+     "prev_target": 1,
+     "prev_action": 0
+    },
+    "off": {
+     "early": [
+      20.0,
+      20.0,
+      21.0
+     ],
+     "choice": 0,
+     "prev_target": 1,
+     "prev_action": 0
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      0.0,
+      17.0,
+      0.0
+     ],
+     "choice": 1,
+     "prev_target": 1,
+     "prev_action": 2
+    },
+    "off": {
+     "early": [
+      19.0,
+      17.0,
+      19.0
+     ],
+     "choice": 0,
+     "prev_target": 1,
+     "prev_action": 2
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      0.0,
+      17.0,
+      0.0
+     ],
+     "choice": 1,
+     "prev_target": 1,
+     "prev_action": 0
+    },
+    "off": {
+     "early": [
+      17.0,
+      19.0,
+      21.0
+     ],
+     "choice": 1,
+     "prev_target": 1,
+     "prev_action": 0
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      17.0,
+      0.0,
+      0.0
+     ],
+     "choice": 0,
+     "prev_target": 0,
+     "prev_action": 1
+    },
+    "off": {
+     "early": [
+      19.0,
+      19.0,
+      17.0
+     ],
+     "choice": 1,
+     "prev_target": 0,
+     "prev_action": 1
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      22.0,
+      0.0,
+      0.0
+     ],
+     "choice": 0,
+     "prev_target": 0,
+     "prev_action": 2
+    },
+    "off": {
+     "early": [
+      22.0,
+      20.0,
+      18.0
+     ],
+     "choice": 2,
+     "prev_target": 0,
+     "prev_action": 2
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      19.0,
+      0.0,
+      0.0
+     ],
+     "choice": 0,
+     "prev_target": 0,
+     "prev_action": 1
+    },
+    "off": {
+     "early": [
+      18.0,
+      19.0,
+      19.0
+     ],
+     "choice": 2,
+     "prev_target": 0,
+     "prev_action": 1
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      0.0,
+      17.0,
+      0.0
+     ],
+     "choice": 1,
+     "prev_target": 1,
+     "prev_action": 0
+    },
+    "off": {
+     "early": [
+      20.0,
+      20.0,
+      20.0
+     ],
+     "choice": 0,
+     "prev_target": 1,
+     "prev_action": 0
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      0.0,
+      0.0,
+      20.0
+     ],
+     "choice": 2,
+     "prev_target": 2,
+     "prev_action": 0
+    },
+    "off": {
+     "early": [
+      20.0,
+      20.0,
+      20.0
+     ],
+     "choice": 0,
+     "prev_target": 2,
+     "prev_action": 0
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      0.0,
+      0.0,
+      13.0
+     ],
+     "choice": 2,
+     "prev_target": 2,
+     "prev_action": 0
+    },
+    "off": {
+     "early": [
+      18.0,
+      22.0,
+      16.0
+     ],
+     "choice": 0,
+     "prev_target": 2,
+     "prev_action": 0
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      0.0,
+      18.0,
+      0.0
+     ],
+     "choice": 1,
+     "prev_target": 1,
+     "prev_action": 0
+    },
+    "off": {
+     "early": [
+      18.0,
+      19.0,
+      20.0
+     ],
+     "choice": 0,
+     "prev_target": 1,
+     "prev_action": 0
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      0.0,
+      18.0,
+      0.0
+     ],
+     "choice": 1,
+     "prev_target": 1,
+     "prev_action": 2
+    },
+    "off": {
+     "early": [
+      20.0,
+      18.0,
+      19.0
+     ],
+     "choice": 0,
+     "prev_target": 1,
+     "prev_action": 2
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      0.0,
+      17.0,
+      0.0
+     ],
+     "choice": 1,
+     "prev_target": 1,
+     "prev_action": 0
+    },
+    "off": {
+     "early": [
+      21.0,
+      19.0,
+      16.0
+     ],
+     "choice": 0,
+     "prev_target": 1,
+     "prev_action": 0
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      18.0,
+      0.0,
+      0.0
+     ],
+     "choice": 0,
+     "prev_target": 0,
+     "prev_action": 1
+    },
+    "off": {
+     "early": [
+      20.0,
+      19.0,
+      20.0
+     ],
+     "choice": 0,
+     "prev_target": 0,
+     "prev_action": 1
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      0.0,
+      0.0,
+      16.0
+     ],
+     "choice": 2,
+     "prev_target": 2,
+     "prev_action": 0
+    },
+    "off": {
+     "early": [
+      20.0,
+      18.0,
+      18.0
+     ],
+     "choice": 2,
+     "prev_target": 2,
+     "prev_action": 0
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      0.0,
+      17.0,
+      0.0
+     ],
+     "choice": 1,
+     "prev_target": 1,
+     "prev_action": 0
+    },
+    "off": {
+     "early": [
+      19.0,
+      18.0,
+      21.0
+     ],
+     "choice": 0,
+     "prev_target": 1,
+     "prev_action": 0
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      0.0,
+      0.0,
+      22.0
+     ],
+     "choice": 2,
+     "prev_target": 2,
+     "prev_action": 0
+    },
+    "off": {
+     "early": [
+      22.0,
+      20.0,
+      22.0
+     ],
+     "choice": 0,
+     "prev_target": 2,
+     "prev_action": 0
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      0.0,
+      16.0,
+      0.0
+     ],
+     "choice": 1,
+     "prev_target": 1,
+     "prev_action": 0
+    },
+    "off": {
+     "early": [
+      19.0,
+      19.0,
+      18.0
+     ],
+     "choice": 1,
+     "prev_target": 1,
+     "prev_action": 0
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      17.0,
+      0.0,
+      0.0
+     ],
+     "choice": 0,
+     "prev_target": 0,
+     "prev_action": 1
+    },
+    "off": {
+     "early": [
+      19.0,
+      21.0,
+      19.0
+     ],
+     "choice": 1,
+     "prev_target": 0,
+     "prev_action": 1
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      16.0,
+      0.0,
+      0.0
+     ],
+     "choice": 0,
+     "prev_target": 0,
+     "prev_action": 1
+    },
+    "off": {
+     "early": [
+      19.0,
+      20.0,
+      18.0
+     ],
+     "choice": 0,
+     "prev_target": 0,
+     "prev_action": 1
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      18.0,
+      0.0,
+      0.0
+     ],
+     "choice": 0,
+     "prev_target": 0,
+     "prev_action": 1
+    },
+    "off": {
+     "early": [
+      19.0,
+      19.0,
+      20.0
+     ],
+     "choice": 1,
+     "prev_target": 0,
+     "prev_action": 1
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      0.0,
+      0.0,
+      17.0
+     ],
+     "choice": 2,
+     "prev_target": 2,
+     "prev_action": 1
+    },
+    "off": {
+     "early": [
+      21.0,
+      20.0,
+      20.0
+     ],
+     "choice": 0,
+     "prev_target": 2,
+     "prev_action": 1
+    }
+   },
+   {
+    "drive": {
+     "early": [
+      0.0,
+      0.0,
+      19.0
+     ],
+     "choice": 2,
+     "prev_target": 2,
+     "prev_action": 0
+    },
+    "off": {
+     "early": [
+      19.0,
+      19.0,
+      19.0
+     ],
+     "choice": 0,
+     "prev_target": 2,
+     "prev_action": 0
+    }
+   }
+  ]
+ }
+}

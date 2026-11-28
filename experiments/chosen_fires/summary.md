@@ -435,6 +435,17 @@ trial 0); it was not trained.
 - **Seed 5 is the only seed where the firing changed which groups survive.** One seed is an
   anecdote, not a pattern. It is reported because it is the largest per-seed gain (+0.200
   over G8).
+- **Caveat found later (2026-11-29, post hoc): the window carries over into the next
+  decision.** The corrective-credit test's pre-run check exposed this, and
+  `posthoc_carryover.py` measured it here.
+  - After a G7 window, the next trial's deterministic decision went to the driven group 42.9%
+    of the time (per seed 12.5–65.0%). After a G8 sham window it went there 21.1% of the time.
+    Those groups win 23.1% and 22.9% of all trials.
+  - G9: 81.8%, against a base rate of 27.0%.
+  - So G7's firing also biased the next decision toward the driven group, with that trial's
+    stimulus and gate. This does not change the verdicts: G7 still did not beat its sham.
+    But part of what G7 did to the weights came through these carried-over next trials, not
+    the window alone.
 
 ## Files
 
@@ -446,6 +457,7 @@ trial 0); it was not trained.
 - `make_figs.py` → `fig_endpoint.png`, `fig_curves.png`.
 - `tables.py`: prints every table above.
 - `posthoc.py` → `posthoc.json`: block-wise dead-group counts (post hoc).
+- `posthoc_carryover.py` → `posthoc_carryover.json`: next-decision carry-over (post hoc).
 - `posthoc_replay.py`, `run_posthoc.py` → `posthoc/replay_{G7,G8}_s{0..7}.json` (committed)
   and `.npz` (32 MB, not committed; the replay regenerates them exactly), `log_posthoc.txt`.
 - `posthoc_mechanism.py` → `posthoc/mechanism.json`, `posthoc/mechanism_out.md`: the weight
