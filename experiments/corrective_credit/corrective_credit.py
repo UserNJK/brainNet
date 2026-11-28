@@ -9,16 +9,20 @@ settle steps are split:
   30 steps  plain settle; the action's gate holds under the error's dopamine
   60 steps  corrective window: gate -> the reward target's columns; dopamine set to the
             teacher value 1 + 2 * reward_mag * (1 - EMA) (the EMA is not updated); the
-            trial's stimulus re-presented, target group +2, the other groups -24
-            (C2 sham: all three groups -24)
-  30 steps  plain settle; the target's gate holds until the next decision
+            trial's stimulus re-presented, target group +2, the other groups -8
+            (C2 sham: all three groups -8)
+  30 steps  plain settle
+ 240 steps  plain rest (Amendment 1); the target's gate holds until the next decision
+
+Amendment 1 (PLAN.md): the registered -24 drove the silenced groups' membranes to about
+-446 mV (no floor), so they could not compete in the next decision; -8 keeps the rivals at 0
+spikes, and the 240 rest steps let hyperpolarization and the target's adaptation fade.
 
   C1  corrective window
   C2  sham window (the target group does not fire)
   C3  C1 with the reward and the corrected group from G4's permuted label sequence
 
-Correct trials make exactly G1's calls. Every trial is 240 steps, so the torch noise stream
-stays aligned with G1. present() is not overridden: probes, blocks and the endpoint are
+Correct trials make exactly G1's calls and are 240 steps; error trials are 480. present() is not overridden: probes, blocks and the endpoint are
 unchanged (no window at test). Nothing in src/ or in any earlier experiment folder changes.
 """
 from __future__ import annotations
@@ -37,7 +41,8 @@ eg, ge, cg, os_, ro, pb = cf.eg, cf.ge, cf.cg, cf.os_, cf.ro, cf.pb
 CONDITIONS = ('C1', 'C2', 'C3')
 MODE = {'C1': 'drive', 'C2': 'sham', 'C3': 'drive'}
 DRIVE = cf.DRIVE                                      # +2.0, as G7
-SILENCE = cf.SILENCE                                  # 24.0, as G7
+SILENCE = 8.0                                         # Amendment 1 (registered: 24.0)
+RECOVER = 240                                         # Amendment 1: rest steps, error trials
 ERR_STEPS, WINDOW, TAIL = 30, 60, 30                  # PLAN 9.4
 N_TRIALS = cf.N_TRIALS                                # 6000
 BLOCK_EVERY = cf.BLOCK_EVERY                          # 200
@@ -61,7 +66,7 @@ class CorrectLoop(ge.ExploreLoop):
     err_steps, window_steps, tail_steps = ERR_STEPS, WINDOW, TAIL
     tail_mode = 'plain'       # 'plain' (registered) or 'silence': all motor groups -24 in the
                               # trailing steps of a window trial (carry-over measurement)
-    recover_steps = 0         # extra plain steps after the tail, on window trials only
+    recover_steps = RECOVER   # extra plain steps after the tail, on window trials only
     rival_mode = 'silence'    # how the window keeps the other groups quiet: 'silence'
                               # (registered: -self.silence), 'wta' (present()'s WTA inhibition,
                               # from step wta_delay of the window) or 'none'

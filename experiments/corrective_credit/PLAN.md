@@ -4,7 +4,8 @@ Branch `corrective-credit`, cut from `chosen-fires` at `6853715`. Nothing is pus
 
 **Status: approved by the user as drafted (2026-11-29), with no changes.** `CRITERIA.md` was
 registered in the commit after the approval, before any code ran. Nothing was run before the
-approval.
+approval. **Amendment 1 (end of this file) was approved before any training run**, after
+pre-run check 6 found that the registered window carried over into the next decision.
 
 ## 1. Question
 
@@ -195,7 +196,7 @@ Commit as I go, on the local branch `corrective-credit`. No push.
 9. **No pre-measurement** (§2). Check 6 reports the carry-over instead.
 10. **Everything else as G1:** 6000 trials, blocks every 200, seeds 0–7, T2 only.
 
-## Amendment 1 (PROPOSED 2026-11-29, awaiting your OK; nothing has trained)
+## Amendment 1 (approved by the user 2026-11-29, before any training run)
 
 **What check 6 found.** On the trial-0 networks, after the registered window, the next trial's
 decision went to the previous target in 226 of 226 paired cases. After G1's plain settle it

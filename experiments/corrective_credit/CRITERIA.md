@@ -1,8 +1,10 @@
 # Corrective-credit test: pre-registered criteria
 
 Registered 2026-11-29, after the user approved `PLAN.md` as drafted and before any code ran.
-This file does not change after results are seen. Anything applied that is not written here
-is labelled **post hoc**.
+**Amended 2026-11-29, before any training run,** with the user's approval of `PLAN.md`
+Amendment 1. Only the conditions paragraph changed: the window's rivals get −8.0 instead of
+−24.0, and error trials get 240 rest steps. This file does not change after results are seen.
+Anything applied that is not written here is labelled **post hoc**.
 
 ## Quantities
 
@@ -21,17 +23,19 @@ error.
 **Conditions** (T2, seeds 0–7). Only R→M learns, starting from its trial-0 values; everything
 else is frozen. The paper's global EMA baseline is used, with 6000 training trials. The action
 and the gate are G1's: the WTA winner, and R→M ∩ its columns, set at each decision.
-- **C1.** After an error, the 120 settle steps are split:
+- **C1.** After an error, the 120 settle steps are split, and 240 rest steps follow:
   - 30 plain steps, with the action's gate under the error's dopamine;
   - a 60-step **corrective window**:
     - the gate moves to R→M ∩ the reward target's columns;
     - dopamine is set to 1 + 2·(1 − EMA), with the EMA not updated;
     - the trial's stimulus is re-presented, with the target group at +2.0 and the other two
-      groups at −24.0;
-  - 30 plain steps.
+      groups at −8.0;
+  - 30 plain steps;
+  - 240 plain rest steps (amended).
 
-  The target's gate holds until the next decision. Correct trials are G1's.
-- **C2 (sham).** C1, except that in the window all three groups get −24.0, so the target group
+  An error trial is 480 steps. The target's gate holds until the next decision. Correct trials
+  are G1's.
+- **C2 (sham).** C1, except that in the window all three groups get −8.0, so the target group
   does not fire.
 - **C3.** C1, with the reward and the corrected group both taken from G4's fixed permutation
   of the training label sequence (`default_rng([seed, 999]).permutation`). The class
