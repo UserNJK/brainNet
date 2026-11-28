@@ -1,8 +1,8 @@
 # Corrective-credit test: pre-registered criteria
 
-**DRAFT (2026-11-28), not yet registered.** It is registered by committing it, with any edits
-you make, after you approve `PLAN.md` and before any training run. After that it does not
-change. Anything applied that is not written here is labelled **post hoc**.
+Registered 2026-11-29, after the user approved `PLAN.md` as drafted and before any code ran.
+This file does not change after results are seen. Anything applied that is not written here
+is labelled **post hoc**.
 
 ## Quantities
 

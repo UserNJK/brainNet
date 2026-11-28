@@ -1,8 +1,10 @@
 # Corrective-credit test: plan
 
-**Status: DRAFT (2026-11-28), awaiting your OK.** Nothing has run. `CRITERIA.md` is a draft
-too. It gets registered (committed unchanged, or with your edits) before any training run.
-§9 lists the choices I made for you to accept or change.
+Branch `corrective-credit`, cut from `chosen-fires` at `6853715`. Nothing is pushed.
+
+**Status: approved by the user as drafted (2026-11-29), with no changes.** `CRITERIA.md` was
+registered in the commit after the approval, before any code ran. Nothing was run before the
+approval.
 
 ## 1. Question
 
@@ -172,7 +174,7 @@ Then a 40-trial smoke run of all three conditions. Its outputs are deleted befor
 
 Commit as I go, on the local branch `corrective-credit`. No push.
 
-## 9. Choices for you to accept or change
+## 9. Choices (approved as drafted)
 
 1. **Base: G1 (deterministic), not G5 (ε-greedy).** Exploration added nothing in two tests,
    and the corrective window replaces it as the way a losing group gets trained.
