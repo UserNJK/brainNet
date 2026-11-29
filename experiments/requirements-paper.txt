@@ -1,0 +1,96 @@
+# Exact versions used for the paper runs.
+#
+# Python 3.10.14 on Windows 11, PyTorch CUDA 12.4 build. The provenance block that
+# the runners write into every result file (docs/**/*.json: "python", "torch",
+# "numpy", "matplotlib") records exactly these versions for every stored run.
+# The rest is the full installed dependency tree of the packages the paper code
+# imports (torch, numpy, matplotlib, transformers, reportlab), read from the
+# environment the runs used; all of it was installed before the papers.
+#
+# Install into a fresh Python 3.10 virtual environment, from the repository root:
+#
+#     pip install -r experiments/requirements-paper.txt
+#     pip install -e .                 # or: pip install bioneuron==1.8.0
+#
+# CPU-only machine: replace the cu124 index line below with
+#     --extra-index-url https://download.pytorch.org/whl/cpu
+# and the torch pin with torch==2.6.0. The pattern-recognition runs force
+# device='cpu' and do not depend on the CUDA build; the passkey GPU engine
+# (run_passkey.py --engine gpu) needs CUDA.
+#
+# scipy is deliberately not listed. The study environment had no scipy until
+# 2026-11-24, after the papers, and pattern_battery.linear_bound returns -1
+# without it, as the pattern paper states. With scipy installed, linear_bound
+# brute-forces LPs over exemplar subsets instead (hours on adjpair4), and
+# docs/make_rowcount_baselines.py writes "36/36"-style bounds where the stored
+# file says "unavailable (needs scipy)". The Wilcoxon p-values in
+# docs/control_stats.json do need scipy; they were most likely computed in the
+# Python 3.8 environment described below, which has scipy 1.10.1.
+#
+# GPT-2 for the memory-lobe / passkey runs: openai-community/gpt2, Hugging Face
+# revision 607a30d783dfa663caf39e06633721c8d4cfcd7e (downloaded on first use).
+#
+# A second environment drew some figures. The PNG metadata of docs/pattern_figs/
+# pfig1-pfig8 says Matplotlib 3.7.5, which was a separate Python 3.8 install
+# (torch 2.2.2+cu118, numpy 1.24.3, matplotlib 3.7.5, scipy 1.10.1). That
+# environment cannot install bioneuron 1.8.0 (Python >= 3.10). Redrawn with the
+# pins below, pfig1-3 and pfig5-8 are pixel-identical to the stored files and
+# pfig4_mechanism differs in 0.6% of pixels by one intensity level
+# (anti-aliasing). Every other figure and result file that the scripts in
+# experiments/README.md regenerate from stored results comes out identical with
+# these pins (text files up to CRLF/LF line endings), except
+# docs/passkey/gate_table.md, which then also lists the gate runs added after it
+# was last written.
+
+--extra-index-url https://download.pytorch.org/whl/cu124
+
+# what the paper code imports
+torch==2.6.0+cu124
+numpy==2.2.6
+matplotlib==3.10.9
+transformers==5.18.0
+reportlab==5.0.0          # PDF reports only (docs/make_report.py, docs/make_desire_report.py, ...)
+
+# their dependencies, as installed
+annotated-doc==0.0.5
+anyio==4.15.1
+certifi==2026.7.22
+charset-normalizer==3.4.7
+click==8.5.0
+colorama==0.4.6
+contourpy==1.3.2
+cycler==0.12.1
+exceptiongroup==1.3.1
+filelock==3.20.0
+fonttools==4.63.0
+fsspec==2025.12.0
+h11==0.16.0
+hf-xet==1.6.0
+httpcore==1.0.9
+httpx==0.28.1
+huggingface_hub==1.33.0
+idna==3.20
+Jinja2==3.1.6
+kiwisolver==1.5.0
+markdown-it-py==4.2.0
+MarkupSafe==3.0.2
+mdurl==0.1.2
+mpmath==1.3.0
+networkx==3.4.2
+packaging==25.0
+pillow==12.3.0
+Pygments==2.21.0
+pyparsing==3.3.2
+python-dateutil==2.9.0.post0
+PyYAML==6.0.3
+regex==2026.9.29
+rich==15.0.0
+safetensors==0.8.0
+shellingham==1.5.4
+six==1.17.0
+sympy==1.13.1
+tokenizers==0.23.2
+tomli==2.4.1
+tqdm==4.70.1
+typer==0.27.2
+typing_extensions==4.16.0
