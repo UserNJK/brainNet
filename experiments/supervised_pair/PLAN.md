@@ -2,9 +2,8 @@
 
 Branch `supervised-pair`, cut from `corrective-credit` at `1afd76d`. Nothing is pushed.
 
-**Status: DRAFT (2026-11-30), awaiting your OK.** `CRITERIA.md` is a draft too. It gets
-registered (committed unchanged, or with your edits) before any main-seed run. §9 lists the
-choices for you to accept or change.
+**Status: approved by the user as drafted (2026-11-30), with no changes.** `CRITERIA.md` was
+registered in the commit after the approval, before any main-seed run.
 - The only runs so far are two **pilots on the held-out pilot seed 100** (§3), not on any main
   seed. The output-stage test used seed 100 the same way to set O3's η.
 
@@ -181,7 +180,7 @@ Then a 40-trial smoke run of all three conditions. Its outputs are deleted befor
 
 Commit as I go, on the local branch `supervised-pair`. No push.
 
-## 9. Choices for you to accept or change
+## 9. Choices (approved as drafted)
 
 1. **Learning only on errors**, as the perceptron does, with no reward on correct trials.
    - The alternative is to keep G1's reward events as well. They would no longer be balanced
