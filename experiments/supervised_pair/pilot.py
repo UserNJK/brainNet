@@ -28,6 +28,10 @@ os_run = importlib.util.module_from_spec(_s); _s.loader.exec_module(os_run)
 SEED, N, BLOCK = 100, 1500, 250
 OUT = os.path.join(HERE, 'pilot')
 JOBS = [('S1', 1.0), ('S1', 0.5), ('S2', 1.0), ('G1', None)]
+# second pilot: the long-phase variant (each phase gated for 240 steps, as G1's gate is held
+# from one decision to the next): W 240; window 60 + 180 held; then 90 rest steps, gate closed
+LONG = dict(w_steps=240, t_hold_steps=180, tail_steps=0, rest_steps=90)
+JOBS2 = [('S1', 1.0, 'long'), ('S2', 1.0, 'long')]
 
 
 def rm_stats(loop):
@@ -46,7 +50,7 @@ def rm_stats(loop):
     return out
 
 
-def job(cond, m):
+def job(cond, m, variant=None):
     torch.set_num_threads(1)
     t0 = time.time()
     saved = torch.load(os_run.net_path('T2', SEED), weights_only=False)
@@ -57,6 +61,9 @@ def job(cond, m):
         loop._o0, loop._o1 = ref._o0, ref._o1
     else:
         loop = sp.setup(saved['loop'], saved['W0'], cond, SEED, m=m)
+        if variant == 'long':
+            for k, v in LONG.items():
+                setattr(loop, k, v)
         loop.log = sp.new_log()
     rec0 = os_.record_endpoint(loop, 'T2', SEED)
     s0 = rm_stats(loop)
@@ -89,7 +96,8 @@ def job(cond, m):
                    drive_t_onto_target=float(np.mean([r['t'][g] for r, g, e in zip(
                        L['drive'], L['rtarget'], L['error']) if e])))
     os.makedirs(OUT, exist_ok=True)
-    tag = cond if m is None else f'{cond}_m{m:g}'
+    tag = cond if m is None else f'{cond}_m{m:g}' + ('' if variant is None else f'_{variant}')
+    out['variant'] = variant
     with open(os.path.join(OUT, f'T2_{tag}_s{SEED}.json'), 'w') as f:
         json.dump(out, f)
     return tag, out
@@ -98,9 +106,11 @@ def job(cond, m):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--workers', type=int, default=4)
+    ap.add_argument('--long', action='store_true', help='run the long-phase pilot (JOBS2)')
     a = ap.parse_args()
+    jobs = JOBS2 if a.long else [(c, m, None) for c, m in JOBS]
     with ProcessPoolExecutor(max_workers=a.workers) as ex:
-        futs = {ex.submit(job, c, m): (c, m) for c, m in JOBS}
+        futs = {ex.submit(job, *j): j for j in jobs}
         for f in as_completed(futs):
             try:
                 tag, o = f.result()

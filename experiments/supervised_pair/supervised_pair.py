@@ -55,6 +55,8 @@ class PairLoop(cc.CorrectLoop):
     supervised-pair trial. `mode`: 'drive' (S1, S3) or 'sham' (S2)."""
     m = M_DEFAULT
     w_steps, t_steps, tail_steps, rest_steps = W_STEPS, T_STEPS, TAIL, REST
+    t_hold_steps = 0          # plain steps after the window with the target still gated in
+                              # (the long-phase variant: w_steps = 240, t_hold_steps = 180)
 
     def close_gate(self):
         self.brain.synapses._plastic_mask = torch.zeros_like(self._rm)
@@ -101,6 +103,9 @@ class PairLoop(cc.CorrectLoop):
                     rspk += float(sp[self._resv].sum())
             if L is not None:
                 et1 = self.elig_onto(rt)
+            for _ in range(self.t_hold_steps):               # target still gated in
+                self.brain.step(dt=self.dt)
+            if L is not None:
                 W2 = self._Wm()
             self.close_gate()
             self.brain.modulator.dopamine = 1.0
