@@ -32,10 +32,21 @@ its own process: if one is killed from outside (out of memory, a native crash,
 someone ending one python.exe) only that session is affected, and it is restarted
 from trial 0 up to --crash-retries times. Ctrl-C stops the workers, aggregates
 what has finished and exits with code 130; --resume picks up from there.
+
+Batched GPU engine (opt-in; the default --engine cpu is everything above):
+
+    python run_pattern_study.py --engine gpu --batch 64 ...   # any line above
+
+runs --batch sessions at a time as ONE simulation on the GPU
+(bioneuron.pattern_gpu), each still the unmodified run_session. Records gain an
+`engine` key. They are repeatable bit for bit and independent of which sessions
+share a batch, but they are NOT the CPU runner's numbers: the noise comes from a
+per-session CUDA generator. --grow and the injection hooks are not supported;
+with --out-dir a failure fails its whole batch, and there is no crash-retry.
 """
 from __future__ import annotations
 import os, sys, json, time, argparse
-import collections, contextlib, datetime, glob, hashlib, multiprocessing, platform
+import collections, contextlib, datetime, glob, hashlib, io, multiprocessing, platform
 import subprocess, tempfile, traceback
 from concurrent.futures import ProcessPoolExecutor
 from multiprocessing import connection as mp_connection
@@ -534,6 +545,187 @@ def run_dir(plan, workers, kw_for, cfg_for, out_dir, resume=False, hooks=None,
               f"({', '.join(running) or 'none'}) and {len(queue)} not yet started. "
               f"Finished sessions are kept; rerun the same command with --resume.",
               flush=True)
+    print(f"TOTAL {(time.time() - t0) / 60:.1f} min")
+    return results, skipped, interrupted
+
+
+# ── batched GPU engine (--engine gpu) ─────────────────────────────
+# Opt-in. Sessions run `batch` at a time as ONE batched simulation on the GPU
+# (bioneuron.pattern_gpu): each session is still the unmodified run_session, so
+# its record has the same keys, plus `engine`. Results are repeatable bit for bit
+# and do not depend on which sessions share a batch, but they are NOT the CPU
+# runner's numbers: the noise comes from a per-session CUDA generator, and
+# float32 sums run in a different order (see pattern_gpu's docstring).
+def _gpu_engine_info(batch):
+    import torch
+    from bioneuron import pattern_gpu as pg
+    return dict(name='pattern_gpu', batch=batch, noise='philox',
+                philox_seed_base=pg.PHILOX_SEED_BASE,
+                device=torch.cuda.get_device_name(0) if torch.cuda.is_available() else None,
+                torch=torch.__version__)
+
+
+def _gpu_groups(todo, kw_for, batch):
+    """Seed-major chunks of at most `batch` sessions that share run_session kwargs
+    (a batch needs one call schedule, so e.g. --trials-by-cond splits it)."""
+    groups = collections.OrderedDict()
+    for c, s in todo:
+        groups.setdefault(json.dumps(kw_for(c)['n_trials']), []).append((c, s))
+    for members in groups.values():
+        for i in range(0, len(members), batch):
+            yield members[i:i + batch]
+
+
+def run_gpu(plan, batch, **kw):
+    """The in-memory runner (`run`) on the batched GPU engine."""
+    import torch
+    from bioneuron import pattern_gpu as pg
+    if not torch.cuda.is_available():
+        raise SystemExit("--engine gpu needs CUDA")
+    rank = {'LEARN': 0, 'SHUFFLED': 1, 'HOMEO': 2, 'FROZEN': 3}
+    order = sorted(plan, key=lambda cs: (cs[1], rank.get(cs[0], 9)))
+    info = _gpu_engine_info(batch)
+    print(f"{len(order)} sessions, batched GPU engine, batch {batch}, "
+          f"{kw.get('n_trials')} trials each")
+    t0, out = time.time(), []
+    for chunk in _gpu_groups(order, lambda c: kw, batch):
+        tb = time.time()
+        rs = pg.run_sessions_batched(chunk, device='cuda', verbose=False, **kw)
+        wall = time.time() - tb
+        for r in rs:
+            r['wall_s'] = wall
+            r['engine'] = dict(info, batch_size=len(chunk))
+            ft = r['final_test']
+            print(f"  done {r['condition']:9s} seed {r['seed']} "
+                  + ' '.join(f'nu{k}={v:.2f}' for k, v in ft.items())
+                  + f" | sel {r['sel_initial']:+.2f}->{r['sel_final']:+.2f}", flush=True)
+        out.extend(rs)
+        print(f"  batch of {len(chunk)} in {wall / 60:.1f} min", flush=True)
+    print(f"TOTAL {(time.time()-t0)/60:.1f} min")
+    return out
+
+
+def run_dir_gpu(plan, batch, kw_for, cfg_for, out_dir, resume=False, code=None):
+    """
+    run_dir on the batched GPU engine: the same files (sessions/, partial/, logs/,
+    resume and settings checks), but sessions run `batch` at a time in THIS
+    process. A Python exception fails the whole batch (each session gets the
+    traceback in its .error.txt); there is no crash-retry, because there is no
+    per-session process to restart. Returns (results, skipped, interrupted).
+    """
+    import torch
+    from bioneuron import pattern_gpu as pg
+    if not torch.cuda.is_available():
+        raise SystemExit("--engine gpu needs CUDA")
+    for sub in ('sessions', 'partial', 'logs', 'figs'):
+        os.makedirs(os.path.join(out_dir, sub), exist_ok=True)
+    for sub in ('sessions', 'partial', 'logs'):
+        for f in glob.glob(os.path.join(out_dir, sub, '.*.tmp')):
+            _remove(f)
+    rank = {c: i for i, c in enumerate(['LEARN', 'SHUFFLED', 'HOMEO', 'FROZEN'])}
+    order = sorted(plan, key=lambda cs: (cs[1], rank.get(cs[0], 9)))   # seed-major
+    todo, skipped = [], []
+    for c, s in order:                       # resume logic as in run_dir
+        name = _sname(c, s)
+        P = _paths(out_dir, name)
+        have = [p for p in (P['final'], P['rescue']) if os.path.exists(p)]
+        if have:
+            if not resume:
+                raise SystemExit(f"{have[0]} already exists: pass --resume to keep "
+                                 f"finished sessions, or use a fresh --out-dir")
+            ok, why = _check_existing(have[0], c, s, cfg_for(c), code)
+            if ok and have[0] == P['rescue']:
+                try:
+                    with open(P['rescue'], encoding='utf-8') as f:
+                        _atomic_write(P['final'], f.read())
+                    _remove(P['rescue']); _remove(P['error'])
+                    print(f"  {name}: promoted the parked result of an earlier run")
+                except OSError as e:
+                    ok, why = False, f"parked result could not be promoted ({e})"
+            if ok:
+                skipped.append(name)
+                continue
+            print(f"  {name}: existing file {why}; rerunning")
+        todo.append((c, s))
+    print(f"{len(order)} sessions planned, {len(skipped)} already done, "
+          f"{len(todo)} to run, batched GPU engine (batch {batch}) -> {out_dir}", flush=True)
+    results, interrupted, t0 = [], False, time.time()
+    info = _gpu_engine_info(batch)
+    try:
+        for chunk in _gpu_groups(todo, kw_for, batch):
+            tb = time.time()
+            logs = {}
+            for c, s in chunk:
+                logs[(c, s)] = open(_paths(out_dir, _sname(c, s))['log'], 'a', encoding='utf-8')
+                logs[(c, s)].write(f"# {_utc()} start {_sname(c, s)} batched GPU engine, "
+                                   f"batch of {len(chunk)}, n_trials {kw_for(c)['n_trials']}\n")
+                logs[(c, s)].flush()
+
+            def progress_for(c, s):
+                P, lg = _paths(out_dir, _sname(c, s)), logs[(c, s)]
+
+                def progress(kind, snap):
+                    try:
+                        _atomic_json(P['partial'], snap)
+                    except OSError as e:
+                        lg.write(f"# partial checkpoint failed: {type(e).__name__}: {e}\n")
+                    tc = snap['train_curve']
+                    lg.write(f"{kind} trial {snap['trial']:6d} | train acc "
+                             f"{_fmt(tc[-1] if tc else None)} | {time.time() - tb:.1f} s\n")
+                    lg.flush()
+                return progress
+
+            specs = [(c, s, dict(kw_for(c), progress=progress_for(c, s))) for c, s in chunk]
+            try:
+                with contextlib.redirect_stdout(io.StringIO()):     # [BrainNet] chatter
+                    recs = pg.run_sessions_batched(specs, device='cuda', verbose=False)
+                err = None
+            except KeyboardInterrupt:
+                interrupted = True
+                for lg in logs.values():
+                    lg.write(f"# {_utc()} INTERRUPTED (partial kept)\n"); lg.close()
+                break
+            except Exception:
+                err = traceback.format_exc()
+            wall = time.time() - tb
+            for (c, s), lg in logs.items():
+                name = _sname(c, s)
+                P = _paths(out_dir, name)
+                if err is not None:
+                    with contextlib.suppress(OSError):
+                        _atomic_write(P['error'], f"{name} failed at {_utc()} (batched GPU "
+                                                  f"engine, batch of {len(chunk)})\n\n{err}")
+                    lg.write(f"# {_utc()} FAILED {name}: {err.strip().splitlines()[-1]}\n")
+                    results.append(dict(name=name, condition=c, seed=s, ok=False,
+                                        wall_s=wall, error=err.strip().splitlines()[-1],
+                                        restarts=0))
+                else:
+                    r = recs[chunk.index((c, s))]
+                    r['wall_s'] = wall
+                    r['engine'] = dict(info, batch_size=len(chunk))
+                    r['run_config'] = cfg_for(c)
+                    r['code_sha256'] = code
+                    try:
+                        _save_final(P, r, lambda m, _lg=lg: _lg.write(m + '\n'))
+                        _remove(P['partial']); _remove(P['rescue']); _remove(P['error'])
+                        lg.write(f"# {_utc()} done {name} in {wall:.1f} s (batch) | final "
+                                 + ' '.join(f"nu{k}={v:.3f}" for k, v in r['final_test'].items())
+                                 + '\n')
+                        results.append(dict(name=name, condition=c, seed=s, ok=True,
+                                            wall_s=wall, final_test=r['final_test'], restarts=0))
+                    except OSError as e:
+                        results.append(dict(name=name, condition=c, seed=s, ok=False,
+                                            wall_s=wall, error=str(e), restarts=0))
+                lg.close()
+            print(f"  batch of {len(chunk)} ({chunk[0][0]} s{chunk[0][1]} .. "
+                  f"{chunk[-1][0]} s{chunk[-1][1]}) {'FAILED' if err else 'done'} in "
+                  f"{wall / 60:.1f} min | {len(results)}/{len(todo)} sessions | elapsed "
+                  f"{(time.time() - t0) / 60:.1f} min", flush=True)
+    except KeyboardInterrupt:
+        interrupted = True
+    if interrupted:
+        print("\ninterrupted: finished sessions are kept; rerun the same command with "
+              "--resume.", flush=True)
     print(f"TOTAL {(time.time() - t0) / 60:.1f} min")
     return results, skipped, interrupted
 
@@ -1056,6 +1248,12 @@ def main():
                          'from outside (out of memory, native crash) is restarted from '
                          'trial 0 before it counts as failed; an exception inside a '
                          'session is never retried')
+    ap.add_argument('--engine', default='cpu', choices=['cpu', 'gpu'],
+                    help="'gpu': run --batch sessions at a time as one batched simulation "
+                         "on the GPU (bioneuron.pattern_gpu). Repeatable, but NOT the CPU "
+                         "runner's numbers (different noise generator); default 'cpu'")
+    ap.add_argument('--batch', type=int, default=64,
+                    help='--engine gpu: sessions per batched simulation')
     ap.add_argument('--inject-failure', default='', help=argparse.SUPPRESS)  # test hooks
     ap.add_argument('--inject-crash', default='', help=argparse.SUPPRESS)
     a = ap.parse_args()
@@ -1099,8 +1297,13 @@ def main():
     requested = list(plan)       # `plan` below may grow by sessions found on disk
     interrupted = False
 
+    gpu = a.engine == 'gpu'
+    if gpu and (a.grow or a.inject_failure or a.inject_crash):
+        raise SystemExit("--engine gpu does not support --grow or the injection test hooks")
+    if gpu and a.batch < 1:
+        raise SystemExit("--batch must be >= 1")
     if not out_dir:
-        sessions = run(plan, a.workers, **kw)
+        sessions = run_gpu(plan, a.batch, **kw) if gpu else run(plan, a.workers, **kw)
     else:
         def kw_for(c):
             return dict(kw, n_trials=trials_by_cond.get(c, a.trials))
@@ -1110,12 +1313,18 @@ def main():
             k.update(task=td.name, net_kw=td.net_kw, block_mode=a.block_mode,
                      block_reps=a.block_reps, block_every=a.block_every,
                      diagnostics=a.diagnostics)
+            if gpu:        # so --resume never mixes CPU and GPU sessions
+                k['engine'] = 'pattern_gpu'
             return json.loads(json.dumps(k))           # JSON-comparable
 
-        results, skipped, interrupted = run_dir(
-            plan, a.workers, kw_for, cfg_for, out_dir, resume=a.resume,
-            hooks=parse_hooks(a.inject_failure, a.inject_crash),
-            retries=a.crash_retries, code=code)
+        if gpu:
+            results, skipped, interrupted = run_dir_gpu(
+                plan, a.batch, kw_for, cfg_for, out_dir, resume=a.resume, code=code)
+        else:
+            results, skipped, interrupted = run_dir(
+                plan, a.workers, kw_for, cfg_for, out_dir, resume=a.resume,
+                hooks=parse_hooks(a.inject_failure, a.inject_crash),
+                retries=a.crash_retries, code=code)
         sessions = load_sessions(out_dir)
         failures = failures_in(out_dir)
         if not sessions:
@@ -1142,6 +1351,8 @@ def main():
     # ── additive provenance keys: what produced this file ──
     meta['protocol'] = protocol(a, kw, trials_by_cond, plan)
     meta['provenance'] = provenance(sys.argv, a.workers, code)
+    if gpu:                          # additive: absent from every CPU-engine file
+        meta['engine'] = _gpu_engine_info(a.batch)
     meta['utc_start'], meta['utc_end'] = utc_start, _utc()
     meta['wall_s_total'] = time.time() - t_start
     meta['session_wall_s'] = {_sname(r['condition'], r['seed']): r.get('wall_s')

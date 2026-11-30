@@ -1756,7 +1756,8 @@ def run_session(condition: str, n_trials: int = 1500, N: int = 200,
                 block_reps: int = 4,
                 block_every: Optional[int] = None,
                 diagnostics: bool = False,
-                progress: Optional[Callable[[str, dict], None]] = None) -> dict:
+                progress: Optional[Callable[[str, dict], None]] = None,
+                loop_factory: Optional[Callable] = None) -> dict:
     """
     Train one network under `condition` and probe it periodically on held-out
     exemplars. Returns every trace the study runner needs.
@@ -1841,8 +1842,12 @@ def run_session(condition: str, n_trials: int = 1500, N: int = 200,
     # chance; a 35% asymmetry (1.35x) already yields 0.79 and 80% reaches 0.92 —
     # so any failure to learn is a credit-assignment result, not a decode that
     # could never express what was learned.
-    loop = PatternLoop(brain, L, stim_amp=stim_amp,
-                       isolate_credit=isolate_credit, **SESSION_LOOP_KW)
+    # `loop_factory` (default None = PatternLoop) is the hook the batched engine
+    # (pattern_gpu.run_sessions_batched) uses to step this network together with
+    # others; with the default the session is exactly the published one.
+    loop = (loop_factory or PatternLoop)(brain, L, stim_amp=stim_amp,
+                                         isolate_credit=isolate_credit,
+                                         **SESSION_LOOP_KW)
 
     rng = np.random.default_rng(seed)                 # training stream
     trng = np.random.default_rng(5000 + seed)         # held-out test stream
