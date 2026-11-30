@@ -55,21 +55,19 @@ def endpoint(S):
         ax.text(i, 1.035, f'{m:.2f}', ha='center', va='bottom', fontsize=8.5, color=INK)
     ax.axvline(2.5, color=GRID, lw=1, zorder=0)
     ax.axhline(ch, color=MUTED, ls='--', lw=1, zorder=0)
-    ax.text(-0.55, ch - 0.012, f'chance {ch:.2f}', ha='left', va='top', fontsize=8, color=MUTED,
-            bbox=dict(facecolor='white', edgecolor='none', pad=1, alpha=0.85), zorder=6)
     ax.set_xticks(range(len(order)))
     ax.set_xticklabels([NAME[c] for c in order], fontsize=7.8)
     ax.set_xlim(-0.6, len(order) - 0.4); ax.set_ylim(0, 1.03)
     ax.set_ylabel('held-out accuracy (deterministic WTA decision)', fontsize=9.5, color=INK)
     st = S['steps'][0]
-    ax.set_title(f'T2 row-count, only R→M learns; learning only on errors: wrong group at '
+    ax.set_title(f'T2 row-count, only R→M learns; learning only on errors:\nwrong group at '
                  f'dopamine {1 - S["m"][0]:g} for {st[0]} steps, correct group at '
                  f'{1 + S["m"][0]:g} for {st[1] + st[2]} (fires in the first {st[1]})',
                  fontsize=10, color=INK, loc='left', pad=16)
     style(ax)
     fig.text(0.01, 0.005,
              'Filled dot: a seed\'s endpoint; hollow dot joined to it: the same seed\'s O_start '
-             '(starting network). Bar: mean, whisker: ±1 SD (ddof=1).\n'
+             '(starting network). Bar: mean, whisker: ±1 SD (ddof=1). Dashed line: chance (1/3).\n'
              '180 held-out test trials, fixed noise seed; testing is the deterministic WTA, with no '
              'window. Right of the divider: reused from the earlier tests.',
              fontsize=7.5, color=MUTED, ha='left', va='bottom')
