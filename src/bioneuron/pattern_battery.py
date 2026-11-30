@@ -751,7 +751,8 @@ def build_pattern_net(N: int = 200, n_pixels: int = 36, n_classes: int = 4,
                       w_res_out: Optional[float] = None,
                       grow: bool = False,
                       extra_random: int = 0,
-                      homeostasis: bool = True) -> Tuple[BrainNet, Layout]:
+                      homeostasis: bool = True,
+                      degree_mode: str = 'legacy_cap') -> Tuple[BrainNet, Layout]:
     """
     Build the network with explicit, deliberate connectivity rather than the
     default uniform random wiring — the library's default 5% all-to-all seed
@@ -770,9 +771,14 @@ def build_pattern_net(N: int = 200, n_pixels: int = 36, n_classes: int = 4,
     N=240. Fixed fan-in keeps the regime N-independent.
 
     `plastic=False` gives the FROZEN control (no STDP, no consolidation).
+
+    `degree_mode` defaults to 'legacy_cap', the out-degree rule of the
+    published runs (GROWN, RANDOM-PLATEAU), so those stay exact. Pass
+    degree_mode='floor' for new growth experiments.
     """
-    device = device or torch.device('cpu')
+    device = device or torch.device('cuda' if torch.cuda.is_available() else 'cpu')
     p = NeuronParams(
+        degree_mode=degree_mode,
         enable_reward_learning=True,
         noise_std=1.5, noise_sqrt_dt=True,
         # Structural plasticity. Off by default: every learning result in this
@@ -1797,7 +1803,7 @@ def run_session(condition: str, n_trials: int = 1500, N: int = 200,
         raise ValueError("block_reps and block_every must be >= 1")
     balanced = block_mode == 'balanced'
     diag_on = diagnostics or balanced
-    device = device or torch.device('cpu')
+    device = device or torch.device('cuda' if torch.cuda.is_available() else 'cpu')
     # The stimulus alphabet comes either from a built-in `task` name or from an
     # explicit TaskDef (which is how agents.py defines new agents without
     # touching this file). Classes may carry several exemplars each.
@@ -2133,7 +2139,7 @@ def run_battery(N: int = 200, seed: int = 0, n_trials: int = 1500,
                 device=None, verbose: bool = True,
                 conditions: Optional[Sequence[str]] = None) -> dict:
     """Run every condition at one seed. Returns {condition: session_dict}."""
-    device = device or torch.device('cpu')
+    device = device or torch.device('cuda' if torch.cuda.is_available() else 'cpu')
     rows = {}
     for cond in (conditions or CONDITIONS):
         if verbose:

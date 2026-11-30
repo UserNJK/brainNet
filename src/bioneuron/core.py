@@ -51,6 +51,9 @@ from dataclasses import dataclass, field
 from typing import Dict, List, Optional, Tuple
 from collections import deque
 import warnings
+import logging
+
+logger = logging.getLogger(__name__)
 
 # ─────────────────────────────────────────────
 #  BIOLOGICAL CONSTANTS (based on cortical data)
@@ -88,8 +91,26 @@ class NeuronParams:
     # Growth cone (axon seeking)
     seek_corr_threshold  : float = 0.35   # Min spike-train correlation to form synapse
     seek_interval        : int   = 50     # Steps between growth cone sweeps
-    max_synapses_out     : int   = 50     # Max outgoing synapses per neuron
     max_synapses_in      : int   = 100    # Max incoming synapses per neuron (dendritic tree)
+
+    # ── Out-degree rule ──
+    # "floor"      : every neuron keeps at least `min_out_degree` outgoing
+    #                synapses (pruning stops at the floor; growth tops up
+    #                under-floor neurons first). No biological upper limit
+    #                unless `max_out_degree` is set. Default for new work.
+    # "legacy_cap" : the published-paper rule. Growth stops adding to a neuron
+    #                once it has `max_synapses_out` outgoing synapses (checked
+    #                once per sweep, against the counts before the sweep), and
+    #                pruning has no floor. Every script that reproduces a paper
+    #                pins this mode so its numbers stay exact.
+    degree_mode          : str   = "floor"
+    min_out_degree       : int   = 50     # floor mode: minimum outgoing synapses
+    max_out_degree       : Optional[int] = None  # floor mode: biological cap (None = none)
+    max_synapses_out     : int   = 50     # legacy_cap mode only: the outgoing cap
+    # RESOURCE limit, not biology: a hard per-neuron out-degree ceiling in floor
+    # mode that only exists to protect GPU memory. A warning is logged whenever
+    # growth is cut off by it. None disables it.
+    max_synapses_per_neuron_safety: Optional[int] = 1000
 
     # Pruning
     prune_threshold      : float = 0.005  # Weights below this → synapse dies
@@ -223,6 +244,62 @@ class NeuronParams:
     cort_impair          : float =    0.3   # high cortisol impairs plasticity: lr·exp(−cort·this)
     cort_atrophy         : float =    0.0   # chronic-cortisol synaptic atrophy (per ms); 0 = off
 
+    def __post_init__(self):
+        if self.degree_mode not in DEGREE_MODES:
+            raise ValueError(f"degree_mode must be one of {DEGREE_MODES}, "
+                             f"got {self.degree_mode!r}")
+
+    def __setstate__(self, state):
+        # Networks pickled before degree_mode existed ran under the old cap
+        # rule; without this they would silently pick up the new default.
+        state.setdefault('degree_mode', 'legacy_cap')
+        self.__dict__.update(state)
+
+
+DEGREE_MODES = ("floor", "legacy_cap")
+STRUCTURE_FROZEN = 10 ** 9   # seek_interval at or above this = no structural plasticity
+
+
+def _row_rank(score: torch.Tensor) -> torch.Tensor:
+    """rank[i, j] = position of column j in row i when the row is sorted by
+    score, highest first (ties broken by column index)."""
+    order = torch.sort(score, dim=1, descending=True, stable=True).indices
+    rank = torch.empty_like(order)
+    ar = torch.arange(score.size(1), device=score.device).expand_as(order)
+    rank.scatter_(1, order, ar)
+    return rank
+
+
+def _top_k_per_row(sel: torch.Tensor, score: torch.Tensor,
+                   k: torch.Tensor) -> torch.Tensor:
+    """sel restricted to each row's k[i] highest-scoring selected entries.
+    Only rows holding more than k[i] entries are sorted, so the N x N sort
+    buffers are not allocated when no limit binds (GPU memory)."""
+    sel = sel & (k > 0).unsqueeze(1)          # rows with no room: drop, no sort
+    over = sel.sum(dim=1) > k
+    if not bool(over.any()):
+        return sel
+    rows = over.nonzero(as_tuple=True)[0]
+    s_rows = sel[rows]
+    sc = torch.where(s_rows, score[rows], torch.full_like(score[rows], float('-inf')))
+    out = sel.clone()
+    out[rows] = s_rows & (_row_rank(sc) < k[rows].unsqueeze(1))
+    return out
+
+
+def _floor_protected_dense(W: torch.Tensor, mask: torch.Tensor, dead: torch.Tensor,
+                           min_out: int) -> torch.Tensor:
+    """[N, N] bool: the synapses pruning must spare so no row drops below
+    min_out — each such row's min_out strongest. Rows that keep >= min_out
+    live synapses need no protection (their strongest are all alive)."""
+    rows = ((mask.sum(dim=1) - dead.sum(dim=1)) < min_out) & dead.any(dim=1)
+    prot = torch.zeros_like(mask)
+    if bool(rows.any()):
+        idx = rows.nonzero(as_tuple=True)[0]
+        score = torch.where(mask[idx], W[idx], torch.full_like(W[idx], float('-inf')))
+        prot[idx] = mask[idx] & (_row_rank(score) < min_out)
+    return prot
+
 
 @dataclass
 class NeuromodulatorState:
@@ -256,7 +333,7 @@ class SynapseMatrix:
 
     Uses a dense weight matrix but a sparse mask so only
     existing synapses are computed. Synapse counts stay
-    biologically bounded (max_out, max_in per neuron).
+    bounded per neuron by the out-degree rule (`degree_mode`) and max_in.
 
     Stores:
         W       : [N, N] weight matrix (float32)
@@ -520,9 +597,15 @@ class SynapseMatrix:
         self.stp_x = torch.where(fired, self.stp_x - self.stp_u * self.stp_x, self.stp_x)
         return gain
 
-    def prune(self):
-        """Remove synapses that have decayed below threshold."""
+    def prune(self, min_out: int = 0):
+        """Remove synapses that have decayed below threshold.
+
+        min_out > 0 (floor mode): each neuron keeps its `min_out` strongest
+        outgoing synapses even if they are below threshold, so pruning never
+        takes a neuron below the floor. Those synapses stay plastic."""
         dead = (self.W < self.params.prune_threshold) & self.mask
+        if min_out > 0:
+            dead &= ~_floor_protected_dense(self.W, self.mask, dead, min_out)
         num_pruned = dead.sum().item()
         self.mask[dead] = False
         self.W[dead]    = 0.0
@@ -866,16 +949,34 @@ class GrowthCone:
         self.step_count = 0
         self.synapses_formed  = 0
         self.synapses_pruned  = 0
+        self.synapses_topped_up = 0      # floor mode: formed by floor top-ups
+        self.safety_limit_hits  = 0      # floor mode: sweeps cut off by the resource limit
+        self._warned: set = set()
 
-    def sweep(self, population: NeuronPopulation, synapses: SynapseMatrix):
+    def _warn_once(self, key: str, msg: str):
+        if key not in self._warned:
+            self._warned.add(key)
+            warnings.warn(msg, RuntimeWarning, stacklevel=3)
+
+    def sweep(self, population: NeuronPopulation, synapses: SynapseMatrix,
+              step_i: Optional[int] = None):
         """
         Full growth cone sweep across the population.
         Computes pairwise spike-train correlations and forms/prunes synapses.
+
+        step_i: the network step this sweep runs at. In floor mode no floor
+        top-ups happen at step 0 (the spike history is one column, so the
+        correlations carry no information).
         """
         self.step_count += 1
         p   = self.params
         mod = self.modulator
         N   = population.N
+
+        if p.degree_mode == "floor" and p.seek_interval >= STRUCTURE_FROZEN:
+            # Structure frozen (fixed-structure nets, test probes): no growth,
+            # no pruning, no floor top-ups.
+            return 0
 
         # ── Get recent spike history ──
         # Use last 200 timesteps for correlation window
@@ -895,6 +996,10 @@ class GrowthCone:
         # Acetylcholine lowers the threshold (more seeking)
         threshold = p.seek_corr_threshold / mod.acetylcholine
 
+        if p.degree_mode == "floor":
+            return self._sweep_floor(corr, threshold, synapses, N, step_i)
+
+        # ── legacy_cap: the published-paper rule, unchanged ──
         # ── Form new synapses where correlation exceeds threshold ──
         n_out = synapses.num_synapses_out()   # [N]
         n_in  = synapses.num_synapses_in()    # [N]
@@ -925,6 +1030,128 @@ class GrowthCone:
             self.synapses_pruned += pruned
 
         return len(new_pre)
+
+    # ── floor mode ────────────────────────────────────────────────
+    def _out_limit(self) -> Optional[int]:
+        """Per-neuron out-degree ceiling in floor mode (None = unbounded)."""
+        p = self.params
+        lims = [x for x in (p.max_out_degree, p.max_synapses_per_neuron_safety)
+                if x is not None]
+        return min(lims) if lims else None
+
+    def floor_target(self, N: int) -> int:
+        """The floor actually enforced: min_out_degree, clamped to the number
+        of possible targets (N - 1) and to any out-degree ceiling."""
+        p = self.params
+        floor = p.min_out_degree
+        if floor > N - 1:
+            self._warn_once('floor_N', f"min_out_degree={p.min_out_degree} exceeds the "
+                            f"{N - 1} possible targets in an N={N} network; clamping "
+                            f"the floor to {N - 1}.")
+            floor = N - 1
+        lim = self._out_limit()
+        if lim is not None and floor > lim:
+            self._warn_once('floor_lim', f"min_out_degree={floor} exceeds the out-degree "
+                            f"ceiling {lim}; clamping the floor to {lim}.")
+            floor = lim
+        return max(0, floor)
+
+    @staticmethod
+    def _limit_in(pick: torch.Tensor, corr: torch.Tensor,
+                  room_in: torch.Tensor) -> torch.Tensor:
+        """Keep, per target column, only the `room_in` most correlated picks."""
+        if not bool(pick.any()):
+            return pick
+        return _top_k_per_row(pick.t(), corr.t(), room_in).t()
+
+    def _add(self, pick: torch.Tensor, corr: torch.Tensor, synapses,
+             w_floor: float = None) -> int:
+        pre, post = pick.nonzero(as_tuple=True)
+        if pre.numel() == 0:
+            return 0
+        w = corr[pre, post] * 0.1                    # same rule as legacy growth
+        if w_floor is not None:
+            w = w.clamp(min=w_floor)
+        synapses.add_synapses_bulk(pre, post, weights=w)
+        return int(pre.numel())
+
+    def _sweep_floor(self, corr: torch.Tensor, threshold: float, synapses,
+                     N: int, step_i: Optional[int]) -> int:
+        p   = self.params
+        dev = corr.device
+        eye = torch.eye(N, dtype=torch.bool, device=dev)
+        floor = self.floor_target(N)
+        out_limit = self._out_limit()
+        added = 0
+
+        def counts():
+            m = synapses.mask
+            return m, synapses.num_synapses_out(), synapses.num_synapses_in()
+
+        mask, n_out, n_in = counts()
+        room_in = (p.max_synapses_in - n_in).clamp(min=0)
+
+        # ── 1. Floor top-ups: under-floor neurons go first. Each adds its most
+        #       correlated unconnected targets (no correlation threshold) until
+        #       it reaches the floor. New weights start at the prune threshold
+        #       or above, so they are born alive. ──
+        if floor > 0 and step_i != 0:
+            # Several rounds: picks that lose out at a full target (max_in)
+            # are retried on the next most correlated targets.
+            for _ in range(16):
+                need = (floor - n_out).clamp(min=0)
+                if not bool((need > 0).any()):
+                    break
+                open_ = (~mask) & (~eye) & (room_in > 0).unsqueeze(0) \
+                    & (need > 0).unsqueeze(1)
+                pick = _top_k_per_row(open_, corr, need)
+                pick = self._limit_in(pick, corr, room_in)
+                n_top = self._add(pick, corr, synapses, w_floor=p.prune_threshold)
+                self.synapses_topped_up += n_top
+                added += n_top
+                mask, n_out, n_in = counts()
+                room_in = (p.max_synapses_in - n_in).clamp(min=0)
+                if n_top == 0:
+                    break
+            still = n_out < floor
+            if bool(still.any()):
+                open_now = (~mask) & (~eye) & (room_in > 0).unsqueeze(0)
+                stuck = still & ~open_now.any(dim=1)
+                if bool(stuck.any()):
+                    self._warn_once('floor_in', f"{int(stuck.sum())} neuron(s) cannot "
+                                    f"reach the out-degree floor {floor}: every "
+                                    f"remaining target is at max_synapses_in="
+                                    f"{p.max_synapses_in}.")
+
+        # ── 2. Activity-dependent growth above the correlation threshold ──
+        cand = (corr > threshold) & (~mask) & (~eye)
+        if out_limit is not None:
+            room_out = (out_limit - n_out).clamp(min=0)
+            want = cand.sum(dim=1).float()
+            cand = _top_k_per_row(cand, corr, room_out)
+            safety = p.max_synapses_per_neuron_safety
+            safety_binds = safety is not None and (
+                p.max_out_degree is None or safety < p.max_out_degree)
+            if safety_binds:
+                hit = want > room_out
+                if bool(hit.any()):
+                    self.safety_limit_hits += 1
+                    if self.safety_limit_hits == 1 or self.safety_limit_hits % 100 == 0:
+                        logger.warning(
+                            "RESOURCE LIMIT (not biology): growth cut off for %d neuron(s) "
+                            "at max_synapses_per_neuron_safety=%d (sweep %d, %d sweeps hit "
+                            "so far).", int(hit.sum()), safety, self.step_count,
+                            self.safety_limit_hits)
+        cand = self._limit_in(cand, corr, room_in)
+        added += self._add(cand, corr, synapses)
+        self.synapses_formed += added
+
+        # ── 3. Pruning, never below the floor ──
+        prune_every = max(1, p.prune_interval // p.seek_interval)
+        if self.step_count % prune_every == 0:
+            self.synapses_pruned += synapses.prune(min_out=floor)
+
+        return added
 
 
 # ─────────────────────────────────────────────
@@ -975,26 +1202,31 @@ class ThoughtDetector:
         C = torch.matmul(r_norm, r_norm.t()) / self.window  # [N, N]
         C.fill_diagonal_(0)
 
-        # Binary graph
-        G = (C > self.threshold).cpu().tolist()
+        # Binary graph: only its edge list leaves the device (O(E), not O(N²))
+        src, dst = (C > self.threshold).nonzero(as_tuple=True)  # row-major order
+        src = src.cpu().numpy(); dst = dst.cpu().numpy()
+        indptr = np.searchsorted(src, np.arange(self.N + 1))
+        has_nb = indptr[1:] > indptr[:-1]
 
-        # Connected components via BFS
-        visited    = [False] * self.N
+        # Components by breadth-first search from each unvisited neuron that
+        # has a neighbour, in index order. An edge i->j is followed only from
+        # i (C can be off-symmetric by float rounding), exactly as the
+        # original list-based BFS did, so the assemblies are identical.
+        visited    = np.zeros(self.N, dtype=bool)
         assemblies = []
-
-        for start in range(self.N):
-            if visited[start] or not any(G[start]):
+        for start in np.flatnonzero(has_nb):
+            if visited[start]:
                 continue
-            component = []
-            queue     = [start]
-            while queue:
-                node = queue.pop(0)
-                if visited[node]:
-                    continue
-                visited[node] = True
-                component.append(node)
-                neighbors = [i for i, val in enumerate(G[node]) if val]
-                queue.extend([n for n in neighbors if not visited[n]])
+            visited[start] = True
+            component = [int(start)]
+            frontier  = np.array([start])
+            while frontier.size:
+                nb = np.concatenate([dst[indptr[i]:indptr[i + 1]] for i in frontier])
+                nb = np.unique(nb)
+                nb = nb[~visited[nb]]
+                visited[nb] = True
+                component.extend(nb.tolist())
+                frontier = nb
 
             if len(component) >= 3:   # min assembly size
                 assemblies.append(sorted(component))
@@ -1395,7 +1627,8 @@ class BrainNet:
         # ── Growth cone sweep (periodic) ──
         new_synapses = 0
         if self.step_i % self.params.seek_interval == 0:
-            new_synapses = self.growth.sweep(self.population, self.synapses)
+            new_synapses = self.growth.sweep(self.population, self.synapses,
+                                             step_i=self.step_i)
 
         # ── Thought + oscillation detection (periodic) ──
         assemblies = []

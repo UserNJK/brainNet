@@ -41,7 +41,7 @@ def fig_baseline(device, quick):
     # noise_sqrt_dt=True is the current convention for spontaneous activity
     # (see cortex.py and the test suite); without it the √dt scaling collapses to
     # dt and the network stays silent.
-    p = NeuronParams(noise_std=2.0, noise_sqrt_dt=True, seek_interval=30,
+    p = NeuronParams(degree_mode='legacy_cap', noise_std=2.0, noise_sqrt_dt=True, seek_interval=30,
                      seek_corr_threshold=0.30, prune_threshold=0.004, max_synapses_out=60)
     b = BrainNet(N=N, params=p, device=device, seed=42)
 

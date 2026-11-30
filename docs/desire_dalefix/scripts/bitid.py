@@ -110,14 +110,14 @@ def _random_run(params, N=200, T=600, seed=0):
         b.step(torch.rand(N, generator=g) * 6.0, dt=1e-4)
     return None
 
-def w_dense():  return _random_run(core.NeuronParams())
-def w_sparse(): return _random_run(core.NeuronParams(sparse_synapses=True))
+def w_dense():  return _random_run(core.NeuronParams(degree_mode='legacy_cap'))
+def w_sparse(): return _random_run(core.NeuronParams(degree_mode='legacy_cap', sparse_synapses=True))
 def w_dense_stp_delay():   # the enable_stp sign path (core.py `self.sign * apply_stp`)
-    return _random_run(core.NeuronParams(enable_stp=True, enable_delays=True,
+    return _random_run(core.NeuronParams(degree_mode='legacy_cap', enable_stp=True, enable_delays=True,
                                          enable_istdp=True, enable_homeostasis=True,
                                          homeo_interval=100))
 def w_sparse_stp():
-    return _random_run(core.NeuronParams(sparse_synapses=True, enable_stp=True,
+    return _random_run(core.NeuronParams(degree_mode='legacy_cap', sparse_synapses=True, enable_stp=True,
                                          enable_istdp=True))
 
 

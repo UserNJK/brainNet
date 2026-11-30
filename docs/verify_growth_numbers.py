@@ -234,6 +234,7 @@ torch.set_num_threads(1)
 from bioneuron import pattern_battery as pb    # noqa: E402
 
 _KW = dict(N=150, n_pixels=9, n_classes=3, group_size=20, plastic=True, neuromod_lr=0.005,
+           device=torch.device('cpu'),   # the published counts were built on CPU
            tau_elig=300.0, w_pix_out=0.8, p_pix_out=1.0)
 ext_rp, ext_rm, cap, to_pix, mm, cross_mm = [], [], [], [], [], []
 for s in SEEDS:

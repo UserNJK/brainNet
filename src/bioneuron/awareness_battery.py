@@ -97,7 +97,9 @@ def _run(brain: BrainNet, T: int, dt: float,
          stim_idx=None, stim_amp: float = 0.0, stim_window=None) -> np.ndarray:
     """Advance `brain` for T steps, optionally stimulating; return [T, N] spikes."""
     N = brain.N
-    rec = np.zeros((T, N), dtype=bool)
+    # Record on the device and copy once at the end: a per-step .cpu() forces a
+    # GPU sync every step.
+    rec = torch.zeros((T, N), dtype=torch.bool, device=brain.device)
     zero = torch.zeros(N, device=brain.device)
     stim = zero.clone()
     if stim_idx is not None:
@@ -105,8 +107,8 @@ def _run(brain: BrainNet, T: int, dt: float,
     for t in range(T):
         on = stim_idx is not None and (stim_window is None or stim_window[0] <= t < stim_window[1])
         spikes, _ = brain.step(stim if on else zero, dt=dt)
-        rec[t] = spikes.cpu().numpy()
-    return rec
+        rec[t] = spikes.bool()
+    return rec.cpu().numpy()
 
 
 def _mi(x, y, bins: int = 8) -> float:
@@ -242,7 +244,8 @@ def marker_dynamics(make_brain, dt: float, T: int = 2500) -> dict:
 def _awake_params(**over) -> NeuronParams:
     # Frozen plasticity + no structural growth: we probe a FIXED network's
     # dynamics, not learning. Tuned toward a lively, near-critical regime.
-    p = dict(A_plus=0.0, A_minus=0.0,            # freeze STDP (no weight drift)
+    p = dict(degree_mode='legacy_cap',           # published-paper rule
+             A_plus=0.0, A_minus=0.0,            # freeze STDP (no weight drift)
              seek_interval=10**9, prune_interval=10**9,   # no growth/pruning
              noise_std=1.5, noise_sqrt_dt=True,  # realistic background drive
              enable_nmda=True, nmda_ratio=0.6,   # slow recurrent drive aids ignition

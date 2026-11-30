@@ -72,7 +72,7 @@ def fig_architecture():
 # ----------------------------------------------------------------- Fig 2
 def fig_stdp():
     """Classic STDP window: sweep the pre/post interval, measure the weight change."""
-    p, mod = NeuronParams(), NeuromodulatorState()
+    p, mod = NeuronParams(degree_mode='legacy_cap'), NeuromodulatorState()
     dt = 1e-3                      # 1 ms per step
     dts, dws = [], []
     for lag in range(1, 41):       # 1..40 ms
@@ -102,7 +102,7 @@ def fig_stdp():
 
 # ----------------------------------------------------------------- Fig 3
 def fig_baseline():
-    p = NeuronParams(noise_std=2.0, noise_sqrt_dt=True, seek_interval=30,
+    p = NeuronParams(degree_mode='legacy_cap', noise_std=2.0, noise_sqrt_dt=True, seek_interval=30,
                      seek_corr_threshold=0.30)
     b = BrainNet(N=300, params=p, device=CPU, seed=42)
     T = 3000
@@ -160,7 +160,7 @@ def fig_gamma():
 def fig_reward():
     A = list(range(30))
     def run(signal):
-        p = NeuronParams(enable_reward_learning=True, noise_std=2.0, noise_sqrt_dt=True,
+        p = NeuronParams(degree_mode='legacy_cap', enable_reward_learning=True, noise_std=2.0, noise_sqrt_dt=True,
                          seek_interval=10**9, prune_interval=10**9, neuromod_lr=0.03)
         b = BrainNet(N=120, params=p, device=CPU, seed=0)
         def gm():
@@ -189,7 +189,7 @@ def fig_reward():
 def fig_dendrite():
     K = 20
     def response(active, dendrite):
-        p = NeuronParams(enable_dendrite=dendrite, enable_nmda=dendrite,
+        p = NeuronParams(degree_mode='legacy_cap', enable_dendrite=dendrite, enable_nmda=dendrite,
                          noise_std=0.15, noise_sqrt_dt=True, seek_interval=10**9,
                          prune_interval=10**9, A_plus=0.0, A_minus=0.0,
                          V_d_thresh=-50.0, dend_plateau=2.5, g_couple=0.7,

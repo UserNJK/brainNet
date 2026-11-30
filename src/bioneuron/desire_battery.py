@@ -69,6 +69,7 @@ def _params(da_gain: float = 1.0) -> NeuronParams:
     # fixed architecture whose *weights* learn). Tuned to a lively, spontaneously
     # active regime so the cue can recruit the action group.
     return NeuronParams(
+        degree_mode='legacy_cap',   # published-paper rule
         enable_reward_learning=True, da_gain=da_gain,
         noise_std=1.8, noise_sqrt_dt=True,
         seek_interval=10**9, prune_interval=10**9,          # freeze structure

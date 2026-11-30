@@ -3,6 +3,33 @@
 All notable changes to `bioneuron` are listed here. Versions follow
 [semantic versioning](https://semver.org/).
 
+## Unreleased
+
+### Added
+
+- `degree_mode="floor"` (new default): `min_out_degree` (50) is a floor on each
+  neuron's outgoing synapses. Pruning never goes below it and growth tops up
+  under-floor neurons first. There is no biological cap unless
+  `max_out_degree` is set. `max_synapses_per_neuron_safety` (1000) is a
+  GPU-memory guard and logs a warning when it binds.
+- `degree_mode="legacy_cap"` keeps the published rule (`max_synapses_out` caps
+  growth, pruning has no floor). Every paper code path pins it, and parameters
+  pickled before this release load as `legacy_cap`.
+
+### Changed
+
+- `ThoughtDetector.detect` searches the co-firing graph's edge list instead of
+  an N×N Python list. The assemblies it returns are identical; at N=5000 on
+  the GPU a simulation step is 4.5× faster (87 → 19 ms).
+- `pattern_battery` defaults to CUDA when it is available, like the other
+  modules. The paper runners already pass `device=cpu` explicitly.
+- `awareness_battery` records spikes on the device and copies them to the
+  host once per run instead of once per step. The recorded spikes are identical.
+- README: a "GPU and devices" section with measured CPU-vs-GPU step times and
+  when to use each.
+- Structure is frozen in floor mode whenever `seek_interval >= 10**9`. This
+  includes the step-0 sweep, which `legacy_cap` keeps unchanged.
+
 ## 1.8.0
 
 First PyPI release; src layout; experiments moved out of the package.
