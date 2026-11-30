@@ -31,6 +31,8 @@ JOBS = [('S1', 1.0), ('S1', 0.5), ('S2', 1.0), ('G1', None)]
 # second pilot: the long-phase variant (each phase gated for 240 steps, as G1's gate is held
 # from one decision to the next): W 240; window 60 + 180 held; then 90 rest steps, gate closed
 LONG = dict(w_steps=240, t_hold_steps=180, tail_steps=0, rest_steps=90)
+# the first pilot's short variant (the module defaults when it ran; now set explicitly)
+SHORT = dict(w_steps=60, t_hold_steps=0, tail_steps=30, rest_steps=240)
 JOBS2 = [('S1', 1.0, 'long'), ('S2', 1.0, 'long')]
 
 
@@ -61,9 +63,8 @@ def job(cond, m, variant=None):
         loop._o0, loop._o1 = ref._o0, ref._o1
     else:
         loop = sp.setup(saved['loop'], saved['W0'], cond, SEED, m=m)
-        if variant == 'long':
-            for k, v in LONG.items():
-                setattr(loop, k, v)
+        for k, v in (LONG if variant == 'long' else SHORT).items():
+            setattr(loop, k, v)
         loop.log = sp.new_log()
     rec0 = os_.record_endpoint(loop, 'T2', SEED)
     s0 = rm_stats(loop)

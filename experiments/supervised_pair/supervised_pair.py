@@ -1,18 +1,20 @@
 """
-supervised_pair.py - the supervised-pair test (DRAFT: PLAN.md is not approved yet).
+supervised_pair.py - the supervised-pair test (PLAN.md, CRITERIA.md; approved 2026-11-30).
 
 The perceptron's credit structure, built from the three-factor rule's own parts. The action
 is G1's (the deterministic WTA winner; ties to the lowest group). There is NO reward event on
 correct trials and no EMA baseline: the gate is closed and dopamine sits at its baseline (1.0),
 so nothing consolidates. After an ERROR (action != reward target):
 
-   60 steps  W phase: gate -> the wrongly chosen group's R->M columns; dopamine 1 - m;
+  240 steps  W phase: gate -> the wrongly chosen group's R->M columns; dopamine 1 - m;
              plain steps (no input). Its eligibility from the presentation is depressed.
-   60 steps  T phase (the window): gate -> the reward target's columns; dopamine 1 + m; the
-             trial's stimulus re-presented, target group +2, the other groups -8
-             (S2 sham: all three groups -8). The target's eligibility is potentiated.
-   then      gate closed, dopamine reset to 1.0; 30 trailing + 240 rest steps (the
-             chosen-fires / corrective-credit carry-over fix).
+  240 steps  T phase: gate -> the reward target's columns; dopamine 1 + m. The first 60
+             steps are the window: the trial's stimulus re-presented, target group +2, the
+             other groups -8 (S2 sham: all three groups -8); then 180 plain steps with the
+             target still gated in. The target's eligibility is potentiated.
+   90 steps  rest: gate closed, dopamine reset to 1.0 (270 steps follow the window: the
+             corrective-credit carry-over fix).
+(The seed-100 pilot also ran a short variant: 60 + 60, then 30 + 240 rest; PLAN.md 3.)
 
   S1  supervised pair
   S2  sham: the target group does not fire in the window
@@ -21,7 +23,7 @@ so nothing consolidates. After an ERROR (action != reward target):
 
 Equal duration and equal |dopamine - 1| for the two phases, so the modulatory signal adds no
 net reward (the corrective-credit run saturated because its teacher signal did). Correct
-trials are 240 steps; error trials 510. present() is not overridden: probes, blocks and the
+trials are 240 steps; error trials 690. present() is not overridden: probes, blocks and the
 endpoint are unchanged. Nothing in src/ or in any earlier experiment folder changes.
 """
 from __future__ import annotations
@@ -40,7 +42,7 @@ ge, cg, os_, ro, pb = cc.ge, cc.cg, cc.os_, cc.ro, cc.pb
 CONDITIONS = ('S1', 'S2', 'S3')
 MODE = {'S1': 'drive', 'S2': 'sham', 'S3': 'drive'}
 M_DEFAULT = 1.0                  # |dopamine - 1| in each phase; the paper's value at EMA 0.5
-W_STEPS, T_STEPS, TAIL, REST = 60, 60, 30, 240
+W_STEPS, T_STEPS, T_HOLD, TAIL, REST = 240, 60, 180, 0, 90     # PLAN 9.3-9.5
 N_TRIALS, BLOCK_EVERY = cc.N_TRIALS, cc.BLOCK_EVERY
 PHASES = ('w', 't', 'rest', 'next')
 
@@ -52,11 +54,11 @@ def new_log():
 
 class PairLoop(cc.CorrectLoop):
     """CorrectLoop's helpers (window input, eligibility read-out, drive logging) with the
-    supervised-pair trial. `mode`: 'drive' (S1, S3) or 'sham' (S2)."""
+    supervised-pair trial. `mode`: 'drive' (S1, S3), 'sham' (S2) or 'off' (no error sequence;
+    tests only)."""
     m = M_DEFAULT
     w_steps, t_steps, tail_steps, rest_steps = W_STEPS, T_STEPS, TAIL, REST
-    t_hold_steps = 0          # plain steps after the window with the target still gated in
-                              # (the long-phase variant: w_steps = 240, t_hold_steps = 180)
+    t_hold_steps = T_HOLD     # plain steps after the window with the target still gated in
 
     def close_gate(self):
         self.brain.synapses._plastic_mask = torch.zeros_like(self._rm)
@@ -67,7 +69,7 @@ class PairLoop(cc.CorrectLoop):
         action = self.sample(counts)
         rt = int(target_class if reward_target is None else reward_target)
         correct = (action == target_class)
-        error = (action != rt)
+        error = (action != rt) and self.mode != 'off'           # 'off': tests only
         L = self.log
         n, o0, o1, gs = self.layout.n_classes, self._o0, self._o1, self._gs
         if L is not None:
@@ -154,3 +156,19 @@ def setup(trained_loop, W0: np.ndarray, cond: str, seed: int, m: float = M_DEFAU
     loop.rival_mode = 'silence'
     loop.close_gate()
     return loop
+
+
+def bound_fractions(loop) -> dict:
+    """CRITERIA 'bound fractions': the fraction of masked R->M entries at w_max (and, reported,
+    at w_min), separately for excitatory and inhibitory presynaptic reservoir neurons."""
+    p = loop.brain.params
+    o0, o1 = loop._o0, loop._o1
+    W = loop.brain.synapses.W.detach().cpu()[:, o0:o1]
+    rm = loop._rm.cpu()[:, o0:o1]
+    out = {}
+    for name, rows in (('E', loop._rowsE_cpu), ('I', loop._rowsI_cpu)):
+        w = W[rows][rm[rows]]
+        out[name] = dict(n=int(w.numel()), at_wmax=float((w >= p.w_max - 1e-6).float().mean()),
+                         at_wmin=float((w <= p.w_min + 1e-6).float().mean()),
+                         mean=float(w.mean()))
+    return out
