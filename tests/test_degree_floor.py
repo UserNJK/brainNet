@@ -224,19 +224,25 @@ def test_safety_limit_caps_and_logs_a_warning(caplog, device):
 
 # Reference recorded from the unmodified `packaging` branch (commit 9156fcf),
 # torch 2.6.0 CPU. The cap binds in this run (854 formed; 972 without it).
+# Structure (trajectory, counts, out-degrees, mask) must match exactly on every
+# platform. The weights' last float bits differ between torch builds (CI's
+# torch 2.14 on Linux vs 2.6 on Windows), so their exact hash is checked only
+# on the reference build; everywhere, their sums are checked to 1e-4.
 LEGACY_REF = dict(
     traj=[698, 705, 906, 905, 939, 1019, 1021, 1085, 1119, 1115,
           1158, 1171, 1183, 1172, 1218, 1159, 1250, 1137, 1291, 1131],
     formed=854, pruned=421,
     outdeg_sha='9bfc21bab283917a', mask_sha='5d1aa6890f701fe9',
-    W_sha='6a03dcb50e7bf05f')
+    W_sha='6a03dcb50e7bf05f', W_torch='2.6.',
+    W_sum=56.53931429423392, W_sumsq=3.8530573144241442)
 
 
 @pytest.mark.parametrize('mode', [{'degree_mode': 'legacy_cap'}, {}],
                          ids=['explicit', 'library-default'])
 def test_legacy_cap_is_bit_for_bit(mode):
-    """The 1.8.0 growth rule, bit for bit, both when asked for and as the
-    library default (the floor is opt-in)."""
+    """The 1.8.0 growth rule, both when asked for and as the library default
+    (the floor is opt-in): bit for bit on the reference torch build, and with
+    identical structure everywhere (see LEGACY_REF)."""
     p = NeuronParams(**mode, noise_std=1.5, noise_sqrt_dt=True,
                      seek_interval=20, seek_corr_threshold=0.05,
                      prune_interval=40, max_synapses_out=15)
@@ -248,7 +254,11 @@ def test_legacy_cap_is_bit_for_bit(mode):
     assert b.growth.synapses_pruned == LEGACY_REF['pruned']
     assert _sha(b.synapses.num_synapses_out().to(torch.int64)) == LEGACY_REF['outdeg_sha']
     assert _sha(b.synapses.mask) == LEGACY_REF['mask_sha']
-    assert _sha(b.synapses.W) == LEGACY_REF['W_sha']
+    W = b.synapses.W.double()
+    assert float(W.sum()) == pytest.approx(LEGACY_REF['W_sum'], rel=1e-4)
+    assert float((W * W).sum()) == pytest.approx(LEGACY_REF['W_sumsq'], rel=1e-4)
+    if torch.__version__.startswith(LEGACY_REF['W_torch']):
+        assert _sha(b.synapses.W) == LEGACY_REF['W_sha']
 
 
 def test_paper_builders_are_pinned_to_legacy():
