@@ -202,9 +202,22 @@ def test_not_linearly_separable_criterion_3():
         w, thr, above, reach = HYPERPLANES[t]
         assert _score(E0, E1, w, thr, above) == reach == best, \
             f"{t}: explicit hyperplane scores {_score(E0, E1, w, thr, above)} vs bound {best}"
-        # linear_bound (scipy) agrees when it is available, -1 marks 'unavailable'
-        lb = pb.linear_bound(td.exemplars)
-        assert lb[0] == -1 or lb == (best, total), (t, lb)
+    # linear_bound (scipy) agrees when it is available (-1 marks 'unavailable').
+    # It searches exemplar subsets with one LP each, exponential in the number
+    # of exemplars: instant for hv4 (8), hours for adjpair4 (32). The other two
+    # tasks are cross-checked in the slow test below.
+    lb = pb.linear_bound(pb.task_def('hv4').exemplars)
+    assert lb[0] == -1 or lb == want['hv4'], lb
+
+
+@pytest.mark.slow
+def test_scipy_linear_bound_agrees_on_every_new_task():
+    """scipy's subset-search linear_bound against the exact bound, for every
+    new task (adjpair4 takes hours: millions of LPs)."""
+    pytest.importorskip('scipy')
+    want = {'hv4': (7, 8), 'adjpair3': (13, 18), 'adjpair4': (24, 32)}
+    for t in NEW:
+        assert pb.linear_bound(pb.task_def(t).exemplars) == want[t], t
 
 
 def test_linear_bound_exact_matches_known_and_brute_force():

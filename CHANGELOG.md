@@ -3,12 +3,22 @@
 All notable changes to `bioneuron` are listed here. Versions follow
 [semantic versioning](https://semver.org/).
 
-## Unreleased
+## 1.8.0
+
+First PyPI release: src layout, experiments moved out of the package, the
+batched GPU engine, and the opt-in out-degree floor.
 
 ### Added
 
+- `py.typed` marker.
+- Fast tests for imports, seed determinism, each plasticity rule (STDP,
+  inhibitory STDP, short-term plasticity, homeostasis, three-factor reward) and
+  the routing baseline. Long tests are marked `slow` and skipped by default.
+- GitHub Actions: CI on Python 3.10–3.12 with CPU-only torch, and a release
+  workflow that publishes to PyPI with trusted publishing.
+- `CITATION.cff` and this changelog.
 - `degree_mode="floor"` (opt-in; `legacy_cap` stays the default, so a plain
-  `BrainNet()` grows exactly as in 1.8.0): `min_out_degree` (50) is a floor on each
+  `BrainNet()` grows exactly as before the floor was added): `min_out_degree` (50) is a floor on each
   neuron's outgoing synapses. Every growth sweep tops under-floor neurons back
   up to it first; pruning still removes weak synapses, so a neuron can dip
   below the floor until the next sweep (`floor_protects_pruning=True` stops
@@ -47,25 +57,7 @@ All notable changes to `bioneuron` are listed here. Versions follow
   with no collapses.
 - `degree_mode="legacy_cap"` keeps the published rule (`max_synapses_out` caps
   growth, pruning has no floor). Every paper code path pins it, and parameters
-  pickled before this release load as `legacy_cap`.
-
-### Changed
-
-- `ThoughtDetector.detect` searches the co-firing graph's edge list instead of
-  an N×N Python list. The assemblies it returns are identical; at N=5000 on
-  the GPU a simulation step is 4.5× faster (87 → 19 ms).
-- `pattern_battery` defaults to CUDA when it is available, like the other
-  modules. The paper runners already pass `device=cpu` explicitly.
-- `awareness_battery` records spikes on the device and copies them to the
-  host once per run instead of once per step. The recorded spikes are identical.
-- README: a "GPU and devices" section with measured CPU-vs-GPU step times and
-  when to use each.
-- Structure is frozen in floor mode whenever `seek_interval >= 10**9`. This
-  includes the step-0 sweep, which `legacy_cap` keeps unchanged.
-
-## 1.8.0
-
-First PyPI release; src layout; experiments moved out of the package.
+  pickled before `degree_mode` existed load as `legacy_cap`.
 
 ### Changed
 
@@ -83,18 +75,19 @@ First PyPI release; src layout; experiments moved out of the package.
 - The `viz` and `transformer` extras are gone: the package itself never uses
   matplotlib or transformers. Paper dependencies are pinned in
   `experiments/requirements-paper.txt`.
+- `ThoughtDetector.detect` searches the co-firing graph's edge list instead of
+  an N×N Python list. The assemblies it returns are identical; at N=5000 on
+  the GPU a simulation step is 4.5× faster (87 → 19 ms).
+- `pattern_battery` defaults to CUDA when it is available, like the other
+  modules. The paper runners already pass `device=cpu` explicitly.
+- `awareness_battery` records spikes on the device and copies them to the
+  host once per run instead of once per step. The recorded spikes are identical.
+- README: a "GPU and devices" section with measured CPU-vs-GPU step times and
+  when to use each.
+- Structure is frozen in floor mode whenever `seek_interval >= 10**9`. This
+  includes the step-0 sweep, which `legacy_cap` keeps unchanged.
 
 ### Fixed
 
 - `import bioneuron.awareness_battery` works from an installed package (it used
   a flat `from core import ...` that only worked from inside `src/`).
-
-### Added
-
-- `py.typed` marker.
-- Fast tests for imports, seed determinism, each plasticity rule (STDP,
-  inhibitory STDP, short-term plasticity, homeostasis, three-factor reward) and
-  the routing baseline. Long tests are marked `slow` and skipped by default.
-- GitHub Actions: CI on Python 3.10–3.12 with CPU-only torch, and a release
-  workflow that publishes to PyPI with trusted publishing.
-- `CITATION.cff` and this changelog.

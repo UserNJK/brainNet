@@ -95,7 +95,7 @@ class NeuronParams:
 
     # ── Out-degree rule ──
     # "legacy_cap" is the default: new mechanisms are opt-in, so a plain
-    # BrainNet() grows exactly as 1.8.0 did. "floor" is opt-in: in
+    # BrainNet() grows exactly as before the floor was added. "floor" is opt-in: in
     # experiments/degree_floor its accuracy was not shown to match legacy_cap.
     # "floor"      : every growth sweep tops each neuron up to at least
     #                `min_out_degree` outgoing synapses, onto its most

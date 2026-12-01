@@ -30,7 +30,7 @@ collapse, but "same accuracy as legacy" is **not** shown: -0.069
 [-0.194, +0.050], short of the pre-set bound of -0.05. See addendum 4.
 
 **The floor is therefore opt-in.** `legacy_cap` is the library default again, so
-a plain `BrainNet()` grows exactly as in 1.8.0.
+a plain `BrainNet()` grows exactly as before the floor was added.
 
 The setup is the paper's growth setup: rowcount task, N = 150, lr 0.005,
 600 trials, 32 paired seeds per arm.
@@ -249,8 +249,9 @@ Addendum 3, the new default (set after addendum 2):
 **`degree_mode` defaults to `"legacy_cap"`, and the floor is opt-in.** This
 was the user's choice after addendum 4: the floor's accuracy was not shown to
 match `legacy_cap`, and new mechanisms default to off so that old results
-reproduce exactly. A plain `BrainNet()` grows as in 1.8.0, bit for bit, and
-`tests/test_degree_floor.py` checks it against 1.8.0 reference values.
+reproduce exactly. A plain `BrainNet()` grows as before the floor was added, bit
+for bit, and `tests/test_degree_floor.py` checks it against reference values
+recorded from the pre-floor code.
 
 Anyone who opts in with `degree_mode="floor"` gets the floor's own defaults,
 each chosen by the user after the result that motivated it:

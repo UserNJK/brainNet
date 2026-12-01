@@ -107,7 +107,7 @@ def test_pruning_in_a_running_floor_net_keeps_every_neuron_at_the_floor(device):
 
 
 def test_floor_is_opt_in_and_its_defaults():
-    """legacy_cap is the default (a plain BrainNet() grows as in 1.8.0); the
+    """legacy_cap is the default (a plain BrainNet() grows as before the floor); the
     floor is opt-in. Its own defaults come from experiments/degree_floor:
     unprotected pruning (protection kept weak top-ups alive and lowered
     learning) and an out-degree cap of 50 (a safety limit against runaway
@@ -240,7 +240,7 @@ LEGACY_REF = dict(
 @pytest.mark.parametrize('mode', [{'degree_mode': 'legacy_cap'}, {}],
                          ids=['explicit', 'library-default'])
 def test_legacy_cap_is_bit_for_bit(mode):
-    """The 1.8.0 growth rule, both when asked for and as the library default
+    """The pre-floor growth rule, both when asked for and as the library default
     (the floor is opt-in): bit for bit on the reference torch build, and with
     identical structure everywhere (see LEGACY_REF)."""
     p = NeuronParams(**mode, noise_std=1.5, noise_sqrt_dt=True,
