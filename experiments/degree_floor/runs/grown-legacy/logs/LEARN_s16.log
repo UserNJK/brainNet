@@ -1,0 +1,25 @@
+# 2026-12-01T16:03:20+00:00 start LEARN_s16 batched GPU engine, batch of 32, n_trials 600
+block trial      0 | train acc n/a | 11.4 s
+batch trial     50 | train acc 0.260 | 42.3 s
+block trial     60 | train acc 0.260 | 60.1 s
+batch trial    100 | train acc 0.400 | 85.1 s
+block trial    120 | train acc 0.400 | 106.7 s
+batch trial    150 | train acc 0.440 | 124.9 s
+block trial    180 | train acc 0.440 | 192.8 s
+batch trial    200 | train acc 0.480 | 223.7 s
+block trial    240 | train acc 0.480 | 385.6 s
+batch trial    250 | train acc 0.600 | 415.0 s
+batch trial    300 | train acc 0.540 | 485.1 s
+block trial    300 | train acc 0.540 | 508.0 s
+batch trial    350 | train acc 0.680 | 518.6 s
+block trial    360 | train acc 0.680 | 523.8 s
+batch trial    400 | train acc 0.640 | 538.1 s
+block trial    420 | train acc 0.640 | 561.1 s
+batch trial    450 | train acc 0.620 | 566.9 s
+block trial    480 | train acc 0.620 | 576.0 s
+batch trial    500 | train acc 0.740 | 579.7 s
+block trial    540 | train acc 0.740 | 602.1 s
+batch trial    550 | train acc 0.640 | 603.6 s
+batch trial    600 | train acc 0.760 | 612.8 s
+block trial    600 | train acc 0.760 | 616.1 s
+# 2026-12-01T16:14:14+00:00 done LEARN_s16 in 653.5 s (batch) | final nu0.00=0.700

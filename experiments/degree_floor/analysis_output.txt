@@ -1,0 +1,42 @@
+arms ['FIXED', 'GROWN-LEGACY', 'GROWN-FLOOR', 'GROWN-FLOOR-CAP']
+paired seeds n=32
+
+FIXED         acc 0.677+-0.111 (early 0.350)  ex/18 12.7  syn init 2627 peak 2627 end 2627 [2535-2709]  grown 0  rate 4.0 Hz  w 0.379  collapse 0/32
+GROWN-LEGACY  acc 0.634+-0.127 (early 0.355)  ex/18 10.6  syn init 2627 peak 7718 end 7696 [7605-7767]  grown 5224  rate 5.9 Hz  w 0.178  collapse 0/32
+GROWN-FLOOR   acc 0.489+-0.195 (early 0.344)  ex/18 7.6  syn init 2627 peak 12842 end 10590 [7500-14941]  grown 8852  rate 16.8 Hz  w 0.102  collapse 7/32
+GROWN-FLOOR-CAP acc 0.494+-0.195 (early 0.345)  ex/18 8.0  syn init 2627 peak 7631 end 7520 [7500-7629]  grown 5037  rate 14.3 Hz  w 0.123  collapse 0/32
+
+validity {
+ "V1_legacy_plateau": {
+  "mean_end": 7695.96875,
+  "min": 7605.0,
+  "max": 7767.0,
+  "cpu_v2_mean": 7370,
+  "passed": true
+ },
+ "V2_floor_holds": {
+  "min_recorded": 7500.0,
+  "floor_total": 7500,
+  "passed": true
+ },
+ "V3_fixed_static": {
+  "n_moved": 0,
+  "passed": true
+ },
+ "V4_cap_and_floor_hold": {
+  "min": 7500.0,
+  "max": 7680.0,
+  "passed": false
+ }
+}
+
+PRE-SPECIFIED FAMILY (held-out accuracy, paired sign-flip, Holm):
+  GROWN-FLOOR - GROWN-LEGACY       -0.145 [-0.217,-0.075] p=0.0006 p_holm=0.0012 dz=-0.69 (+6 =6 -20)
+  GROWN-LEGACY - FIXED             -0.042 [-0.097,+0.012] p=0.1663 p_holm=0.1663 dz=-0.26 (+12 =6 -14)
+  GROWN-FLOOR - FIXED              -0.188 [-0.263,-0.111] p=0.0001 p_holm=0.0002 dz=-0.84 (+5 =4 -23)
+
+ADDENDUM FAMILY (capped floor) (held-out accuracy, paired sign-flip, Holm):
+  GROWN-FLOOR-CAP - GROWN-LEGACY   -0.141 [-0.220,-0.059] p=0.0026 p_holm=0.0052 dz=-0.60 (+7 =0 -25)
+  GROWN-FLOOR-CAP - GROWN-FLOOR    +0.005 [-0.095,+0.106] p=0.9527 p_holm=0.9527 dz=+0.02 (+15 =1 -16)
+
+wrote stats.json, fig_endpoint.png, fig_curves.png

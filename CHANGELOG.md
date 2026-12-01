@@ -3,6 +3,50 @@
 All notable changes to `bioneuron` are listed here. Versions follow
 [semantic versioning](https://semver.org/).
 
+## Unreleased
+
+### Added
+
+- `degree_mode="floor"` (new default): `min_out_degree` (50) is a floor on each
+  neuron's outgoing synapses. Pruning never goes below it and growth tops up
+  under-floor neurons first. There is no biological cap unless
+  `max_out_degree` is set. `max_synapses_per_neuron_safety` (1000) is a
+  GPU-memory guard and logs a warning when it binds.
+- `pattern_gpu`, the batched GPU engine: many `pattern_battery` sessions run
+  as one simulation, about 33x the throughput of 8 CPU workers at 64 sessions
+  per batch (full 1500-trial sessions). Its CPU mode reproduces `run_session`
+  bit for bit. It supports structural plasticity (`grow=True`) in both
+  `degree_mode`s: the sweep runs batched between steps on a repacked edge
+  list, and CPU mode reproduces grown sessions bit for bit too. GPU runs are
+  repeatable but not CPU-identical. `run_pattern_study.py --engine gpu`
+  accepts `--grow`.
+- `run_session(degree_mode=...)` and `run_pattern_study.py --degree-mode`
+  choose the out-degree rule for grown sessions; `legacy_cap` stays the
+  default.
+- `run_session(max_out_degree=...)` and `run_pattern_study.py --max-out-degree`
+  set the floor rule's optional out-degree cap.
+- `experiments/degree_floor/`: a grown-network study of the two rules on the
+  paper's growth setup. The floor rule lowers held-out accuracy against
+  `legacy_cap` (-0.145, p_Holm 0.001), and restoring the cap at 50 does not
+  recover it (-0.141 against `legacy_cap`).
+- `degree_mode="legacy_cap"` keeps the published rule (`max_synapses_out` caps
+  growth, pruning has no floor). Every paper code path pins it, and parameters
+  pickled before this release load as `legacy_cap`.
+
+### Changed
+
+- `ThoughtDetector.detect` searches the co-firing graph's edge list instead of
+  an N×N Python list. The assemblies it returns are identical; at N=5000 on
+  the GPU a simulation step is 4.5× faster (87 → 19 ms).
+- `pattern_battery` defaults to CUDA when it is available, like the other
+  modules. The paper runners already pass `device=cpu` explicitly.
+- `awareness_battery` records spikes on the device and copies them to the
+  host once per run instead of once per step. The recorded spikes are identical.
+- README: a "GPU and devices" section with measured CPU-vs-GPU step times and
+  when to use each.
+- Structure is frozen in floor mode whenever `seek_interval >= 10**9`. This
+  includes the step-0 sweep, which `legacy_cap` keeps unchanged.
+
 ## 1.8.0
 
 First PyPI release; src layout; experiments moved out of the package.

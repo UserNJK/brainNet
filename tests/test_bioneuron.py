@@ -169,8 +169,9 @@ def test_cell_types_fs_faster_than_rs():
 
 
 def test_growth_cone_forms_synapses_and_respects_caps():
-    """Growth cone wires up correlated neurons and never exceeds per-neuron caps."""
-    p = NeuronParams(noise_std=1.5, noise_sqrt_dt=True, seek_interval=20,
+    """Growth cone wires up correlated neurons and never exceeds per-neuron caps
+    (the published legacy_cap rule; floor mode is in test_degree_floor.py)."""
+    p = NeuronParams(degree_mode='legacy_cap', noise_std=1.5, noise_sqrt_dt=True, seek_interval=20,
                      seek_corr_threshold=0.2, prune_interval=10**9)  # isolate growth
     b = BrainNet(N=80, params=p, device=CPU, seed=0)
     b.modulator.acetylcholine = 1.5                     # eager synapse seeking

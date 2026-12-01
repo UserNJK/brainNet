@@ -88,6 +88,7 @@ def build_cortex(N: int = 800,
 
     if params is None:
         params = NeuronParams(
+            degree_mode='legacy_cap',   # published-paper rule
             noise_std=1.5, noise_sqrt_dt=True,
             tau_syn_i=4.5,                       # fast GABA-A → gamma-band PING
             enable_delays=True, delay_min_ms=1.0, delay_max_ms=3.0,

@@ -306,7 +306,7 @@ def main():
     device = torch.device("cuda" if torch.cuda.is_available() and not args.cpu else "cpu")
     if device.type == "cuda":
         print("GPU:", torch.cuda.get_device_name(0))
-    params = NeuronParams()
+    params = NeuronParams(degree_mode='legacy_cap')
     params.enable_reward_learning = True
     if args.neuromod_lr is not None:
         params.neuromod_lr = args.neuromod_lr

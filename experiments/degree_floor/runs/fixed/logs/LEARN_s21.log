@@ -1,0 +1,25 @@
+# 2026-12-01T16:14:23+00:00 start LEARN_s21 batched GPU engine, batch of 32, n_trials 600
+block trial      0 | train acc n/a | 4.2 s
+batch trial     50 | train acc 0.360 | 9.6 s
+block trial     60 | train acc 0.360 | 12.7 s
+batch trial    100 | train acc 0.440 | 16.9 s
+block trial    120 | train acc 0.440 | 20.3 s
+batch trial    150 | train acc 0.440 | 22.9 s
+block trial    180 | train acc 0.440 | 27.5 s
+batch trial    200 | train acc 0.560 | 29.6 s
+block trial    240 | train acc 0.560 | 35.8 s
+batch trial    250 | train acc 0.480 | 36.9 s
+batch trial    300 | train acc 0.740 | 42.1 s
+block trial    300 | train acc 0.740 | 44.2 s
+batch trial    350 | train acc 0.720 | 49.6 s
+block trial    360 | train acc 0.720 | 52.9 s
+batch trial    400 | train acc 0.740 | 57.1 s
+block trial    420 | train acc 0.740 | 61.9 s
+batch trial    450 | train acc 0.900 | 65.5 s
+block trial    480 | train acc 0.900 | 71.4 s
+batch trial    500 | train acc 0.720 | 73.8 s
+block trial    540 | train acc 0.720 | 81.0 s
+batch trial    550 | train acc 0.840 | 82.2 s
+batch trial    600 | train acc 0.880 | 88.0 s
+block trial    600 | train acc 0.880 | 90.5 s
+# 2026-12-01T16:16:13+00:00 done LEARN_s21 in 109.2 s (batch) | final nu0.00=0.750

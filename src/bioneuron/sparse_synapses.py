@@ -197,9 +197,24 @@ class SparseSynapses:
         factor = factor.clamp(0.9, 1.1)
         self.w = (self.w * factor[self.post]).clamp(p.w_min, p.w_max)
 
-    def prune(self) -> int:
-        """Remove edges whose weight decayed below threshold."""
+    def prune(self, min_out: int = 0) -> int:
+        """Remove edges whose weight decayed below threshold.
+
+        min_out > 0 (floor mode): each neuron keeps its `min_out` strongest
+        outgoing edges even if they are below threshold."""
         keep = self.w >= self.params.prune_threshold
+        if min_out > 0 and self.w.numel() > 0:
+            # rank each edge among its presynaptic neuron's edges, strongest first
+            o1 = torch.sort(self.w, descending=True, stable=True).indices
+            o2 = torch.sort(self.pre[o1], stable=True).indices
+            order = o1[o2]                                   # grouped by pre, w desc
+            pre_sorted = self.pre[order]
+            start = torch.cumsum(torch.bincount(pre_sorted, minlength=self.N), 0) \
+                - torch.bincount(pre_sorted, minlength=self.N)
+            rank = torch.arange(order.numel(), device=self.w.device) - start[pre_sorted]
+            protected = torch.zeros_like(keep)
+            protected[order] = rank < min_out
+            keep = keep | protected
         n_pruned = int((~keep).sum().item())
         if n_pruned:
             self.pre, self.post = self.pre[keep], self.post[keep]

@@ -28,7 +28,7 @@ it never trained on:
 import torch
 from bioneuron import pattern_battery as pb
 
-torch.set_num_threads(1)   # small networks run fastest on one thread
+torch.set_num_threads(1)   # below ~400 neurons one CPU thread beats the GPU (see "GPU and devices")
 r = pb.run_session("LEARN", task="rowcount", N=150, n_trials=300, neuromod_lr=0.005,
                    n_test_blocks=2, seed=0, device=torch.device("cpu"), verbose=False)
 print(f"held-out accuracy {r['final_test']['0.00']:.2f}  (chance {r['chance']:.2f})")
@@ -78,6 +78,15 @@ Follows the Bi & Poo (1998) rule, implemented as an online all-to-all pair rule 
 
 **Growth Cone**
 Each neuron periodically computes pairwise spike-train cross-correlations across the population and autonomously forms synapses toward neurons with correlated activity, modeling activity-dependent axon guidance. Synaptic pruning removes weights that decay below threshold, mirroring adolescent cortical pruning.
+
+*Out-degree rule* (`degree_mode`). The default, `"floor"`, keeps every neuron at **at least** `min_out_degree` (50) outgoing synapses and sets no biological upper limit:
+- pruning never takes a neuron below the floor; the synapses that hold it there keep learning through STDP;
+- growth tops up under-floor neurons first, onto their most correlated targets;
+- `max_out_degree` adds a biological cap if you want one (default `None`);
+- `max_synapses_per_neuron_safety` (default 1000) is a **resource limit, not biology**: it only protects GPU memory and logs a warning whenever it cuts growth off;
+- in a network with fewer than `min_out_degree` possible targets the floor is clamped to N−1, with one warning.
+
+`"legacy_cap"` is the rule of the published papers: growth stops adding to a neuron at `max_synapses_out` (50) and pruning has no floor. The paper code paths (`build_pattern_net`, `cortex`, `closed_loop`, the batteries, `reproduce.py`, `figures/`, `experiments/`) pin `legacy_cap`, so their results are unchanged; networks pickled before this option existed load as `legacy_cap`. Structure is frozen in both modes while `seek_interval >= 10**9`, which is how probes and fixed-structure networks switch growth off.
 
 **Cell Assembly Detection**
 Identifies emergent "thoughts" as synchronously firing neuron groups (Hebb, 1949) using co-firing correlation graphs and connected component analysis.
@@ -175,10 +184,25 @@ Several mechanisms are configurable on `NeuronParams`. Adaptation is on by defau
 | `enable_gap` | `False` | Gap junctions / electrical synapses (`g_gap`); wired among FS interneurons by `cortex.py` |
 | `enable_dendrite` | `False` | Two-compartment neuron: excitation (+NMDA) charges a separate active dendrite with regenerative spikes (`tau_d`, `g_couple`, `V_d_thresh`, `dend_plateau`) → supralinear dendritic computation |
 | `noise_sqrt_dt` | `False` | Proper Euler–Maruyama (√dt) noise scaling — modest `noise_std` then drives realistic spontaneous activity |
+| `degree_mode` | `"floor"` | Out-degree rule: `"floor"` (≥ `min_out_degree` outgoing synapses per neuron, no cap unless `max_out_degree`) or `"legacy_cap"` (the published `max_synapses_out` cap) — see Growth Cone |
+| `min_out_degree` / `max_out_degree` | `50` / `None` | Floor mode: the minimum outgoing synapses per neuron, and an optional biological maximum |
+| `max_synapses_per_neuron_safety` | `1000` | Floor mode: GPU-memory guard on out-degree (not biology); logs a warning when it binds. `None` disables it |
 | `sparse_synapses` | `False` | Edge-list connectivity backend (O(E) memory/compute) instead of the dense `[N,N]` matrix — scales past the few-thousand-neuron ceiling |
 | `enable_reward_learning` | `False` | Three-factor reward/stress learning: eligibility traces gated by dopamine (`reward()`) and cortisol (`punish()`) — see below |
 
 **Scaling.** The default dense `[N,N]` weight matrix is simple and fine to a few thousand neurons, but on an 8 GB GPU the `W`/`age` matrices alone are ~512 MB at N=8000 and grow as N². Set `sparse_synapses=True` for an edge-list backend whose memory and per-step cost scale with the number of *synapses*, not N² — verified to reproduce the dense backend's dynamics exactly (identical STDP updates; identical spike trains on matched connectivity). The growth cone's pairwise correlation is still O(N²) and is the next target to sparsify.
+
+**GPU and devices.** Every module runs on CUDA, both connectivity backends and both `degree_mode`s, and every entry point (`BrainNet`, `pattern_battery`, `closed_loop`, `cortex`, `desire_battery`, `awareness_battery`, the CLI) defaults to `cuda` when `torch.cuda.is_available()`. Pass `device=torch.device("cpu")` to override. Choose the device by network size: one step costs about 2 ms on the GPU at any size up to ~1000 neurons (kernel-launch overhead), while one CPU thread scales with N². Per-step time measured on an RTX 3070 Laptop vs one thread of an i7-11370H:
+
+| network | CPU, 1 thread | GPU |
+|---|---|---|
+| `BrainNet` N=150 | 0.7 ms | 2.0 ms |
+| `BrainNet` N=500 | 2.9 ms | 2.1 ms |
+| `BrainNet` N=1000 | 11.1 ms | 2.0 ms |
+| `BrainNet` N=2000 | 48.1 ms | 3.2 ms |
+| pattern net N=200 (`PatternLoop.trial`) | 1.1 ms | 2.3 ms |
+
+Above roughly 400 neurons the GPU wins, by 15× at N=2000. Below that, a single network is faster on one CPU thread (`torch.set_num_threads(1)`), and many small runs go fastest as parallel CPU processes. The paper's runners pin `device=cpu` for that reason, and because CUDA kernels are not bit-reproducible: two identical GPU runs can form slightly different synapses. Bit-exact checks run on CPU, or on CUDA with `torch.use_deterministic_algorithms(True)` and `CUBLAS_WORKSPACE_CONFIG=:4096:8`.
 
 > **Correctness note (v1.1):** the STDP update was previously sign-inverted (it depressed pre-before-post pairs), making learning anti-Hebbian and contradicting the Bi & Poo rule cited above. It now potentiates pre-before-post and depresses post-before-pre, and traces are registered *after* the weight update (correct pair-based ordering). This changes the outcome of any run that relies on plasticity.
 
@@ -196,7 +220,7 @@ The package is split so heavy users can compose and extend pieces independently:
 | [`closed_loop.py`](https://github.com/UserNJK/brainNet/blob/main/src/bioneuron/closed_loop.py) | Closed-loop task harness — learning from self-generated feedback (below) |
 | [`cortex.py`](https://github.com/UserNJK/brainNet/blob/main/src/bioneuron/cortex.py) | Cell types (fast-spiking interneurons) + cortical E–I microcircuit → gamma (below) |
 | [`pattern_battery.py`](https://github.com/UserNJK/brainNet/blob/main/src/bioneuron/pattern_battery.py) | Pattern-recognition tasks (random, shapes, row-count, position-invariant, hv4/adjpair) with the routing, association and readout-ceiling baselines |
-| [`pattern_gpu.py`](https://github.com/UserNJK/brainNet/blob/main/src/bioneuron/pattern_gpu.py) | Batched engine: many `pattern_battery` sessions stepped as one GPU simulation (CUDA graphs); a CPU mode reproduces `run_session` bit for bit |
+| [`pattern_gpu.py`](https://github.com/UserNJK/brainNet/blob/main/src/bioneuron/pattern_gpu.py) | Batched engine: many `pattern_battery` sessions stepped as one GPU simulation (CUDA graphs), with or without the growth cone (`grow=True`, either `degree_mode`); a CPU mode reproduces `run_session` bit for bit |
 | [`awareness_battery.py`](https://github.com/UserNJK/brainNet/blob/main/src/bioneuron/awareness_battery.py) | Operational markers of minimal awareness (perturbational complexity, Lempel–Ziv) |
 | [`desire_battery.py`](https://github.com/UserNJK/brainNet/blob/main/src/bioneuron/desire_battery.py) | Operational markers of incentive motivation |
 | [`cli.py`](https://github.com/UserNJK/brainNet/blob/main/src/bioneuron/cli.py) | The `bioneuron` console command (`bioneuron version`, `bioneuron demo ...`) |

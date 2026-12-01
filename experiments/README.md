@@ -58,7 +58,7 @@ first use.
 
 | File here | What it is |
 |---|---|
-| `run_pattern_study.py` | multi-seed study runner (seeds x conditions, resumable with `--out-dir`); `--engine gpu --batch B` runs B sessions at a time as one batched GPU simulation (`bioneuron.pattern_gpu`). The GPU engine is repeatable, but it is not the CPU runner's numbers (different noise generator), and every published number above comes from the CPU runner |
+| `run_pattern_study.py` | multi-seed study runner (seeds x conditions, resumable with `--out-dir`); `--engine gpu --batch B` runs B sessions at a time as one batched GPU simulation (`bioneuron.pattern_gpu`), `--grow` included; `--degree-mode floor` selects the out-degree floor. The GPU engine is repeatable, but it is not the CPU runner's numbers (different noise generator), and every published number above comes from the CPU runner |
 | `bench_pattern_gpu.py` | throughput of the CPU runner (N workers) vs the batched GPU engine (batch sizes) |
 | `run_lr_sweep.py` | consolidation-rate and credit-isolation sweeps |
 | `run_agent_demo.py` | the two-agent demonstration |

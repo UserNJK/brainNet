@@ -300,6 +300,7 @@ def build_lobe(cfg: LobeConfig) -> BrainNet:
     if cfg.clusters:      # ... and the largest cluster synapse (it exceeds the bound above only for clu_J > 15)
         w_cap = max(w_cap, 1.3 * cfg.clu_J * cfg.w_res_e * cfg.rec_scale * s)
     p = NeuronParams(
+        degree_mode='legacy_cap',   # published-paper rule
         noise_std=cfg.noise_std, noise_sqrt_dt=True,
         A_plus=0.01 * s if cfg.stdp else 0.0,
         A_minus=0.012 * s if cfg.stdp else 0.0,

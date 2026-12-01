@@ -42,7 +42,7 @@ for seed in range(5):
 for seed in range(5):
     for sparse in (False, True):
         with contextlib.redirect_stdout(io.StringIO()):
-            b = core.BrainNet(N=300, params=core.NeuronParams(sparse_synapses=sparse),
+            b = core.BrainNet(N=300, params=core.NeuronParams(degree_mode='legacy_cap', sparse_synapses=sparse),
                               device=CPU, seed=seed)
         s = b.population.sign
         res['sign_sha1'][f"s{seed}_{'sparse' if sparse else 'dense'}"] = \

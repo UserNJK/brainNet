@@ -41,7 +41,8 @@ runs --batch sessions at a time as ONE simulation on the GPU
 (bioneuron.pattern_gpu), each still the unmodified run_session. Records gain an
 `engine` key. They are repeatable bit for bit and independent of which sessions
 share a batch, but they are NOT the CPU runner's numbers: the noise comes from a
-per-session CUDA generator. --grow and the injection hooks are not supported;
+per-session CUDA generator. --grow works in both --degree-mode settings; the
+injection hooks are not supported;
 with --out-dir a failure fails its whole batch, and there is no crash-retry.
 """
 from __future__ import annotations
@@ -1122,6 +1123,10 @@ def build_meta(a, td, plan, conds, sessions):
         'class_union_overlap': (U.astype(int) @ U.astype(int).T).tolist(),
         'n_synapses': sessions[0]['n_synapses'],
     }
+    if getattr(a, 'degree_mode', 'legacy_cap') != 'legacy_cap':
+        meta['degree_mode'] = a.degree_mode      # absent = the published legacy_cap
+    if getattr(a, 'max_out_degree', None) is not None:
+        meta['max_out_degree'] = a.max_out_degree
     if a.task == 'posinv' or a.task in pb.RECOG_TASKS:
         # The logistic fit is degenerate by symmetry on this task (see
         # pattern_battery.logreg_ceiling), so report the exact linear bound and
@@ -1219,6 +1224,12 @@ def main():
                     help='disable homeostatic scaling (growth-collapse probe)')
     ap.add_argument('--grow', action='store_true',
                     help='enable the growth cone and pruning (structural plasticity)')
+    ap.add_argument('--degree-mode', choices=('legacy_cap', 'floor'), default='legacy_cap',
+                    help="out-degree rule with --grow: 'legacy_cap' (published, default) "
+                         "or 'floor' (min_out_degree is a floor, no cap)")
+    ap.add_argument('--max-out-degree', type=int, default=None,
+                    help='with --degree-mode floor: cap outgoing synapses per neuron '
+                         '(default: no cap)')
     ap.add_argument('--extra-random', type=int, default=0,
                     help='degree-matched control: add N random synapses at build time')
     ap.add_argument('--out', default='', help='JSON path (default docs/pattern_study.json, '
@@ -1283,6 +1294,12 @@ def main():
               homeostasis=not a.no_homeo)
     # opt-in session options, passed only when set, so the default call is
     # literally the old one
+    if a.degree_mode != 'legacy_cap':
+        kw['degree_mode'] = a.degree_mode
+    if a.max_out_degree is not None:
+        if a.degree_mode != 'floor':
+            ap.error('--max-out-degree needs --degree-mode floor')
+        kw['max_out_degree'] = a.max_out_degree
     if a.block_mode != 'legacy':
         kw.update(block_mode=a.block_mode, block_reps=a.block_reps)
     if a.block_every is not None:
@@ -1298,8 +1315,8 @@ def main():
     interrupted = False
 
     gpu = a.engine == 'gpu'
-    if gpu and (a.grow or a.inject_failure or a.inject_crash):
-        raise SystemExit("--engine gpu does not support --grow or the injection test hooks")
+    if gpu and (a.inject_failure or a.inject_crash):
+        raise SystemExit("--engine gpu does not support the injection test hooks")
     if gpu and a.batch < 1:
         raise SystemExit("--batch must be >= 1")
     if not out_dir:

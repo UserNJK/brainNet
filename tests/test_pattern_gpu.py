@@ -7,7 +7,9 @@ Tests for bioneuron.pattern_gpu — the batched pattern-study engine.
   GPU               repeatable bit for bit; a session's record does not depend on
                     the batch it shares; CUDA-graph replay == eager launches; with
                     the reference's CPU noise streamed in, the GPU reproduces the
-                    CPU records.
+                    CPU records. With grow=True the correlation's summation order
+                    differs from the CPU, so grown GPU runs are repeatable but
+                    are not compared with the CPU bit for bit.
 
 Run directly (`python tests/test_pattern_gpu.py`) or with pytest; GPU tests skip
 without CUDA. The CPU reference is necessarily run on the CPU.
@@ -92,6 +94,48 @@ def test_cpu_exact_reproduces_run_session_published_task_isolate_credit():
             _same(r, g, f"{r['condition']}/s{r['seed']} {extra}")
 
 
+@pytest.mark.parametrize('mode', ['legacy_cap', 'floor'])
+def test_cpu_exact_reproduces_grown_sessions(mode):
+    """Structural plasticity (grow=True) in both out-degree modes: the batched
+    growth-cone sweep forms and prunes the same synapses, with the same weights,
+    as core's GrowthCone, so the records stay identical."""
+    kw = dict(TINY, taskdef=pb.task_def('shapes'), grow=True, degree_mode=mode)
+    specs = [('LEARN', 0), ('SHUFFLED', 1), ('FROZEN', 0)]
+    ref = _reference(specs, **kw)
+    got = pg.run_sessions_batched(specs, device='cpu', exact=True, **kw)
+    for r, g in zip(ref, got):
+        assert r['end_struct']['n_grown'] > 0, "nothing grew: vacuous"
+        _same(r, g, f"{mode} {r['condition']}/s{r['seed']}")
+
+
+def test_cpu_exact_reproduces_grown_floor_with_cap():
+    """Floor mode with an out-degree cap (max_out_degree): growth stops at the
+    cap, and the records stay identical."""
+    kw = dict(TINY, taskdef=pb.task_def('shapes'), grow=True, degree_mode='floor',
+              max_out_degree=50)
+    specs = [('LEARN', 0), ('SHUFFLED', 1)]
+    ref = _reference(specs, **kw)
+    got = pg.run_sessions_batched(specs, device='cpu', exact=True, **kw)
+    for r, g in zip(ref, got):
+        assert r['end_struct']['n_grown'] > 0, "nothing grew: vacuous"
+        _same(r, g, f"floor+cap {r['condition']}/s{r['seed']}")
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize('mode', ['legacy_cap', 'floor'])
+def test_cpu_exact_grown_balanced_blocks_and_pruning(mode):
+    """Longer grown sessions (pruning removes built synapses) with balanced
+    blocks, which probe forked copies between growth sweeps."""
+    kw = dict(TINY, N=200, taskdef=pb.task_def('random'), n_trials=40, batch=10,
+              grow=True, degree_mode=mode, block_mode='balanced', block_reps=1,
+              block_every=20)
+    specs = [('LEARN', 0), ('HOMEO', 1)]
+    ref = _reference(specs, **kw)
+    got = pg.run_sessions_batched(specs, device='cpu', exact=True, **kw)
+    for r, g in zip(ref, got):
+        _same(r, g, f"{mode} {r['condition']}/s{r['seed']}")
+
+
 def test_default_run_session_is_unchanged_by_the_hook():
     """loop_factory=None is the published call; passing PatternLoop explicitly is too."""
     kw = dict(TINY, n_trials=2, n_test_blocks=1, taskdef=pb.task_def('shapes'))
@@ -102,8 +146,6 @@ def test_default_run_session_is_unchanged_by_the_hook():
 
 def test_unsupported_configurations_refuse():
     kw = dict(TINY, taskdef=pb.task_def('shapes'))
-    with pytest.raises(NotImplementedError):
-        pg.run_sessions_batched([('LEARN', 0)], device='cpu', grow=True, **kw)
     with pytest.raises(NotImplementedError):
         pg.run_sessions_batched([('LEARN', 0)], device='cpu', keep_model=True, **kw)
     # different call schedules cannot share a batch
@@ -144,6 +186,18 @@ def test_gpu_graphs_equal_eager():
     g = pg.run_sessions_batched(MIXED, device='cuda', **kw)
     e = pg.run_sessions_batched(MIXED, device='cuda', graphs=False, **kw)
     assert [_J(x) for x in g] == [_J(x) for x in e]
+
+
+@cuda
+@pytest.mark.parametrize('mode', ['legacy_cap', 'floor'])
+def test_gpu_grown_repeatable_and_graphs_equal_eager(mode):
+    kw = dict(TINY, taskdef=pb.task_def('random'), N=200, grow=True, degree_mode=mode)
+    a = pg.run_sessions_batched(MIXED, device='cuda', **kw)
+    b = pg.run_sessions_batched(MIXED, device='cuda', **kw)
+    e = pg.run_sessions_batched(MIXED, device='cuda', graphs=False, **kw)
+    assert [_J(x) for x in a] == [_J(x) for x in b], "two identical GPU runs differ"
+    assert [_J(x) for x in a] == [_J(x) for x in e], "graph replay != eager"
+    assert all(x['end_struct']['n_grown'] > 0 for x in a)
 
 
 @cuda
