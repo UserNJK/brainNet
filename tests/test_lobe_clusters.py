@@ -44,39 +44,55 @@ def _lobe(**kw):
 
 
 def _digest(brain):
+    """sha256 of W, the mask, the inhibitory flags, the stp_mask and the torch / numpy global RNG
+    states, w_max, the synapse count, and the sum and sum of squares of the initial V (float64).
+
+    V is summarised, not hashed: it is V_rest + 2 * torch.randn(N), and CPU randn's vectorised
+    Box-Muller (log / cos) differs by up to ~1e-6 in the last bits between SIMD paths (AVX2 vs
+    AVX-512 vs ATEN_CPU_CAPABILITY=default) from the same generator state. A different draw would
+    move the V sum by ~2 * sqrt(N), four orders of magnitude above that."""
     h = hashlib.sha256()
     syn, pop = brain.synapses, brain.population
-    for t in (syn.W, syn.mask, pop.is_inhibitory, pop.V):
+    for t in (syn.W, syn.mask, pop.is_inhibitory):
         h.update(t.numpy().tobytes())
     if getattr(syn, 'stp_mask', None) is not None:
         h.update(syn.stp_mask.numpy().tobytes())
     h.update(torch.get_rng_state().numpy().tobytes())
     h.update(np.random.get_state()[1].tobytes())
-    return h.hexdigest(), float(brain.params.w_max), int(syn.mask.sum())
+    V = pop.V.double()
+    return (h.hexdigest(), float(brain.params.w_max), int(syn.mask.sum()),
+            float(V.sum()), float((V * V).sum()))
 
 
 # ── 1. clusters = 0 is today's lobe, bit for bit ─────────────────────────────
 
-# Digests of W, the mask, the inhibitory flags, the initial V, the stp_mask and the torch / numpy
-# global RNG states after the build, taken from src/lobe.py BEFORE clusters existed (HEAD 3efeba9).
+# Digests (see _digest) of the build as src/lobe.py made it BEFORE clusters existed (HEAD 3efeba9).
+# The first pins hashed V's raw bytes as well, which tied them to the CPU's SIMD path (they held on
+# AVX2, not on CI's AVX-512 runners); these were regenerated on an AVX2 machine where the old
+# full-byte pins still held, so they describe the same build.
 # They pin numpy's PCG64 streams (Generator.choice / random / uniform); if a numpy upgrade ever
 # changes those streams, this test fails and the pins must be regenerated from the old code, while
 # test_clusters_draw_nothing_from_the_main_rng below still checks the property itself.
 LEGACY = {
     'default': (dict(),
-                '2dc2f63f003bf34159e7d70f135dbcbe0305b9df40b7102babfcdfb1bdb15d3b', 2.0, 6668),
+                '6f2e5b55546f2cd43e7b62f220f541c4a758b13db0beeb3f061bf0a487435219', 2.0, 6668,
+                -29895.790672302246, 2089878.9263889294),
     'small_stp_res': (dict(**SMALL, weight_scale=1.3, rec_scale=3.0, seed=2, **VARIANTS['STP_RES']),
-                      'ee52b430c4c7b3962286db740501e4b2efa8f48ed665ceffb1759086db5578f8', 7.800000000000001, 704),
+                      '129604c4bbdbf0780255e260a8ce52e006fac3f62d05bd7ffda3a6290173f361', 7.800000000000001, 704,
+                      -5322.169731140137, 372973.61560023885),
     'kwta_k8': (dict(code='kwta', k_active=8, bias=0.15, gain=3.0, sel_bias=3.0, weight_scale=1.112, seed=0),
-                '27aeedd1ab2e7a19861cff97049a18aa716f474f79a4da7c3f4aa1979af2d7f8', 2.224, 6668),
+                '94e4aa4bca5f2cd1b67d7142a054597f947c3f6022c6d327557a76a0948fae42', 2.224, 6668,
+                -29895.790672302246, 2089878.9263889294),
 }
 
 
 def test_clusters_zero_build_is_identical_to_the_pre_cluster_build():
-    for name, (kw, dig, w_max, n_syn) in LEGACY.items():
+    for name, (kw, dig, w_max, n_syn, v_sum, v_sq) in LEGACY.items():
         for extra in ({}, dict(clusters=0, clu_p=0.9, clu_J=7.0, in_sel=0.2)):   # the other fields are inert
             got = _digest(_build(**kw, **extra))
-            assert got == (dig, w_max, n_syn), f"{name} {extra}: the clusters = 0 build changed: {got}"
+            ok = (got[:3] == (dig, w_max, n_syn) and abs(got[3] - v_sum) < 0.05
+                  and abs(got[4] - v_sq) < 1e-6 * abs(v_sq))
+            assert ok, f"{name} {extra}: the clusters = 0 build changed: {got}"
     assert 'cluster' not in _lobe().describe() and not hasattr(_build(), 'cluster_info')
 
 
