@@ -24,10 +24,13 @@ Protected pruning is now off by default. Uncapped, that default still trails
 legacy slightly, by -0.038 [-0.108, +0.031], because uncapped growth still
 grow-then-crashes in 6 of 32 networks. See addendum 3.
 
-The out-degree cap (`max_out_degree=50`) is now on by default as a safety limit.
-On 8 seeds not used to choose it, it again prevents every collapse, but "same
-accuracy as legacy" is **not** shown: -0.069 [-0.194, +0.050], short of the
-pre-set bound of -0.05. See addendum 4.
+The out-degree cap (`max_out_degree=50`) is on by default in floor mode, as a
+safety limit. On 8 seeds not used to choose it, it again prevented every
+collapse, but "same accuracy as legacy" is **not** shown: -0.069
+[-0.194, +0.050], short of the pre-set bound of -0.05. See addendum 4.
+
+**The floor is therefore opt-in.** `legacy_cap` is the library default again, so
+a plain `BrainNet()` grows exactly as in 1.8.0.
 
 The setup is the paper's growth setup: rowcount task, N = 150, lr 0.005,
 600 trials, 32 paired seeds per arm.
@@ -243,7 +246,14 @@ Addendum 3, the new default (set after addendum 2):
 
 ## What this means for the library
 
-The current defaults, each chosen by the user after the result that motivated it:
+**`degree_mode` defaults to `"legacy_cap"`, and the floor is opt-in.** This
+was the user's choice after addendum 4: the floor's accuracy was not shown to
+match `legacy_cap`, and new mechanisms default to off so that old results
+reproduce exactly. A plain `BrainNet()` grows as in 1.8.0, bit for bit, and
+`tests/test_degree_floor.py` checks it against 1.8.0 reference values.
+
+Anyone who opts in with `degree_mode="floor"` gets the floor's own defaults,
+each chosen by the user after the result that motivated it:
 
 - **`floor_protects_pruning=False`, after addendum 2.** The floor is restored by
   top-ups at every sweep, and pruning removes what stays weak.
@@ -252,10 +262,6 @@ The current defaults, each chosen by the user after the result that motivated it
   Equal accuracy to `legacy_cap` is not shown: on new seeds it was -0.069
   [-0.194, +0.050]. 50 is tied to N = 150; whether it should grow with N is
   untested.
-
-A plain `BrainNet()` now grows differently from 1.8.0; `CHANGELOG.md` says so
-under "Behaviour change". `NeuronParams(degree_mode="legacy_cap")` gives the 1.8.0
-rule bit for bit.
 
 ## Files
 

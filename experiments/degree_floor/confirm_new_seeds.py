@@ -4,9 +4,10 @@ that played no part in choosing the cap (32-39), paired with legacy_cap.
 
     python experiments/degree_floor/confirm_new_seeds.py   # ~1 min on the GPU
 
-NEW-DEFAULT passes no floor settings, so it runs whatever the library default
-is (floor, max_out_degree=50, unprotected pruning, top-ups on); the script
-asserts that this is still the configuration being confirmed. Same study
+NEW-DEFAULT passes degree_mode='floor' and no other floor settings, so it runs
+the floor's own defaults (max_out_degree=50, unprotected pruning, top-ups on);
+the script asserts that these are still the configuration being checked. (When
+this ran, the floor was the library default; it is opt-in since.) Same study
 settings as run_all.sh. Writes confirm_new_seeds.json next to this file.
 """
 from __future__ import annotations
@@ -36,9 +37,9 @@ def boot_ci(d, reps=20_000, seed=0):
 
 
 def main():
-    p = NeuronParams()
-    assert (p.degree_mode, p.max_out_degree, p.floor_protects_pruning, p.floor_topups) \
-        == ('floor', 50, False, True), "the library default is not the one PLAN.md confirms"
+    p = NeuronParams(degree_mode='floor')
+    assert (p.max_out_degree, p.floor_protects_pruning, p.floor_topups) \
+        == (50, False, True), "the floor defaults are not the ones PLAN.md checks"
     out = {'seeds': SEEDS, 'arms': {}}
     for arm, extra in ARMS.items():
         with contextlib.redirect_stdout(io.StringIO()):

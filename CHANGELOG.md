@@ -5,18 +5,10 @@ All notable changes to `bioneuron` are listed here. Versions follow
 
 ## Unreleased
 
-### Behaviour change (the next release needs a new version, not a patch)
-
-- **A plain `BrainNet()` no longer grows the way 1.8.0 did.** Its growth cone
-  now uses `degree_mode="floor"` with `max_out_degree=50`; 1.8.0 used the
-  `legacy_cap` rule. To reproduce 1.8.0 exactly, pass
-  `NeuronParams(degree_mode="legacy_cap")`; `tests/test_degree_floor.py`
-  checks that rule bit for bit against 1.8.0 reference values. The paper code
-  paths already pin `legacy_cap`, and their golden hashes are unchanged.
-
 ### Added
 
-- `degree_mode="floor"` (new default): `min_out_degree` (50) is a floor on each
+- `degree_mode="floor"` (opt-in; `legacy_cap` stays the default, so a plain
+  `BrainNet()` grows exactly as in 1.8.0): `min_out_degree` (50) is a floor on each
   neuron's outgoing synapses. Every growth sweep tops under-floor neurons back
   up to it first; pruning still removes weak synapses, so a neuron can dip
   below the floor until the next sweep (`floor_protects_pruning=True` stops

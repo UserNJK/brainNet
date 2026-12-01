@@ -94,19 +94,21 @@ class NeuronParams:
     max_synapses_in      : int   = 100    # Max incoming synapses per neuron (dendritic tree)
 
     # ── Out-degree rule ──
+    # "legacy_cap" is the default: new mechanisms are opt-in, so a plain
+    # BrainNet() grows exactly as 1.8.0 did. "floor" is opt-in: in
+    # experiments/degree_floor its accuracy was not shown to match legacy_cap.
     # "floor"      : every growth sweep tops each neuron up to at least
     #                `min_out_degree` outgoing synapses, onto its most
     #                correlated targets. Pruning still removes weak synapses
     #                (a neuron can dip below the floor until the next sweep
     #                refills it). Out-degree is capped at `max_out_degree`
     #                (50 by default, a safety limit; None removes it).
-    #                Default for new work.
     # "legacy_cap" : the published-paper rule. Growth stops adding to a neuron
     #                once it has `max_synapses_out` outgoing synapses (checked
     #                once per sweep, against the counts before the sweep), and
     #                pruning has no floor. Every script that reproduces a paper
-    #                pins this mode so its numbers stay exact.
-    degree_mode          : str   = "floor"
+    #                also pins this mode explicitly.
+    degree_mode          : str   = "legacy_cap"
     min_out_degree       : int   = 50     # floor mode: minimum outgoing synapses
     # floor mode: out-degree cap. A SAFETY LIMIT against runaway growth, not a
     # tuned value. Without it, grown networks kept adding synapses (median peak
