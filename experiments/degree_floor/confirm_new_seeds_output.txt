@@ -1,0 +1,4 @@
+LEGACY       acc 0.613  per seed [0.7, 0.85, 0.55, 0.8, 0.55, 0.4, 0.5, 0.55]  syn peak 7712 end 7701  collapses 0/8
+NEW-DEFAULT  acc 0.544  per seed [0.7, 0.5, 0.6, 0.5, 0.35, 0.6, 0.5, 0.6]  syn peak 7651 end 7621  collapses 0/8
+NEW-DEFAULT - LEGACY -0.069 [-0.194,+0.050] p=0.406  (+3 =2 -3)
+criteria {'C1_no_collapses': True, 'C2_mean_diff_ge_minus_0_05': False, 'justified': False}

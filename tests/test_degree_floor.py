@@ -92,9 +92,9 @@ def test_pruning_in_a_running_floor_net_keeps_every_neuron_at_the_floor(device):
     # prune_threshold far above any weight: legacy pruning would strip the net
     # eager growth pushes neurons past the floor; every sweep then prunes
     # (all weights < prune_threshold) and must stop exactly at the floor.
-    p = NeuronParams(noise_std=1.5, noise_sqrt_dt=True, seek_interval=20,
+    p = NeuronParams(degree_mode='floor', noise_std=1.5, noise_sqrt_dt=True, seek_interval=20,
                      prune_interval=20, prune_threshold=5.0, min_out_degree=30,
-                     seek_corr_threshold=0.05)
+                     seek_corr_threshold=0.05, floor_protects_pruning=True)
     b = BrainNet(N=150, params=p, device=device, seed=0)
     b.modulator.acetylcholine = 3.0
     _drive(b, 21, group=90)                             # sweeps at steps 0 and 20
@@ -106,11 +106,37 @@ def test_pruning_in_a_running_floor_net_keeps_every_neuron_at_the_floor(device):
     assert b.growth.synapses_pruned > 0
 
 
+def test_floor_is_opt_in_and_its_defaults():
+    """legacy_cap is the default (a plain BrainNet() grows as in 1.8.0); the
+    floor is opt-in. Its own defaults come from experiments/degree_floor:
+    unprotected pruning (protection kept weak top-ups alive and lowered
+    learning) and an out-degree cap of 50 (a safety limit against runaway
+    growth)."""
+    p = NeuronParams()
+    assert p.degree_mode == 'legacy_cap'
+    assert p.floor_topups and not p.floor_protects_pruning
+    assert p.max_out_degree == 50
+
+
+def test_unprotected_pruning_ignores_the_floor(device):
+    """floor_protects_pruning=False (the default): pruning strips neurons below
+    the floor. Every weight is under the prune threshold and nothing can grow
+    back (no top-ups, unreachable correlation threshold), so the net empties."""
+    p = NeuronParams(degree_mode='floor', noise_std=1.5, noise_sqrt_dt=True, seek_interval=20,
+                     prune_interval=20, prune_threshold=5.0, seek_corr_threshold=2.0,
+                     floor_topups=False, floor_protects_pruning=False)
+    b = BrainNet(N=150, params=p, device=device, seed=0)
+    assert b.synapses.num_synapses() > 0
+    _drive(b, 21, group=90)
+    assert b.synapses.num_synapses() == 0
+    assert b.growth.synapses_pruned > 0
+
+
 # ── 2. an under-floor neuron reaches the floor through growth ────────
 
 @pytest.mark.parametrize('sparse', [False, True])
 def test_under_floor_neuron_reaches_floor(sparse, device):
-    p = NeuronParams(noise_std=1.5, noise_sqrt_dt=True, seek_interval=20,
+    p = NeuronParams(degree_mode='floor', noise_std=1.5, noise_sqrt_dt=True, seek_interval=20,
                      prune_interval=10 ** 6, sparse_synapses=sparse)
     b = BrainNet(N=150, params=p, device=device, seed=1)
     out0 = b.synapses.num_synapses_out()
@@ -126,8 +152,23 @@ def test_under_floor_neuron_reaches_floor(sparse, device):
     assert float(W[b.synapses.mask].min()) >= p.prune_threshold - 1e-7
 
 
+def test_topups_off_leaves_under_floor_neurons_alone(device):
+    """floor_topups=False (ablation): no top-ups; with the correlation threshold
+    out of reach nothing grows, and the protected prune removes nothing from
+    neurons that are already below the floor."""
+    p = NeuronParams(degree_mode='floor', noise_std=1.5, noise_sqrt_dt=True, seek_interval=20,
+                     prune_interval=20, seek_corr_threshold=2.0, floor_topups=False,
+                     floor_protects_pruning=True)
+    b = BrainNet(N=150, params=p, device=device, seed=1)
+    out0 = b.synapses.num_synapses_out()
+    assert int(out0.max()) < 50
+    _drive(b, 41, group=40)                             # sweeps at 0, 20, 40
+    assert torch.equal(b.synapses.num_synapses_out(), out0)
+    assert b.growth.synapses_topped_up == 0
+
+
 def test_stripped_neuron_is_topped_up_to_its_most_correlated_targets(device):
-    p = NeuronParams(noise_std=1.5, noise_sqrt_dt=True, seek_interval=20,
+    p = NeuronParams(degree_mode='floor', noise_std=1.5, noise_sqrt_dt=True, seek_interval=20,
                      prune_interval=10 ** 6, min_out_degree=10,
                      seek_corr_threshold=5.0)               # no threshold growth
     b = BrainNet(N=80, params=p, device=device, seed=2)
@@ -151,7 +192,7 @@ def test_stripped_neuron_is_topped_up_to_its_most_correlated_targets(device):
 # ── 3. no cap: a neuron can grow past 50 ─────────────────────────────
 
 def _eager_growth(device, **kw):
-    p = NeuronParams(noise_std=1.5, noise_sqrt_dt=True, seek_interval=20,
+    p = NeuronParams(degree_mode='floor', noise_std=1.5, noise_sqrt_dt=True, seek_interval=20,
                      seek_corr_threshold=0.05, prune_interval=10 ** 6, **kw)
     b = BrainNet(N=200, params=p, device=device, seed=0)
     b.modulator.acetylcholine = 3.0
@@ -160,7 +201,7 @@ def _eager_growth(device, **kw):
 
 
 def test_no_cap_lets_a_neuron_grow_past_50(device):
-    b = _eager_growth(device)                                 # max_out_degree=None
+    b = _eager_growth(device, max_out_degree=None)
     assert int(b.synapses.num_synapses_out().max()) > 50
 
 
@@ -173,7 +214,7 @@ def test_max_out_degree_is_enforced_per_synapse(device):
 def test_safety_limit_caps_and_logs_a_warning(caplog, device):
     # without the limit this run reaches out-degree 62 (see the test above)
     with caplog.at_level(logging.WARNING, logger='bioneuron.core'):
-        b = _eager_growth(device, max_synapses_per_neuron_safety=55)
+        b = _eager_growth(device, max_out_degree=None, max_synapses_per_neuron_safety=55)
     assert int(b.synapses.num_synapses_out().max()) <= 55
     assert b.growth.safety_limit_hits > 0
     assert any('RESOURCE LIMIT' in r.message for r in caplog.records)
@@ -191,8 +232,12 @@ LEGACY_REF = dict(
     W_sha='6a03dcb50e7bf05f')
 
 
-def test_legacy_cap_is_bit_for_bit():
-    p = NeuronParams(degree_mode='legacy_cap', noise_std=1.5, noise_sqrt_dt=True,
+@pytest.mark.parametrize('mode', [{'degree_mode': 'legacy_cap'}, {}],
+                         ids=['explicit', 'library-default'])
+def test_legacy_cap_is_bit_for_bit(mode):
+    """The 1.8.0 growth rule, bit for bit, both when asked for and as the
+    library default (the floor is opt-in)."""
+    p = NeuronParams(**mode, noise_std=1.5, noise_sqrt_dt=True,
                      seek_interval=20, seek_corr_threshold=0.05,
                      prune_interval=40, max_synapses_out=15)
     b = BrainNet(N=120, params=p, device=CPU, seed=0)
@@ -212,7 +257,7 @@ def test_paper_builders_are_pinned_to_legacy():
 
 
 def test_old_pickled_params_load_as_legacy():
-    p = NeuronParams()
+    p = NeuronParams(degree_mode='floor')
     state = dict(p.__dict__); del state['degree_mode']   # as pickled before
     q = NeuronParams.__new__(NeuronParams); q.__setstate__(state)
     assert q.degree_mode == 'legacy_cap'
@@ -248,7 +293,7 @@ def test_probe_freezes_structure(mode, device):
 def test_frozen_floor_net_never_changes_structure(device):
     """seek_interval=10**9 (fixed-structure nets): not even the step-0 sweep
     may top up or prune in floor mode."""
-    p = NeuronParams(seek_interval=10 ** 9, prune_interval=10 ** 9,
+    p = NeuronParams(degree_mode='floor', seek_interval=10 ** 9, prune_interval=10 ** 9,
                      prune_threshold=5.0, noise_std=1.5, noise_sqrt_dt=True)
     b = BrainNet(N=100, params=p, device=device, seed=0)
     mask0 = b.synapses.mask.clone()
@@ -259,7 +304,7 @@ def test_frozen_floor_net_never_changes_structure(device):
 # ── 6. fewer possible targets than the floor ─────────────────────────
 
 def test_small_network_clamps_floor_and_warns_once(device):
-    p = NeuronParams(noise_std=1.5, noise_sqrt_dt=True, seek_interval=10,
+    p = NeuronParams(degree_mode='floor', noise_std=1.5, noise_sqrt_dt=True, seek_interval=10,
                      prune_interval=10, prune_threshold=5.0)   # floor 50 > N-1
     b = BrainNet(N=20, params=p, device=device, seed=0)
     with warnings.catch_warnings(record=True) as w:

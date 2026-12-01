@@ -108,17 +108,20 @@ def test_cpu_exact_reproduces_grown_sessions(mode):
         _same(r, g, f"{mode} {r['condition']}/s{r['seed']}")
 
 
-def test_cpu_exact_reproduces_grown_floor_with_cap():
-    """Floor mode with an out-degree cap (max_out_degree): growth stops at the
-    cap, and the records stay identical."""
+@pytest.mark.parametrize('topups,protect', [(True, True), (False, True),
+                                            (True, False), (False, False)])
+def test_cpu_exact_reproduces_grown_floor_with_cap(topups, protect):
+    """Floor mode with an out-degree cap (max_out_degree), with and without
+    each part of the floor rule (top-ups, protected pruning): the records stay
+    identical."""
     kw = dict(TINY, taskdef=pb.task_def('shapes'), grow=True, degree_mode='floor',
-              max_out_degree=50)
+              max_out_degree=50, floor_topups=topups, floor_protects_pruning=protect)
     specs = [('LEARN', 0), ('SHUFFLED', 1)]
     ref = _reference(specs, **kw)
     got = pg.run_sessions_batched(specs, device='cpu', exact=True, **kw)
     for r, g in zip(ref, got):
         assert r['end_struct']['n_grown'] > 0, "nothing grew: vacuous"
-        _same(r, g, f"floor+cap {r['condition']}/s{r['seed']}")
+        _same(r, g, f"floor+cap t{topups}p{protect} {r['condition']}/s{r['seed']}")
 
 
 @pytest.mark.slow

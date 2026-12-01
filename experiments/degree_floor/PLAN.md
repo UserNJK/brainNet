@@ -95,3 +95,91 @@ negative too, the floor rule itself (top-ups or protected pruning) hurts.
 - V4, the cap and the floor both hold: every recorded synapse count of
   GROWN-FLOOR-CAP is <= 7500 and >= 7450 (a few neurons may be unable to reach
   the floor if their targets are at `max_synapses_in`).
+
+## Addendum 2, 2026-12-01: which part of the floor rule hurts (written before its run)
+
+GROWN-FLOOR-CAP matched legacy's density with no collapses and still trailed it
+by 0.141. The floor rule has two parts: top-ups (every neuron filled to 50 from
+the first sweep after step 0, correlation-ranked, no threshold, born at
+`prune_threshold`) and protected pruning (never below 50). New `NeuronParams`
+switches `floor_topups` and `floor_protects_pruning` remove each one. Three arms,
+all `--grow --degree-mode floor --max-out-degree 50`, same setup and seeds 0-31:
+
+| arm | extra flags | floor rule left |
+|---|---|---|
+| FLOOR-CAP-NOTOPUP | `--no-floor-topups` | protected pruning only |
+| FLOOR-CAP-NOPROTECT | `--no-floor-prune-protect` | top-ups only |
+| FLOOR-CAP-NEITHER | both | none (floor-mode growth code, legacy-like rule) |
+
+Third family (Holm over three):
+
+6. FLOOR-CAP-NOTOPUP - GROWN-FLOOR-CAP  (does removing top-ups recover accuracy?)
+7. FLOOR-CAP-NOPROTECT - GROWN-FLOOR-CAP  (does removing protection recover it?)
+8. FLOOR-CAP-NEITHER - GROWN-LEGACY  (with both parts off, is floor mode's
+   growth code equivalent to legacy? A null is expected; reported as its CI.)
+
+Reading: the part whose removal gives a positive contrast (6 or 7) is the one
+that hurts. If both are positive, both contribute; if neither is, the cause is
+elsewhere, and 8 says whether it is in the rest of the floor-mode growth code.
+
+Validity, decided now:
+
+- V5, top-ups are really off: FLOOR-CAP-NOTOPUP's mean synapse count at the
+  first sample (trial 50) is below GROWN-FLOOR-CAP's by at least 500 (top-ups
+  fill to ~7500 at once; threshold growth alone is gradual, as in legacy).
+- V6, protection is really off: at least one FLOOR-CAP-NOPROTECT network records
+  fewer than 7450 synapses after trial 50. If none does, protection never bound
+  and contrast 7 is uninformative.
+
+## Addendum 3, 2026-12-01: the new default (written before its run)
+
+After addendum 2, `floor_protects_pruning` became `False` by default. The new
+default is the uncapped floor without protection, a combination no arm has run
+yet: FLOOR-CAP-NOPROTECT had the cap at 50. One arm checks it:
+
+| arm | flags |
+|---|---|
+| FLOOR-NOPROTECT | `--grow --degree-mode floor --no-floor-prune-protect` |
+
+Same setup and seeds 0-31. Fourth family (Holm over two):
+
+9. FLOOR-NOPROTECT - GROWN-LEGACY  (is the new default as good as legacy? A
+   null is the hoped-for result and is reported as its CI.)
+10. FLOOR-NOPROTECT - GROWN-FLOOR  (does dropping protection recover the
+    uncapped floor's deficit?)
+
+- V7, the floor still holds at the samples: every recorded synapse count of
+  FLOOR-NOPROTECT is >= 7400 (top-ups refill each sweep; pruning in the same
+  sweep can take a few neurons below 50).
+- Reproduction check, not a contrast: the protected arms are rerun with the now
+  explicit `--floor-prune-protect` (GROWN-FLOOR-CAP, seeds 0-31) and must give
+  records identical to the committed ones (`wall_s` and code hashes aside).
+
+## Addendum 4, 2026-12-01: the capped default on new seeds (written before its run)
+
+`max_out_degree` becomes 50 by default. This is a **safety limit** against the
+grow-then-crash failure of uncapped growth, not a tuned improvement. The value 50
+was chosen post hoc, after seeing seeds 0-31 at N = 150. The claim it has to support
+is "same accuracy as legacy, no collapses", not "better": FLOOR-CAP-NOPROTECT's
+0.647 against legacy's 0.634 is +0.013, within seed noise.
+
+The check uses 8 seeds (32-39) that played no part in choosing 50. There are two
+arms, paired by seed, with the same setup as before:
+
+| arm | configuration |
+|---|---|
+| NEW-DEFAULT | floor, `max_out_degree=50`, `floor_protects_pruning=False`, top-ups on (the library default) |
+| LEGACY | `legacy_cap` |
+
+The default is justified if both hold:
+
+- C1, no collapses: 0/8 NEW-DEFAULT networks end below 60% of their own peak
+  synapse count.
+- C2, about the same accuracy: the mean paired difference NEW-DEFAULT - LEGACY is
+  >= -0.05.
+
+The 95% bootstrap CI and the sign-flip p are reported. With n = 8 the CI will be
+wide, so C2 is a bound on the mean, not an equivalence test.
+
+`experiments/degree_floor/confirm_new_seeds.py` runs both arms (`pattern_gpu`,
+the study's settings) and writes `confirm_new_seeds.json`.

@@ -79,10 +79,10 @@ Follows the Bi & Poo (1998) rule, implemented as an online all-to-all pair rule 
 **Growth Cone**
 Each neuron periodically computes pairwise spike-train cross-correlations across the population and autonomously forms synapses toward neurons with correlated activity, modeling activity-dependent axon guidance. Synaptic pruning removes weights that decay below threshold, mirroring adolescent cortical pruning.
 
-*Out-degree rule* (`degree_mode`). The default, `"floor"`, keeps every neuron at **at least** `min_out_degree` (50) outgoing synapses and sets no biological upper limit:
-- pruning never takes a neuron below the floor; the synapses that hold it there keep learning through STDP;
-- growth tops up under-floor neurons first, onto their most correlated targets;
-- `max_out_degree` adds a biological cap if you want one (default `None`);
+*Out-degree rule* (`degree_mode`). The default is `"legacy_cap"`, the published rule, so a plain `BrainNet()` grows exactly as in 1.8.0. The opt-in `"floor"` keeps every neuron at **at least** `min_out_degree` (50) outgoing synapses. It is opt-in because in `experiments/degree_floor` its accuracy was not shown to match `legacy_cap`:
+- every growth sweep tops under-floor neurons back up to the floor first, onto their most correlated targets;
+- pruning still removes weak synapses, so a neuron can dip below the floor until the next sweep refills it. `floor_protects_pruning=True` stops pruning at the floor instead; in `experiments/degree_floor` that kept weak top-ups alive and lowered learning, so it is off by default;
+- `max_out_degree` (default 50) caps outgoing synapses. It is a **safety limit against runaway growth, not a tuned value**: uncapped, grown networks kept adding synapses and about 1 in 5 grew then crashed; capped, none did, including on 8 seeds not used to choose it. Accuracy on those 8 seeds was -0.069 [-0.194, +0.050] against `legacy_cap`, so equal accuracy is not shown. 50 was chosen post hoc at N = 150 (`experiments/degree_floor`); check whether it should grow with N before scaling up. `None` removes it;
 - `max_synapses_per_neuron_safety` (default 1000) is a **resource limit, not biology**: it only protects GPU memory and logs a warning whenever it cuts growth off;
 - in a network with fewer than `min_out_degree` possible targets the floor is clamped to N−1, with one warning.
 
@@ -184,8 +184,8 @@ Several mechanisms are configurable on `NeuronParams`. Adaptation is on by defau
 | `enable_gap` | `False` | Gap junctions / electrical synapses (`g_gap`); wired among FS interneurons by `cortex.py` |
 | `enable_dendrite` | `False` | Two-compartment neuron: excitation (+NMDA) charges a separate active dendrite with regenerative spikes (`tau_d`, `g_couple`, `V_d_thresh`, `dend_plateau`) → supralinear dendritic computation |
 | `noise_sqrt_dt` | `False` | Proper Euler–Maruyama (√dt) noise scaling — modest `noise_std` then drives realistic spontaneous activity |
-| `degree_mode` | `"floor"` | Out-degree rule: `"floor"` (≥ `min_out_degree` outgoing synapses per neuron, no cap unless `max_out_degree`) or `"legacy_cap"` (the published `max_synapses_out` cap) — see Growth Cone |
-| `min_out_degree` / `max_out_degree` | `50` / `None` | Floor mode: the minimum outgoing synapses per neuron, and an optional biological maximum |
+| `degree_mode` | `"legacy_cap"` | Out-degree rule: `"legacy_cap"` (the published `max_synapses_out` cap) or the opt-in `"floor"` (≥ `min_out_degree` outgoing synapses per neuron) — see Growth Cone |
+| `min_out_degree` / `max_out_degree` | `50` / `50` | Floor mode: the minimum outgoing synapses per neuron, and the out-degree cap (a safety limit against runaway growth; `None` removes it) |
 | `max_synapses_per_neuron_safety` | `1000` | Floor mode: GPU-memory guard on out-degree (not biology); logs a warning when it binds. `None` disables it |
 | `sparse_synapses` | `False` | Edge-list connectivity backend (O(E) memory/compute) instead of the dense `[N,N]` matrix — scales past the few-thousand-neuron ceiling |
 | `enable_reward_learning` | `False` | Three-factor reward/stress learning: eligibility traces gated by dopamine (`reward()`) and cortisol (`punish()`) — see below |

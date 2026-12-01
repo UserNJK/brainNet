@@ -94,19 +94,42 @@ class NeuronParams:
     max_synapses_in      : int   = 100    # Max incoming synapses per neuron (dendritic tree)
 
     # ── Out-degree rule ──
-    # "floor"      : every neuron keeps at least `min_out_degree` outgoing
-    #                synapses (pruning stops at the floor; growth tops up
-    #                under-floor neurons first). No biological upper limit
-    #                unless `max_out_degree` is set. Default for new work.
+    # "legacy_cap" is the default: new mechanisms are opt-in, so a plain
+    # BrainNet() grows exactly as 1.8.0 did. "floor" is opt-in: in
+    # experiments/degree_floor its accuracy was not shown to match legacy_cap.
+    # "floor"      : every growth sweep tops each neuron up to at least
+    #                `min_out_degree` outgoing synapses, onto its most
+    #                correlated targets. Pruning still removes weak synapses
+    #                (a neuron can dip below the floor until the next sweep
+    #                refills it). Out-degree is capped at `max_out_degree`
+    #                (50 by default, a safety limit; None removes it).
     # "legacy_cap" : the published-paper rule. Growth stops adding to a neuron
     #                once it has `max_synapses_out` outgoing synapses (checked
     #                once per sweep, against the counts before the sweep), and
     #                pruning has no floor. Every script that reproduces a paper
-    #                pins this mode so its numbers stay exact.
-    degree_mode          : str   = "floor"
+    #                also pins this mode explicitly.
+    degree_mode          : str   = "legacy_cap"
     min_out_degree       : int   = 50     # floor mode: minimum outgoing synapses
-    max_out_degree       : Optional[int] = None  # floor mode: biological cap (None = none)
+    # floor mode: out-degree cap. A SAFETY LIMIT against runaway growth, not a
+    # tuned value. Without it, grown networks kept adding synapses (median peak
+    # ~96 per neuron at N=150) and about 1 in 5 grew-then-crashed, losing up to
+    # half their synapses; capped, none did. 50 was chosen post hoc, at N=150
+    # only, on the networks it was then tested on (experiments/degree_floor).
+    # On 8 new seeds there were still no collapses, but accuracy was -0.069
+    # [-0.194, +0.050] against legacy_cap: "same accuracy" is not shown. Whether the cap
+    # should grow with N is untested: check it before scaling up. With the cap
+    # equal to min_out_degree every topped-up neuron sits exactly at 50; raise
+    # both together. None = uncapped (only the resource limit below applies).
+    max_out_degree       : Optional[int] = 50
     max_synapses_out     : int   = 50     # legacy_cap mode only: the outgoing cap
+    # Floor-mode switches. floor_topups=False: no top-ups; neurons below the
+    # floor grow only by the correlation threshold (an ablation).
+    # floor_protects_pruning=True: pruning never takes a neuron below the floor.
+    # Off by default: top-ups are born at the prune threshold and many stay
+    # weak, protection then keeps them alive (up to 78% of a network's
+    # synapses), and grown networks learned worse (experiments/degree_floor).
+    floor_topups         : bool  = True
+    floor_protects_pruning: bool = False
     # RESOURCE limit, not biology: a hard per-neuron out-degree ceiling in floor
     # mode that only exists to protect GPU memory. A warning is logged whenever
     # growth is cut off by it. None disables it.
@@ -1095,7 +1118,7 @@ class GrowthCone:
         #       correlated unconnected targets (no correlation threshold) until
         #       it reaches the floor. New weights start at the prune threshold
         #       or above, so they are born alive. ──
-        if floor > 0 and step_i != 0:
+        if floor > 0 and step_i != 0 and p.floor_topups:
             # Several rounds: picks that lose out at a full target (max_in)
             # are retried on the next most correlated targets.
             for _ in range(16):
@@ -1146,10 +1169,11 @@ class GrowthCone:
         added += self._add(cand, corr, synapses)
         self.synapses_formed += added
 
-        # ── 3. Pruning, never below the floor ──
+        # ── 3. Pruning (never below the floor only if floor_protects_pruning) ──
         prune_every = max(1, p.prune_interval // p.seek_interval)
         if self.step_count % prune_every == 0:
-            self.synapses_pruned += synapses.prune(min_out=floor)
+            self.synapses_pruned += synapses.prune(
+                min_out=floor if p.floor_protects_pruning else 0)
 
         return added
 
