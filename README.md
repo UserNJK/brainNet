@@ -220,6 +220,7 @@ The package is split so heavy users can compose and extend pieces independently:
 | [`closed_loop.py`](https://github.com/UserNJK/brainNet/blob/main/src/bioneuron/closed_loop.py) | Closed-loop task harness — learning from self-generated feedback (below) |
 | [`cortex.py`](https://github.com/UserNJK/brainNet/blob/main/src/bioneuron/cortex.py) | Cell types (fast-spiking interneurons) + cortical E–I microcircuit → gamma (below) |
 | [`pattern_battery.py`](https://github.com/UserNJK/brainNet/blob/main/src/bioneuron/pattern_battery.py) | Pattern-recognition tasks (random, shapes, row-count, position-invariant, hv4/adjpair) with the routing, association and readout-ceiling baselines |
+| [`pattern_gpu.py`](https://github.com/UserNJK/brainNet/blob/main/src/bioneuron/pattern_gpu.py) | Batched engine: many `pattern_battery` sessions stepped as one GPU simulation (CUDA graphs); a CPU mode reproduces `run_session` bit for bit |
 | [`awareness_battery.py`](https://github.com/UserNJK/brainNet/blob/main/src/bioneuron/awareness_battery.py) | Operational markers of minimal awareness (perturbational complexity, Lempel–Ziv) |
 | [`desire_battery.py`](https://github.com/UserNJK/brainNet/blob/main/src/bioneuron/desire_battery.py) | Operational markers of incentive motivation |
 | [`cli.py`](https://github.com/UserNJK/brainNet/blob/main/src/bioneuron/cli.py) | The `bioneuron` console command (`bioneuron version`, `bioneuron demo ...`) |
