@@ -67,3 +67,31 @@ trajectory over the test blocks.
 
 A failed check is reported and the contrasts that depend on it are not
 interpreted.
+
+## Addendum, 2026-12-01: floor with the cap restored (written before its run)
+
+The first three arms showed GROWN-FLOOR < GROWN-LEGACY (see `summary.md`). Floor
+networks grew to ~96 outgoing synapses per neuron and 7/32 crashed back toward
+the floor, so "too dense" and "grow-then-prune instability" are confounded. One
+more arm separates them:
+
+| arm | flags |
+|---|---|
+| GROWN-FLOOR-CAP | `--grow --degree-mode floor --max-out-degree 50` |
+
+Same setup and seeds 0-31. With floor = cap = 50, every neuron has exactly 50
+outgoing synapses once topped up: the density of GROWN-LEGACY, but the floor
+rule's top-ups (ranked by correlation, no threshold) and protected pruning.
+
+Second family (Holm over two, kept apart from the first family because this arm
+was added after seeing its results):
+
+4. GROWN-FLOOR-CAP - GROWN-LEGACY  (does the floor rule hurt at matched density?)
+5. GROWN-FLOOR-CAP - GROWN-FLOOR   (does capping density recover accuracy?)
+
+Reading: if 5 is positive and 4 is near 0, the deficit was density. If 4 is
+negative too, the floor rule itself (top-ups or protected pruning) hurts.
+
+- V4, the cap and the floor both hold: every recorded synapse count of
+  GROWN-FLOOR-CAP is <= 7500 and >= 7450 (a few neurons may be unable to reach
+  the floor if their targets are at `max_synapses_in`).

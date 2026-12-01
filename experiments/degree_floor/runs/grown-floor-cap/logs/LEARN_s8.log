@@ -1,0 +1,25 @@
+# 2026-12-01T16:28:10+00:00 start LEARN_s8 batched GPU engine, batch of 32, n_trials 600
+block trial      0 | train acc n/a | 2.9 s
+batch trial     50 | train acc 0.220 | 8.6 s
+block trial     60 | train acc 0.220 | 11.5 s
+batch trial    100 | train acc 0.380 | 15.7 s
+block trial    120 | train acc 0.380 | 19.7 s
+batch trial    150 | train acc 0.560 | 23.1 s
+block trial    180 | train acc 0.560 | 28.6 s
+batch trial    200 | train acc 0.560 | 31.1 s
+block trial    240 | train acc 0.560 | 38.8 s
+batch trial    250 | train acc 0.480 | 40.2 s
+batch trial    300 | train acc 0.580 | 47.0 s
+block trial    300 | train acc 0.580 | 49.6 s
+batch trial    350 | train acc 0.820 | 57.3 s
+block trial    360 | train acc 0.820 | 61.6 s
+batch trial    400 | train acc 0.780 | 67.8 s
+block trial    420 | train acc 0.780 | 73.6 s
+batch trial    450 | train acc 0.760 | 78.4 s
+block trial    480 | train acc 0.760 | 85.3 s
+batch trial    500 | train acc 0.620 | 88.1 s
+block trial    540 | train acc 0.620 | 96.1 s
+batch trial    550 | train acc 0.460 | 97.5 s
+batch trial    600 | train acc 0.480 | 105.3 s
+block trial    600 | train acc 0.480 | 108.0 s
+# 2026-12-01T16:30:10+00:00 done LEARN_s8 in 120.1 s (batch) | final nu0.00=0.550

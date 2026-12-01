@@ -752,7 +752,8 @@ def build_pattern_net(N: int = 200, n_pixels: int = 36, n_classes: int = 4,
                       grow: bool = False,
                       extra_random: int = 0,
                       homeostasis: bool = True,
-                      degree_mode: str = 'legacy_cap') -> Tuple[BrainNet, Layout]:
+                      degree_mode: str = 'legacy_cap',
+                      max_out_degree: Optional[int] = None) -> Tuple[BrainNet, Layout]:
     """
     Build the network with explicit, deliberate connectivity rather than the
     default uniform random wiring — the library's default 5% all-to-all seed
@@ -774,11 +775,13 @@ def build_pattern_net(N: int = 200, n_pixels: int = 36, n_classes: int = 4,
 
     `degree_mode` defaults to 'legacy_cap', the out-degree rule of the
     published runs (GROWN, RANDOM-PLATEAU), so those stay exact. Pass
-    degree_mode='floor' for new growth experiments.
+    degree_mode='floor' for new growth experiments. `max_out_degree` is the
+    floor rule's optional out-degree cap (core.NeuronParams.max_out_degree);
+    None, the default, leaves growth uncapped.
     """
     device = device or torch.device('cuda' if torch.cuda.is_available() else 'cpu')
     p = NeuronParams(
-        degree_mode=degree_mode,
+        degree_mode=degree_mode, max_out_degree=max_out_degree,
         enable_reward_learning=True,
         noise_std=1.5, noise_sqrt_dt=True,
         # Structural plasticity. Off by default: every learning result in this
@@ -1757,6 +1760,7 @@ def run_session(condition: str, n_trials: int = 1500, N: int = 200,
                 isolate_credit: bool = False,
                 grow: bool = False,
                 degree_mode: str = 'legacy_cap',
+                max_out_degree: Optional[int] = None,
                 extra_random: int = 0,
                 homeostasis: bool = True,
                 block_mode: str = 'legacy',
@@ -1780,6 +1784,7 @@ def run_session(condition: str, n_trials: int = 1500, N: int = 200,
 
       degree_mode  out-degree rule for grow=True: 'legacy_cap' (the published
                    rule, default) or 'floor' (core.NeuronParams.degree_mode).
+      max_out_degree  floor mode's optional out-degree cap (None = uncapped).
       block_mode   'legacy' — `probes_per_noise` random probes per noise level
                    plus as many novel probes, run on the live network.
                    'balanced' — `balanced_block`: every held-out exemplar
@@ -1833,6 +1838,7 @@ def run_session(condition: str, n_trials: int = 1500, N: int = 200,
                                 plastic=(condition != 'FROZEN'),
                                 neuromod_lr=lr_eff, tau_elig=tau_elig,
                                 grow=grow, degree_mode=degree_mode,
+                                max_out_degree=max_out_degree,
                                 extra_random=extra_random,
                                 homeostasis=homeostasis, **net_kw)
     # Connectivity as constructed (incl. any extra random synapses), before

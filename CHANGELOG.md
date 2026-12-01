@@ -23,6 +23,12 @@ All notable changes to `bioneuron` are listed here. Versions follow
 - `run_session(degree_mode=...)` and `run_pattern_study.py --degree-mode`
   choose the out-degree rule for grown sessions; `legacy_cap` stays the
   default.
+- `run_session(max_out_degree=...)` and `run_pattern_study.py --max-out-degree`
+  set the floor rule's optional out-degree cap.
+- `experiments/degree_floor/`: a grown-network study of the two rules on the
+  paper's growth setup. The floor rule lowers held-out accuracy against
+  `legacy_cap` (-0.145, p_Holm 0.001), and restoring the cap at 50 does not
+  recover it (-0.141 against `legacy_cap`).
 - `degree_mode="legacy_cap"` keeps the published rule (`max_synapses_out` caps
   growth, pruning has no floor). Every paper code path pins it, and parameters
   pickled before this release load as `legacy_cap`.

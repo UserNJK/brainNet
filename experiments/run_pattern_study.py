@@ -1125,6 +1125,8 @@ def build_meta(a, td, plan, conds, sessions):
     }
     if getattr(a, 'degree_mode', 'legacy_cap') != 'legacy_cap':
         meta['degree_mode'] = a.degree_mode      # absent = the published legacy_cap
+    if getattr(a, 'max_out_degree', None) is not None:
+        meta['max_out_degree'] = a.max_out_degree
     if a.task == 'posinv' or a.task in pb.RECOG_TASKS:
         # The logistic fit is degenerate by symmetry on this task (see
         # pattern_battery.logreg_ceiling), so report the exact linear bound and
@@ -1225,6 +1227,9 @@ def main():
     ap.add_argument('--degree-mode', choices=('legacy_cap', 'floor'), default='legacy_cap',
                     help="out-degree rule with --grow: 'legacy_cap' (published, default) "
                          "or 'floor' (min_out_degree is a floor, no cap)")
+    ap.add_argument('--max-out-degree', type=int, default=None,
+                    help='with --degree-mode floor: cap outgoing synapses per neuron '
+                         '(default: no cap)')
     ap.add_argument('--extra-random', type=int, default=0,
                     help='degree-matched control: add N random synapses at build time')
     ap.add_argument('--out', default='', help='JSON path (default docs/pattern_study.json, '
@@ -1291,6 +1296,10 @@ def main():
     # literally the old one
     if a.degree_mode != 'legacy_cap':
         kw['degree_mode'] = a.degree_mode
+    if a.max_out_degree is not None:
+        if a.degree_mode != 'floor':
+            ap.error('--max-out-degree needs --degree-mode floor')
+        kw['max_out_degree'] = a.max_out_degree
     if a.block_mode != 'legacy':
         kw.update(block_mode=a.block_mode, block_reps=a.block_reps)
     if a.block_every is not None:

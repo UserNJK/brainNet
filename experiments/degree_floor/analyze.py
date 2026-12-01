@@ -15,13 +15,17 @@ import matplotlib.pyplot as plt
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 RUNS = os.environ.get('DF_RUNS', os.path.join(HERE, 'runs'))
-ARMS = [('FIXED', 'fixed'), ('GROWN-LEGACY', 'grown-legacy'), ('GROWN-FLOOR', 'grown-floor')]
+ARMS = [('FIXED', 'fixed'), ('GROWN-LEGACY', 'grown-legacy'), ('GROWN-FLOOR', 'grown-floor'),
+        ('GROWN-FLOOR-CAP', 'grown-floor-cap')]
 FAMILY = [('GROWN-FLOOR', 'GROWN-LEGACY'), ('GROWN-LEGACY', 'FIXED'), ('GROWN-FLOOR', 'FIXED')]
+# PLAN.md addendum: the capped-floor arm, added after the first family's result
+FAMILY2 = [('GROWN-FLOOR-CAP', 'GROWN-LEGACY'), ('GROWN-FLOOR-CAP', 'GROWN-FLOOR')]
 NU = '0.00'
 N_NEURONS, FLOOR = 150, 50
 # Okabe-Ito, the palette this repo already validated for 3 categorical slots
 # (run_pattern_study.py); every series is also direct-labelled.
-COLOR = {'FIXED': '#009E73', 'GROWN-LEGACY': '#0072B2', 'GROWN-FLOOR': '#E69F00'}
+COLOR = {'FIXED': '#009E73', 'GROWN-LEGACY': '#0072B2', 'GROWN-FLOOR': '#E69F00',
+         'GROWN-FLOOR-CAP': '#CC79A7'}     # 4th slot: the repo's HOMEO purple
 INK, MUTED, GRID = '#1a1a2e', '#555555', '#d8d8d8'
 
 
@@ -56,6 +60,16 @@ def _style(ax):
         ax.spines[s].set_color(MUTED)
     ax.tick_params(colors=MUTED, labelsize=8.5)
     ax.yaxis.grid(True, color=GRID, lw=0.6); ax.set_axisbelow(True)
+
+
+def _end_labels(ax, ends, x, gap):
+    """Direct labels at the line ends, pushed apart to at least `gap`."""
+    ends = sorted(ends)
+    ys = [y for y, _ in ends]
+    for i in range(1, len(ys)):
+        ys[i] = max(ys[i], ys[i - 1] + gap)
+    for y, (_, n) in zip(ys, ends):
+        ax.text(x + 8, y, n, color=INK, fontsize=8, va='center')
 
 
 def main():
@@ -111,31 +125,40 @@ def main():
         moved = [len(set(t)) > 1 or t[0] != r for t, r in
                  zip(st['FIXED']['traces'], st['FIXED']['syn'])]
         v['V3_fixed_static'] = dict(n_moved=int(sum(moved)), passed=not any(moved))
+    if 'GROWN-FLOOR-CAP' in st:
+        a = st['GROWN-FLOOR-CAP']
+        vals = [x for t in a['traces'] for x in t] + a['syn'].tolist()
+        v['V4_cap_and_floor_hold'] = dict(min=float(min(vals)), max=float(max(vals)),
+                                          passed=bool(7450 <= min(vals) and max(vals) <= 7500))
     print('\nvalidity', json.dumps(v, indent=1))
 
-    fam = [(a, b) for a, b in FAMILY if a in st and b in st]
-    res = []
-    for a, b in fam:
-        d = st[a]['acc'] - st[b]['acc']
-        lo, hi = boot_ci(d)
-        res.append(dict(contrast=f'{a} - {b}', diff_mean=float(d.mean()), ci=[lo, hi],
-                        p=signflip(d), dz=float(d.mean() / d.std(ddof=1)) if d.std() else 0.0,
-                        wins=int((d > 0).sum()), ties=int((d == 0).sum()),
-                        losses=int((d < 0).sum()), per_seed=d.tolist()))
-    if res:
-        adj = holm(np.array([r['p'] for r in res]))
-        print('\nPRE-SPECIFIED FAMILY (held-out accuracy, paired sign-flip, Holm):')
-        for r, pa in zip(res, adj):
-            r['p_holm'] = float(pa)
-            print(f"  {r['contrast']:28s} {r['diff_mean']:+.3f} [{r['ci'][0]:+.3f},"
-                  f"{r['ci'][1]:+.3f}] p={r['p']:.4f} p_holm={pa:.4f} dz={r['dz']:+.2f} "
-                  f"(+{r['wins']} ={r['ties']} -{r['losses']})")
-    out['family'] = res
+    def family(pairs, title):
+        res = []
+        for a, b in [(a, b) for a, b in pairs if a in st and b in st]:
+            d = st[a]['acc'] - st[b]['acc']
+            lo, hi = boot_ci(d)
+            res.append(dict(contrast=f'{a} - {b}', diff_mean=float(d.mean()), ci=[lo, hi],
+                            p=signflip(d),
+                            dz=float(d.mean() / d.std(ddof=1)) if d.std() else 0.0,
+                            wins=int((d > 0).sum()), ties=int((d == 0).sum()),
+                            losses=int((d < 0).sum()), per_seed=d.tolist()))
+        if res:
+            adj = holm(np.array([r['p'] for r in res]))
+            print(f'\n{title} (held-out accuracy, paired sign-flip, Holm):')
+            for r, pa in zip(res, adj):
+                r['p_holm'] = float(pa)
+                print(f"  {r['contrast']:32s} {r['diff_mean']:+.3f} [{r['ci'][0]:+.3f},"
+                      f"{r['ci'][1]:+.3f}] p={r['p']:.4f} p_holm={pa:.4f} "
+                      f"dz={r['dz']:+.2f} (+{r['wins']} ={r['ties']} -{r['losses']})")
+        return res
+
+    out['family'] = family(FAMILY, 'PRE-SPECIFIED FAMILY')
+    out['family2'] = family(FAMILY2, 'ADDENDUM FAMILY (capped floor)')
     out['endpoint'] = 'final_test[0.00]: held-out exemplars, clean, plasticity and structure frozen'
     json.dump(out, open(os.path.join(HERE, 'stats.json'), 'w'), indent=1)
 
     # figures: endpoint per seed, and trajectories (accuracy, synapses)
-    fig, ax = plt.subplots(figsize=(5.2, 3.6))
+    fig, ax = plt.subplots(figsize=(1.7 * len(names) + 1.0, 3.6))
     rng = np.random.default_rng(0)
     for i, n in enumerate(names):
         y = st[n]['acc']
@@ -146,7 +169,7 @@ def main():
         ax.text(i + 0.36, m, f'{m:.3f}', va='center', fontsize=8.5, color=INK)
     ax.axhline(1 / 3, color=MUTED, lw=0.9, ls='--')
     ax.text(len(names) - 0.5, 1 / 3 + 0.01, 'chance', fontsize=8, color=MUTED, ha='right')
-    ax.set_xticks(range(len(names))); ax.set_xticklabels(names, fontsize=9, color=INK)
+    ax.set_xticks(range(len(names))); ax.set_xticklabels(names, fontsize=8.5, color=INK)
     ax.set_xlim(-0.5, len(names) - 0.2)
     ax.set_ylabel('held-out accuracy', color=INK)
     ax.set_title(f'Final held-out accuracy, {len(seeds)} paired seeds (mean, 95% CI)',
@@ -154,25 +177,28 @@ def main():
     _style(ax); fig.tight_layout()
     fig.savefig(os.path.join(HERE, 'fig_endpoint.png'), dpi=160); plt.close(fig)
 
-    fig, (a1, a2) = plt.subplots(1, 2, figsize=(10, 3.6))
+    fig, (a1, a2) = plt.subplots(1, 2, figsize=(10.5, 3.6))
+    ends1, ends2 = [], []
     for n in names:
         b = np.array(st[n]['blocks'], float)          # [seeds, blocks, 2]
         x, y = b[0, :, 0], b[:, :, 1].mean(0)
         a1.plot(x, y, color=COLOR[n], lw=2, label=n)
-        a1.text(x[-1] + 8, y[-1], n, color=INK, fontsize=8, va='center')
+        ends1.append((y[-1], n))
         L = min(len(t) for t in st[n]['traces'])
         t = np.array([tt[:L] for tt in st[n]['traces']], float).mean(0)
         xs = 50 * np.arange(1, L + 1)          # sampled after each 50-trial batch
         a2.plot(xs, t, color=COLOR[n], lw=2, label=n)
-        a2.text(xs[-1] + 8, t[-1], n, color=INK, fontsize=8, va='center')
+        ends2.append((t[-1], n))
+    _end_labels(a1, ends1, 600, 0.018)
+    _end_labels(a2, ends2, 600, 480)
     a1.axhline(1 / 3, color=MUTED, lw=0.9, ls='--')
     a1.set_title('Held-out accuracy per test block (mean over seeds)', fontsize=10,
                  color=INK, loc='left')
-    a1.set_xlabel('trial', color=INK); a1.set_xlim(0, 760)
+    a1.set_xlabel('trial', color=INK); a1.set_xlim(0, 800)
     a2.axhline(FLOOR * N_NEURONS, color=MUTED, lw=0.9, ls=':')
     a2.text(5, FLOOR * N_NEURONS + 150, 'floor total, 50 x 150', fontsize=8, color=MUTED)
     a2.set_title('Synapse count (mean over seeds)', fontsize=10, color=INK, loc='left')
-    a2.set_xlabel('trial', color=INK); a2.set_xlim(0, 760)
+    a2.set_xlabel('trial', color=INK); a2.set_xlim(0, 800)
     for a in (a1, a2):
         _style(a); a.legend(frameon=False, fontsize=8, loc='best')
     fig.tight_layout()
