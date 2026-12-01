@@ -1125,7 +1125,7 @@ def build_meta(a, td, plan, conds, sessions):
     }
     if getattr(a, 'degree_mode', 'legacy_cap') != 'legacy_cap':
         meta['degree_mode'] = a.degree_mode      # absent = the published legacy_cap
-    if getattr(a, 'max_out_degree', None) is not None:
+    if getattr(a, 'max_out_degree_set', False):
         meta['max_out_degree'] = a.max_out_degree
     if getattr(a, 'no_floor_topups', False):
         meta['floor_topups'] = False
@@ -1231,9 +1231,10 @@ def main():
     ap.add_argument('--degree-mode', choices=('legacy_cap', 'floor'), default='legacy_cap',
                     help="out-degree rule with --grow: 'legacy_cap' (published, default) "
                          "or 'floor' (min_out_degree is a floor, no cap)")
-    ap.add_argument('--max-out-degree', type=int, default=None,
-                    help='with --degree-mode floor: cap outgoing synapses per neuron '
-                         '(default: no cap)')
+    ap.add_argument('--max-out-degree', default=argparse.SUPPRESS,   # absent = library default
+                    type=lambda v: None if v.lower() == 'none' else int(v),
+                    help="with --degree-mode floor: cap on outgoing synapses per "
+                         "neuron, or 'none' for no cap (default: the library's, 50)")
     ap.add_argument('--no-floor-topups', action='store_true',
                     help='with --degree-mode floor: ablate the floor top-ups')
     ap.add_argument('--floor-prune-protect', dest='floor_prune_protect',
@@ -1309,7 +1310,8 @@ def main():
     # literally the old one
     if a.degree_mode != 'legacy_cap':
         kw['degree_mode'] = a.degree_mode
-    if a.max_out_degree is not None:
+    a.max_out_degree_set = hasattr(a, 'max_out_degree')
+    if a.max_out_degree_set:
         if a.degree_mode != 'floor':
             ap.error('--max-out-degree needs --degree-mode floor')
         kw['max_out_degree'] = a.max_out_degree

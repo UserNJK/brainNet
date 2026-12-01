@@ -98,8 +98,9 @@ class NeuronParams:
     #                `min_out_degree` outgoing synapses, onto its most
     #                correlated targets. Pruning still removes weak synapses
     #                (a neuron can dip below the floor until the next sweep
-    #                refills it). No biological upper limit unless
-    #                `max_out_degree` is set. Default for new work.
+    #                refills it). Out-degree is capped at `max_out_degree`
+    #                (50 by default, a safety limit; None removes it).
+    #                Default for new work.
     # "legacy_cap" : the published-paper rule. Growth stops adding to a neuron
     #                once it has `max_synapses_out` outgoing synapses (checked
     #                once per sweep, against the counts before the sweep), and
@@ -107,7 +108,17 @@ class NeuronParams:
     #                pins this mode so its numbers stay exact.
     degree_mode          : str   = "floor"
     min_out_degree       : int   = 50     # floor mode: minimum outgoing synapses
-    max_out_degree       : Optional[int] = None  # floor mode: biological cap (None = none)
+    # floor mode: out-degree cap. A SAFETY LIMIT against runaway growth, not a
+    # tuned value. Without it, grown networks kept adding synapses (median peak
+    # ~96 per neuron at N=150) and about 1 in 5 grew-then-crashed, losing up to
+    # half their synapses; capped, none did. 50 was chosen post hoc, at N=150
+    # only, on the networks it was then tested on (experiments/degree_floor).
+    # On 8 new seeds there were still no collapses, but accuracy was -0.069
+    # [-0.194, +0.050] against legacy_cap: "same accuracy" is not shown. Whether the cap
+    # should grow with N is untested: check it before scaling up. With the cap
+    # equal to min_out_degree every topped-up neuron sits exactly at 50; raise
+    # both together. None = uncapped (only the resource limit below applies).
+    max_out_degree       : Optional[int] = 50
     max_synapses_out     : int   = 50     # legacy_cap mode only: the outgoing cap
     # Floor-mode switches. floor_topups=False: no top-ups; neurons below the
     # floor grow only by the correlation threshold (an ablation).

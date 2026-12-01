@@ -111,6 +111,8 @@ def test_floor_pruning_is_unprotected_by_default():
     top-ups alive and lowered learning, so the default does not protect."""
     p = NeuronParams()
     assert p.degree_mode == 'floor' and p.floor_topups and not p.floor_protects_pruning
+    # the out-degree cap is on by default: a safety limit against runaway growth
+    assert p.max_out_degree == 50
 
 
 def test_unprotected_pruning_ignores_the_floor(device):
@@ -196,7 +198,7 @@ def _eager_growth(device, **kw):
 
 
 def test_no_cap_lets_a_neuron_grow_past_50(device):
-    b = _eager_growth(device)                                 # max_out_degree=None
+    b = _eager_growth(device, max_out_degree=None)
     assert int(b.synapses.num_synapses_out().max()) > 50
 
 
@@ -209,7 +211,7 @@ def test_max_out_degree_is_enforced_per_synapse(device):
 def test_safety_limit_caps_and_logs_a_warning(caplog, device):
     # without the limit this run reaches out-degree 62 (see the test above)
     with caplog.at_level(logging.WARNING, logger='bioneuron.core'):
-        b = _eager_growth(device, max_synapses_per_neuron_safety=55)
+        b = _eager_growth(device, max_out_degree=None, max_synapses_per_neuron_safety=55)
     assert int(b.synapses.num_synapses_out().max()) <= 55
     assert b.growth.safety_limit_hits > 0
     assert any('RESOURCE LIMIT' in r.message for r in caplog.records)

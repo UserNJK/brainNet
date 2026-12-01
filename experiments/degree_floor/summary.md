@@ -7,6 +7,8 @@ designed in `PLAN.md` before it ran:
 2. **Addendum 1:** the floor with the cap restored, 21:58-22:00.
 3. **Addendum 2:** the two parts of the floor rule removed one at a time, 22:11-22:18.
 4. **Addendum 3:** the new library default (protection off), 22:30-22:36.
+5. **Addendum 4:** the out-degree cap of 50 as a default, checked on 8 new seeds
+   (32-39).
 
 The commands are in `run_all.sh`, the analysis in `analyze.py`, and every number
 below is in `stats.json`.
@@ -21,6 +23,11 @@ accuracy is back at legacy's level. Neither density nor grow-then-crash is the c
 Protected pruning is now off by default. Uncapped, that default still trails
 legacy slightly, by -0.038 [-0.108, +0.031], because uncapped growth still
 grow-then-crashes in 6 of 32 networks. See addendum 3.
+
+The out-degree cap (`max_out_degree=50`) is now on by default as a safety limit.
+On 8 seeds not used to choose it, it again prevents every collapse, but "same
+accuracy as legacy" is **not** shown: -0.069 [-0.194, +0.050], short of the
+pre-set bound of -0.05. See addendum 4.
 
 The setup is the paper's growth setup: rowcount task, N = 150, lr 0.005,
 600 trials, 32 paired seeds per arm.
@@ -69,6 +76,32 @@ Checks:
   explicit `--floor-prune-protect`, gives all 32 records identical to the committed
   ones. The only difference is that `run_config` now names `floor_protects_pruning`;
   `wall_s` and the code hashes also differ, as they always do.
+
+## Addendum 4: the cap as a default, on new seeds
+
+`max_out_degree=50` is a **safety limit** against grow-then-crash, not a tuned
+improvement. The value 50 was chosen post hoc, at N = 150, after seeing seeds 0-31.
+On those seeds FLOOR-CAP-NOPROTECT scored 0.647 against legacy's 0.634. That
++0.013 is within seed noise, and it is optimistic because the same seeds chose
+the cap. The claim to check was "same accuracy, no collapses", on seeds 32-39,
+with the criteria set in `PLAN.md` before the run (`confirm_new_seeds.py`).
+
+| arm (seeds 32-39) | held-out acc | per seed | peak / end synapses | collapses |
+|---|---|---|---|---|
+| LEGACY | 0.613 | 0.70 0.85 0.55 0.80 0.55 0.40 0.50 0.55 | 7712 / 7701 | 0/8 |
+| NEW-DEFAULT (floor, cap 50, unprotected) | 0.544 | 0.70 0.50 0.60 0.50 0.35 0.60 0.50 0.60 | 7651 / 7621 | 0/8 |
+
+NEW-DEFAULT - LEGACY: **-0.069 [-0.194, +0.050]**, exact sign-flip p = 0.41
+(3 better, 2 tied, 3 worse).
+
+- **C1, no collapses: passed** (0/8).
+- **C2, mean difference >= -0.05: failed** (-0.069).
+
+**By the pre-set rule, the capped default is not justified on accuracy.** The cap
+does its safety job, since no network collapsed. But 8 seeds cannot tell "same
+accuracy" from "somewhat worse". The CI runs from about -0.19 to +0.05, and two
+seeds (33 and 35) drop from 0.85 and 0.80 to 0.50, which carry the mean. The
+honest summary is: no collapses, and accuracy against legacy not established.
 
 ## How the two parts combine (post hoc, `posthoc_pruning.py`)
 
@@ -210,13 +243,19 @@ Addendum 3, the new default (set after addendum 2):
 
 ## What this means for the library
 
-`floor_protects_pruning` is now `False` by default; that was the user's choice
-after addendum 2. The floor is restored by top-ups at every sweep, and pruning
-removes what stays weak. With the cap at 50 this configuration is the best of all
-arms (0.647). The library default has no cap, though, and uncapped it still
-grow-then-crashes in about 1 in 5 networks (0.597 overall). Whether to cap the
-default (`max_out_degree`) is still open: the original specification asked for no
-biological upper limit.
+The current defaults, each chosen by the user after the result that motivated it:
+
+- **`floor_protects_pruning=False`, after addendum 2.** The floor is restored by
+  top-ups at every sweep, and pruning removes what stays weak.
+- **`max_out_degree=50`, after addendum 3, as a safety limit.** Without it, about
+  1 in 5 networks grew then crashed. With it, none did, on old or new seeds.
+  Equal accuracy to `legacy_cap` is not shown: on new seeds it was -0.069
+  [-0.194, +0.050]. 50 is tied to N = 150; whether it should grow with N is
+  untested.
+
+A plain `BrainNet()` now grows differently from 1.8.0; `CHANGELOG.md` says so
+under "Behaviour change". `NeuronParams(degree_mode="legacy_cap")` gives the 1.8.0
+rule bit for bit.
 
 ## Files
 
@@ -228,5 +267,7 @@ biological upper limit.
   writes `stats.json`, `fig_endpoint.png`, `fig_curves.png` (main arms),
   `fig_ablation.png` (ablation arms) and `fig_default.png` (the new default).
 - `posthoc_pruning.py` and `posthoc_pruning.json`: the post-hoc pruning counters.
+- `confirm_new_seeds.py`, `confirm_new_seeds.json` and
+  `confirm_new_seeds_output.txt`: addendum 4.
 - `runs/<arm>/`: per-session records (`sessions/`), logs, `aggregate.json` and the
   runner's figures.

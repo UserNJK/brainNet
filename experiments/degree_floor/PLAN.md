@@ -154,3 +154,32 @@ Same setup and seeds 0-31. Fourth family (Holm over two):
 - Reproduction check, not a contrast: the protected arms are rerun with the now
   explicit `--floor-prune-protect` (GROWN-FLOOR-CAP, seeds 0-31) and must give
   records identical to the committed ones (`wall_s` and code hashes aside).
+
+## Addendum 4, 2026-12-01: the capped default on new seeds (written before its run)
+
+`max_out_degree` becomes 50 by default. This is a **safety limit** against the
+grow-then-crash failure of uncapped growth, not a tuned improvement. The value 50
+was chosen post hoc, after seeing seeds 0-31 at N = 150. The claim it has to support
+is "same accuracy as legacy, no collapses", not "better": FLOOR-CAP-NOPROTECT's
+0.647 against legacy's 0.634 is +0.013, within seed noise.
+
+The check uses 8 seeds (32-39) that played no part in choosing 50. There are two
+arms, paired by seed, with the same setup as before:
+
+| arm | configuration |
+|---|---|
+| NEW-DEFAULT | floor, `max_out_degree=50`, `floor_protects_pruning=False`, top-ups on (the library default) |
+| LEGACY | `legacy_cap` |
+
+The default is justified if both hold:
+
+- C1, no collapses: 0/8 NEW-DEFAULT networks end below 60% of their own peak
+  synapse count.
+- C2, about the same accuracy: the mean paired difference NEW-DEFAULT - LEGACY is
+  >= -0.05.
+
+The 95% bootstrap CI and the sign-flip p are reported. With n = 8 the CI will be
+wide, so C2 is a bound on the mean, not an equivalence test.
+
+`experiments/degree_floor/confirm_new_seeds.py` runs both arms (`pattern_gpu`,
+the study's settings) and writes `confirm_new_seeds.json`.
