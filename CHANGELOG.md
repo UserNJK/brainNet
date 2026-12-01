@@ -12,6 +12,17 @@ All notable changes to `bioneuron` are listed here. Versions follow
   under-floor neurons first. There is no biological cap unless
   `max_out_degree` is set. `max_synapses_per_neuron_safety` (1000) is a
   GPU-memory guard and logs a warning when it binds.
+- `pattern_gpu`, the batched GPU engine: many `pattern_battery` sessions run
+  as one simulation, about 33x the throughput of 8 CPU workers at 64 sessions
+  per batch (full 1500-trial sessions). Its CPU mode reproduces `run_session`
+  bit for bit. It supports structural plasticity (`grow=True`) in both
+  `degree_mode`s: the sweep runs batched between steps on a repacked edge
+  list, and CPU mode reproduces grown sessions bit for bit too. GPU runs are
+  repeatable but not CPU-identical. `run_pattern_study.py --engine gpu`
+  accepts `--grow`.
+- `run_session(degree_mode=...)` and `run_pattern_study.py --degree-mode`
+  choose the out-degree rule for grown sessions; `legacy_cap` stays the
+  default.
 - `degree_mode="legacy_cap"` keeps the published rule (`max_synapses_out` caps
   growth, pruning has no floor). Every paper code path pins it, and parameters
   pickled before this release load as `legacy_cap`.

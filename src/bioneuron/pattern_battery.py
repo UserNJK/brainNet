@@ -1756,6 +1756,7 @@ def run_session(condition: str, n_trials: int = 1500, N: int = 200,
                 keep_model: bool = False,
                 isolate_credit: bool = False,
                 grow: bool = False,
+                degree_mode: str = 'legacy_cap',
                 extra_random: int = 0,
                 homeostasis: bool = True,
                 block_mode: str = 'legacy',
@@ -1777,6 +1778,8 @@ def run_session(condition: str, n_trials: int = 1500, N: int = 200,
     too: LEARN with the consolidation rate forced to 0 (the record's
     `neuromod_lr` is then 0.0 and `neuromod_lr_requested` the rate asked for).
 
+      degree_mode  out-degree rule for grow=True: 'legacy_cap' (the published
+                   rule, default) or 'floor' (core.NeuronParams.degree_mode).
       block_mode   'legacy' — `probes_per_noise` random probes per noise level
                    plus as many novel probes, run on the live network.
                    'balanced' — `balanced_block`: every held-out exemplar
@@ -1829,7 +1832,8 @@ def run_session(condition: str, n_trials: int = 1500, N: int = 200,
                                 group_size=group_size, seed=seed, device=device,
                                 plastic=(condition != 'FROZEN'),
                                 neuromod_lr=lr_eff, tau_elig=tau_elig,
-                                grow=grow, extra_random=extra_random,
+                                grow=grow, degree_mode=degree_mode,
+                                extra_random=extra_random,
                                 homeostasis=homeostasis, **net_kw)
     # Connectivity as constructed (incl. any extra random synapses), before
     # warmup — the reference for "which synapses were grown".

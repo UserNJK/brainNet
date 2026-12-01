@@ -34,8 +34,22 @@ Exactness.
       algorithms on, GPU runs are repeatable bit for bit, and a session's
       result does not depend on which other sessions share its batch.
 
-Not supported (NotImplementedError): grow=True (structural plasticity edits
-the mask from data-dependent Python loops), keep_model, sessions whose call
+Structural plasticity (grow=True, either degree_mode). The connectivity then
+changes every seek_interval steps. The edge list gets spare capacity and a 0/1
+mask per edge, and is repacked after every growth-cone sweep. It holds the
+live synapses plus every pruned one whose eligibility tag has not yet decayed
+to exactly 0: core keeps the tag for every [N, N] pair, so a synapse that grows
+back before its tag is gone resumes with it. A pair off the list has W = 0 and
+elig = 0 exactly, as in core. Each network keeps core's [N, 500] spike-history
+ring. The sweep (core.GrowthCone.sweep: correlations, legacy capped growth or
+the floor rule's top-ups, growth and protected pruning) runs batched between
+steps, eagerly, on dense [B, N, N] views, with core's own ranking helpers on
+the stacked [B*N, N] rows. In exact mode the correlation is the reference's
+per-network matmul, so the CPU records stay bit-identical; on the GPU the
+correlation's summation order differs from the CPU, so grown runs are
+repeatable but not CPU-identical.
+
+Not supported (NotImplementedError): keep_model, sessions whose call
 schedules differ (put them in separate batches).
 
     from bioneuron import pattern_gpu as pg
@@ -50,10 +64,14 @@ import threading
 from dataclasses import fields
 from typing import Dict, List, Optional, Sequence
 
+import logging
+
 import numpy as np
 import torch
 
 from . import pattern_battery as pb
+from .core import (GrowthCone, NeuromodulatorState, STRUCTURE_FROZEN,
+                   _floor_protected_dense, _top_k_per_row)
 
 # Deterministic cuBLAS needs this variable, and (at least on Windows / torch 2.6)
 # it only counts if it is set before the process's first cuBLAS call, so it is
@@ -69,6 +87,7 @@ _LOOP_KW = ('dt', 'stim_steps', 'response_steps', 'settle_steps', 'reward_mag',
             'warmup_steps', 'wta_strength', 'wta_delay', 'decode_from', 'stim_amp')
 
 PHILOX_SEED_BASE = 0x5EED0000
+core_logger = logging.getLogger('bioneuron.core')   # core's growth-cone logger
 
 
 class ScheduleMismatch(RuntimeError):
@@ -110,15 +129,17 @@ class _SynView:
 
     @property
     def mask(self) -> torch.Tensor:
-        return self._mask
+        # grown networks change their mask; fixed ones keep the registered one
+        return self._eng.dense_mask(self._slot) if self._eng.grows else self._mask
 
     def num_synapses(self) -> int:
-        return int(self._mask.sum().item())
+        return int(self.mask.sum().item())
 
     def weight_stats(self):                 # as SynapseMatrix.weight_stats
-        if not bool(self._mask.any()):
+        m = self.mask
+        if not bool(m.any()):
             return 0.0, 0.0
-        w = self.W[self._mask]
+        w = self.W[m]
         return float(w.mean().item()), float(w.std().item())
 
 
@@ -214,6 +235,8 @@ class _Engine:
         self._host_W = None
         self._host_lock = threading.Lock()
         self.n_steps = 0                                  # steps executed (benchmarks)
+        self.grows = False                                # set in _build (grow=True)
+        self.n_sweeps = 0                                 # growth-cone sweeps run
 
     # ── registration (called from each session's thread, serially) ──
     def register(self, slot: int, brain, layout, kw: dict) -> _LoopProxy:
@@ -227,7 +250,11 @@ class _Engine:
                    V=pop.V.detach().cpu().clone(),
                    inh=pop.is_inhibitory.detach().cpu().clone(),
                    da=float(brain.modulator.dopamine), cort=float(brain.modulator.cortisol),
+                   ach=float(brain.modulator.acetylcholine),
+                   hist_T=int(pop.spike_history.size(1)),
                    seed=kw.get('_seed'))
+        if bool(pop.spike_history.any()) or pop.history_ptr != 0:
+            raise NotImplementedError("spike history is not empty at registration")
         for name in ('ref_count', 'g_e', 'g_i', 'w_adapt', 'firing_rate'):
             if bool(getattr(pop, name).abs().sum() > 0):
                 raise NotImplementedError(f"population.{name} is not zero at registration")
@@ -265,8 +292,22 @@ class _Engine:
                 raise NotImplementedError(f"batched engine does not implement {flag}")
         if not p.enable_reward_learning:
             raise NotImplementedError("batched engine implements the three-factor rule only")
-        if p.seek_interval < 10 ** 8 or p.prune_interval < 10 ** 8:
-            raise NotImplementedError("structural plasticity (grow=True) is not batched")
+        # Structural plasticity runs when core's step would sweep: every
+        # seek_interval steps. A frozen floor-mode network never sweeps, not
+        # even at step 0; a frozen legacy one sweeps only at step 0, which
+        # _check_step0 shows to be a no-op.
+        self.grows = p.seek_interval < STRUCTURE_FROZEN
+        if self.grows:
+            if any(r['ach'] != regs[0]['ach'] for r in regs):
+                raise ScheduleMismatch("acetylcholine differs between sessions")
+            if len({r['hist_T'] for r in regs}) != 1:
+                raise ScheduleMismatch("spike-history lengths differ between sessions")
+            # core: threshold = seek_corr_threshold / acetylcholine (Python floats)
+            self.seek_thr = p.seek_corr_threshold / regs[0]['ach']
+            self.hist_T = regs[0]['hist_T']
+            self.prune_every = max(1, p.prune_interval // p.seek_interval)
+            # core's helpers for the floor (clamping, warn-once, the safety log)
+            self.cone = GrowthCone(p, NeuromodulatorState(), torch.device('cpu'))
         if p.cort_atrophy != 0 or p.C_m != 1.0:
             raise NotImplementedError("cort_atrophy / C_m != 1 not implemented")
         if any(r['cort'] != 0.0 for r in regs):
@@ -309,6 +350,8 @@ class _Engine:
         # cheap, unlike a scatter under deterministic algorithms.
         edges = [torch.nonzero(r['mask'], as_tuple=True) for r in regs]
         E = max(len(e[0]) for e in edges)
+        if self.grows:                   # spare capacity; doubled if ever exceeded
+            E = self._capacity(E)
         self.E, self.n_edges = E, [len(e[0]) for e in edges]
         pre = torch.zeros(B, E, dtype=torch.long)
         post_g = torch.zeros(B, E, dtype=torch.long)
@@ -323,6 +366,16 @@ class _Engine:
         self.dense_idx = dense_idx.to(dev)
         self.zero_col = torch.zeros(B, 1, **f32)
         self.edge_index = edges                            # CPU, for dense reads
+        if self.grows:
+            n = torch.tensor(self.n_edges, device=dev).unsqueeze(1)
+            self.mask_f = (torch.arange(E, device=dev).unsqueeze(0) < n).float()  # [B, E]
+            self.hist = torch.zeros(B, N, self.hist_T, dtype=torch.bool, device=dev)
+            self.eye = torch.eye(N, dtype=torch.bool, device=dev)
+            self.div_T = torch.tensor(float(self.hist_T), **f32)              # core's / T
+            self.n_repacks_grown = 0
+            self._rows = self._ROWS + ('pre', 'post', 'dense_idx', 'mask_f', 'hist')
+        else:
+            self._rows = self._ROWS
 
         # state
         self.V = torch.stack([r['V'] for r in regs]).to(dev)
@@ -426,7 +479,7 @@ class _Engine:
             self._ensure_live(slot)
             if not self.built:
                 raise RuntimeError("fork before the engine was built")
-            snap = {k: getattr(self, k)[slot].clone() for k in self._ROWS}
+            snap = {k: getattr(self, k)[slot].clone() for k in self._rows}
             snap['step_i'] = self.step_i[slot]
             snap['gen'] = self.gens[slot].get_state()
             self.saved[slot] = snap
@@ -435,7 +488,7 @@ class _Engine:
         snap = self.saved[slot]
         if snap is None:
             return
-        for k in self._ROWS:
+        for k in self._rows:
             getattr(self, k)[slot] = snap[k]
         self.step_i[slot] = snap['step_i']
         self.gens[slot].set_state(snap['gen'])
@@ -450,10 +503,23 @@ class _Engine:
                 if self._host_W is None or self._host_W[0] != self.version:
                     self._host_W = (self.version, self.W_e.detach().cpu())
                 We = self._host_W[1]
+        if self.grows:                       # through the slot's current edge map
+            return self._dense_of(We[slot], slot)
         pi, po = self.edge_index[slot]
         W = torch.zeros(self.N, self.N)
         W[pi, po] = We[slot, :len(pi)]
         return W
+
+    def dense_mask(self, slot: int) -> torch.Tensor:
+        with self.cond:
+            self._ensure_live(slot)
+            return self._dense_of(self.mask_f[slot].detach().cpu(), slot) > 0
+
+    def _dense_of(self, x_e: torch.Tensor, slot: int) -> torch.Tensor:
+        """[N, N] CPU tensor of one network's per-edge values (0 off the list)."""
+        idx = self.dense_idx[slot].detach().cpu()
+        return torch.cat([x_e.detach().cpu(), x_e.new_zeros(1).cpu()])[idx] \
+            .view(self.N, self.N).clone()
 
     def row(self, slot: int, name: str) -> torch.Tensor:
         with self.cond:
@@ -535,8 +601,16 @@ class _Engine:
             g.replay()
         else:
             fn()
-        if si == 0:                       # core's step-0 growth sweep + prune
-            self._check_step0(self.s_last)
+        if self.grows:
+            # NeuronPopulation.step: spike_history[:, ptr] = spikes, and ptr
+            # advances once per step from 0, so ptr == step_i % T
+            self.hist[:, :, si % self.hist_T].copy_(self.s_last > 0)
+            # BrainNet.step sweeps when step_i % seek_interval == 0; a probe
+            # sets seek_interval to 10**9, so it never sweeps (step_i > 0)
+            if not probing and si % self.p.seek_interval == 0:
+                self._sweep(si)
+        elif si == 0 and self.p.degree_mode != 'floor':
+            self._check_step0(self.s_last)  # core's step-0 growth sweep + prune
         for b in range(self.B):
             self.step_i[b] += 1
         self.n_steps += 1
@@ -681,6 +755,8 @@ class _Engine:
         trace = self.trace * float(np.exp(-dt_ms / p.tau_plus))
         s_post = torch.gather(s, 1, self.post)
         ltp = torch.gather(trace * A, 1, self.pre) * s_post
+        if self.grows:                       # core: + ltp * mask
+            ltp = ltp * self.mask_f
         self.elig.copy_(self.elig * float(np.exp(-dt_ms / p.tau_elig)) + ltp)
         self.trace.copy_(trace + s)
 
@@ -695,13 +771,18 @@ class _Engine:
             t1 = torch.gather(s * self.inh_f, 1, self.pre) * \
                 torch.gather(itr - alpha, 1, self.post)
             t2 = torch.gather(self.inh_f * itr, 1, self.pre) * s_post
-            W_e = (W_e + eta * (t1 + t2)).clamp(p.w_min, p.w_max)
+            if self.grows:                   # core: (W + eta*(t1+t2)*mask).clamp * mask
+                W_e = (W_e + eta * (t1 + t2) * self.mask_f).clamp(p.w_min, p.w_max)                     * self.mask_f
+            else:
+                W_e = (W_e + eta * (t1 + t2)).clamp(p.w_min, p.w_max)
             self.itrace.copy_(itr + s)
 
         # ── three-factor consolidation (SynapseMatrix.apply_neuromodulation) ──
         lr = self.zero_lr if probing else self.lr
         lrM = (lr * (p.da_gain * (self.da - 1.0))).float().unsqueeze(1)
         W_e = (W_e + lrM * self.elig * dt_ms).clamp(p.w_min, p.w_max)
+        if self.grows:                       # core: W * mask (off-mask tags stay)
+            W_e = W_e * self.mask_f
 
         # ── phasic dopamine decay (BrainNet.step, plain NeuromodulatorState) ──
         self.da.copy_(1.0 + (self.da - 1.0) * float(np.exp(-dt_ms / p.tau_dopamine)))
@@ -711,7 +792,10 @@ class _Engine:
             rate_hz = self.fr / self.div_dt
             factor = (1.0 + p.homeo_eta * (p.target_rate_hz - rate_hz)
                       / self.div_target).clamp(0.9, 1.1)
-            Wn = (W_e * torch.gather(factor, 1, self.post)).clamp(p.w_min, p.w_max)
+            Wn = W_e * torch.gather(factor, 1, self.post)
+            if self.grows:                   # core: (W * mask).clamp
+                Wn = Wn * self.mask_f
+            Wn = Wn.clamp(p.w_min, p.w_max)
             W_e = torch.where(self.homeo_on.unsqueeze(1), Wn, W_e)
         self.W_e.copy_(W_e)
         return s
@@ -719,6 +803,8 @@ class _Engine:
     def _propagate(self, spike_f: torch.Tensor, W_e: torch.Tensor) -> torch.Tensor:
         """I_post[b, j] = sum_i spike_f[b, i] * W_b[i, j] (core: SynapseMatrix.propagate)."""
         N = self.N
+        # grown networks: pruned and padding edges carry W = 0, as core's W
+        # is 0 off the mask
         Wd = torch.gather(torch.cat([W_e, self.zero_col], 1), 1,
                           self.dense_idx).view(self.B, N, N)
         if self.exact:
@@ -739,6 +825,192 @@ class _Engine:
         if bool(((self.W_e < self.p.prune_threshold) & valid).any()):
             raise NotImplementedError("a weight below prune_threshold at step 0: core's "
                                       "step-0 prune would remove it")
+
+
+    # ── structural plasticity (core.GrowthCone.sweep, batched) ──────
+    # Runs eagerly between steps, on the [B, N, N] views of the state. Every
+    # row-wise helper is core's own, applied to the stacked [B*N, N] rows (each
+    # row is one presynaptic neuron of one network, so rows never interact).
+    def _rows_of(self, x: torch.Tensor) -> torch.Tensor:
+        return x.reshape(self.B * self.N, *x.shape[2:])
+
+    def _limit_in(self, pick, corr, room_in):
+        """core.GrowthCone._limit_in per network: per target column, keep the
+        room_in[post] most correlated picks."""
+        if not bool(pick.any()):
+            return pick
+        B, N = self.B, self.N
+        t = _top_k_per_row(pick.transpose(1, 2).reshape(B * N, N),
+                           corr.transpose(1, 2).reshape(B * N, N),
+                           room_in.reshape(B * N))
+        return t.view(B, N, N).transpose(1, 2)
+
+    def _corr(self) -> torch.Tensor:
+        """core: z-scored spike trains, corr = h h^T / T, zero diagonal."""
+        h = self.hist.float()                               # [B, N, T]
+        mu = h.mean(dim=2, keepdim=True)
+        std = h.std(dim=2, keepdim=True).clamp(min=1e-6)
+        hn = (h - mu) / std
+        if self.exact:                                      # the reference's own calls
+            corr = torch.stack([torch.matmul(hn[b], hn[b].t()) / self.hist_T
+                                for b in range(self.B)])
+        else:
+            corr = torch.bmm(hn, hn.transpose(1, 2)) / self.div_T
+        corr.diagonal(dim1=1, dim2=2).zero_()
+        return corr
+
+    def _sweep(self, si: int):
+        if any(snap is not None for snap in self.saved):
+            raise NotImplementedError("growth sweep while a forked copy is outstanding")
+        p, B, N = self.p, self.B, self.N
+        self.n_sweeps += 1                                  # GrowthCone.step_count
+        corr = self._corr()
+        thr = self.seek_thr
+        eye = self.eye
+        W = self._dense(self.W_e)
+        mask = self._dense(self.mask_f) > 0
+        elig = self._dense(self.elig)
+
+        def add(pick, w_floor=None):
+            nonlocal W, mask
+            w = corr * 0.1                                  # core: corr[pre, post] * 0.1
+            if w_floor is not None:
+                w = w.clamp(min=w_floor)
+            W = torch.where(pick, w, W)
+            mask = mask | pick
+            return pick.sum(dim=(1, 2))
+
+        def prune(min_out):
+            nonlocal W, mask
+            dead = (W < p.prune_threshold) & mask
+            if min_out > 0:
+                dead = dead & ~_floor_protected_dense(
+                    self._rows_of(W), self._rows_of(mask), self._rows_of(dead),
+                    min_out).view(B, N, N)
+            mask = mask & ~dead
+            W = torch.where(dead, torch.zeros_like(W), W)
+
+        if p.degree_mode == 'floor':
+            cone = self.cone
+            cone.step_count = self.n_sweeps
+            floor = cone.floor_target(N)
+            out_limit = cone._out_limit()
+            n_out, n_in = mask.float().sum(2), mask.float().sum(1)
+            room_in = (p.max_synapses_in - n_in).clamp(min=0)
+            # 1. floor top-ups (none at step 0). A network whose loop in core
+            # stops early (nothing needed, or nothing added) would add nothing
+            # in the extra rounds either, so running all networks to the last
+            # round any of them needs is the same.
+            if floor > 0 and si != 0:
+                for _ in range(16):
+                    need = (floor - n_out).clamp(min=0)
+                    if not bool((need > 0).any()):
+                        break
+                    open_ = (~mask) & (~eye) & (room_in > 0).unsqueeze(1) \
+                        & (need > 0).unsqueeze(2)
+                    pick = _top_k_per_row(self._rows_of(open_), self._rows_of(corr),
+                                          need.reshape(B * N)).view(B, N, N)
+                    pick = self._limit_in(pick, corr, room_in)
+                    n_top = add(pick, w_floor=p.prune_threshold)
+                    cone.synapses_topped_up += int(n_top.sum())
+                    n_out, n_in = mask.float().sum(2), mask.float().sum(1)
+                    room_in = (p.max_synapses_in - n_in).clamp(min=0)
+                    if not bool((n_top > 0).any()):
+                        break
+                still = n_out < floor
+                if bool(still.any()):
+                    open_now = (~mask) & (~eye) & (room_in > 0).unsqueeze(1)
+                    stuck = still & ~open_now.any(dim=2)
+                    if bool(stuck.any()):
+                        cone._warn_once('floor_in', f"{int(stuck.sum())} neuron(s) cannot "
+                                        f"reach the out-degree floor {floor}: every "
+                                        f"remaining target is at max_synapses_in="
+                                        f"{p.max_synapses_in}.")
+            # 2. growth above the correlation threshold, under the out limit
+            cand = (corr > thr) & (~mask) & (~eye)
+            if out_limit is not None:
+                room_out = (out_limit - n_out).clamp(min=0)
+                want = cand.sum(dim=2).float()
+                cand = _top_k_per_row(self._rows_of(cand), self._rows_of(corr),
+                                      room_out.reshape(B * N)).view(B, N, N)
+                safety = p.max_synapses_per_neuron_safety
+                if safety is not None and (p.max_out_degree is None
+                                           or safety < p.max_out_degree):
+                    hit = want > room_out
+                    if bool(hit.any()):
+                        cone.safety_limit_hits += 1
+                        h = cone.safety_limit_hits
+                        if h == 1 or h % 100 == 0:
+                            core_logger.warning(
+                                "RESOURCE LIMIT (not biology): growth cut off for %d "
+                                "neuron(s) across %d network(s) at "
+                                "max_synapses_per_neuron_safety=%d (sweep %d, %d sweeps "
+                                "hit so far).", int(hit.sum()), int(hit.any(1).sum()),
+                                safety, self.n_sweeps, h)
+            cand = self._limit_in(cand, corr, room_in)
+            add(cand)
+            # 3. pruning, never below the floor
+            if self.n_sweeps % self.prune_every == 0:
+                prune(floor)
+        else:
+            # legacy_cap: counts from before the sweep cap growth (soft cap),
+            # w = float(corr) * 0.1 in Python floats, stored as float32
+            n_out, n_in = mask.float().sum(2), mask.float().sum(1)
+            cand = (corr > thr) & (~mask) & (~eye)
+            cand = cand & ~(n_out >= p.max_synapses_out).unsqueeze(2) \
+                & ~(n_in >= p.max_synapses_in).unsqueeze(1)
+            W = torch.where(cand, (corr.double() * 0.1).float(), W)
+            mask = mask | cand
+            if self.n_sweeps % self.prune_every == 0:
+                prune(0)
+
+        self._repack(W, mask, elig)
+
+    def _dense(self, x_e: torch.Tensor) -> torch.Tensor:
+        """[B, N, N] view of per-edge values (0 off the edge list)."""
+        return torch.gather(torch.cat([x_e, torch.zeros_like(x_e[:, :1])], 1), 1,
+                            self.dense_idx).view(self.B, self.N, self.N)
+
+    def _capacity(self, need: int) -> int:
+        """Edge slots for `need` edges: 25% headroom (padding slots are computed
+        every step), a multiple of 256, <= N*N."""
+        return min(self.N * self.N, -(-(5 * max(need, 1)) // 1024) * 256)
+
+    def _repack(self, W, mask, elig):
+        """Rebuild every network's edge list after a sweep: the live synapses
+        plus the pruned pairs whose eligibility is not exactly 0, in row-major
+        pair order. Everything off the list is W = 0, elig = 0, as in core."""
+        B, NN = self.B, self.N * self.N
+        keep = (mask | (elig != 0)).view(B, NN)
+        counts = keep.sum(1)
+        need = int(counts.max())
+        if need > self.E:                    # grow the buffers; graphs re-capture
+            self.E = self._capacity(need)
+            dev = self.dev
+            self.pre = torch.zeros(B, self.E, dtype=torch.long, device=dev)
+            self.post = torch.zeros_like(self.pre)
+            self.W_e = torch.zeros(B, self.E, device=dev)
+            self.elig = torch.zeros_like(self.W_e)
+            self.mask_f = torch.zeros_like(self.W_e)
+            # the captured graphs read the old buffers: re-capture, in a fresh
+            # pool (the old graphs' pool cannot take new captures once freed)
+            self.graphs = {}
+            if self.use_graphs:
+                self.pool = torch.cuda.graph_pool_handle()
+            self.n_repacks_grown += 1
+        E = self.E
+        # stable sort puts each row's kept pairs first, in pair order
+        order = torch.sort((~keep).to(torch.int32), dim=1, stable=True).indices[:, :E]
+        valid = torch.arange(E, device=self.dev).unsqueeze(0) < counts.unsqueeze(1)
+        zero = torch.zeros((), device=self.dev)
+        take = lambda x: torch.where(valid, torch.gather(x.reshape(B, NN), 1, order), zero)
+        self.pre.copy_(torch.where(valid, order // self.N, 0))
+        self.post.copy_(torch.where(valid, order % self.N, 0))
+        self.W_e.copy_(take(W))
+        self.elig.copy_(take(elig))
+        self.mask_f.copy_(take(mask.float()))
+        rank = keep.long().cumsum(1) - 1
+        self.dense_idx.copy_(torch.where(keep, rank, torch.full_like(rank, E)))
 
 
 # ═════════════════════════════════════════════════════════════════
@@ -792,8 +1064,6 @@ def run_sessions_batched(specs: Sequence, device='cuda', exact: bool = False,
     Returns the list of session records, in spec order (and the engine if
     return_engine).
     """
-    if kw.get('grow'):
-        raise NotImplementedError("grow=True (structural plasticity) is not batched")
     if kw.get('keep_model'):
         raise NotImplementedError("keep_model is not available from the batched engine")
     if 'device' in kw or 'loop_factory' in kw:
