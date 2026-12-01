@@ -107,6 +107,11 @@ class NeuronParams:
     min_out_degree       : int   = 50     # floor mode: minimum outgoing synapses
     max_out_degree       : Optional[int] = None  # floor mode: biological cap (None = none)
     max_synapses_out     : int   = 50     # legacy_cap mode only: the outgoing cap
+    # Floor-mode ablation switches (both on = the floor rule as described above).
+    # floor_topups=False: no top-ups; neurons below the floor grow only by the
+    # correlation threshold. floor_protects_pruning=False: pruning ignores the floor.
+    floor_topups         : bool  = True
+    floor_protects_pruning: bool = True
     # RESOURCE limit, not biology: a hard per-neuron out-degree ceiling in floor
     # mode that only exists to protect GPU memory. A warning is logged whenever
     # growth is cut off by it. None disables it.
@@ -1095,7 +1100,7 @@ class GrowthCone:
         #       correlated unconnected targets (no correlation threshold) until
         #       it reaches the floor. New weights start at the prune threshold
         #       or above, so they are born alive. ──
-        if floor > 0 and step_i != 0:
+        if floor > 0 and step_i != 0 and p.floor_topups:
             # Several rounds: picks that lose out at a full target (max_in)
             # are retried on the next most correlated targets.
             for _ in range(16):
@@ -1149,7 +1154,8 @@ class GrowthCone:
         # ── 3. Pruning, never below the floor ──
         prune_every = max(1, p.prune_interval // p.seek_interval)
         if self.step_count % prune_every == 0:
-            self.synapses_pruned += synapses.prune(min_out=floor)
+            self.synapses_pruned += synapses.prune(
+                min_out=floor if p.floor_protects_pruning else 0)
 
         return added
 

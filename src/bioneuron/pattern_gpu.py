@@ -901,7 +901,7 @@ class _Engine:
             # stops early (nothing needed, or nothing added) would add nothing
             # in the extra rounds either, so running all networks to the last
             # round any of them needs is the same.
-            if floor > 0 and si != 0:
+            if floor > 0 and si != 0 and p.floor_topups:
                 for _ in range(16):
                     need = (floor - n_out).clamp(min=0)
                     if not bool((need > 0).any()):
@@ -951,7 +951,7 @@ class _Engine:
             add(cand)
             # 3. pruning, never below the floor
             if self.n_sweeps % self.prune_every == 0:
-                prune(floor)
+                prune(floor if p.floor_protects_pruning else 0)
         else:
             # legacy_cap: counts from before the sweep cap growth (soft cap),
             # w = float(corr) * 0.1 in Python floats, stored as float32

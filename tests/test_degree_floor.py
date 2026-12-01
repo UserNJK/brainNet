@@ -106,6 +106,20 @@ def test_pruning_in_a_running_floor_net_keeps_every_neuron_at_the_floor(device):
     assert b.growth.synapses_pruned > 0
 
 
+def test_unprotected_pruning_ignores_the_floor(device):
+    """floor_protects_pruning=False (ablation): pruning strips neurons below
+    the floor. Every weight is under the prune threshold and nothing can grow
+    back (no top-ups, unreachable correlation threshold), so the net empties."""
+    p = NeuronParams(noise_std=1.5, noise_sqrt_dt=True, seek_interval=20,
+                     prune_interval=20, prune_threshold=5.0, seek_corr_threshold=2.0,
+                     floor_topups=False, floor_protects_pruning=False)
+    b = BrainNet(N=150, params=p, device=device, seed=0)
+    assert b.synapses.num_synapses() > 0
+    _drive(b, 21, group=90)
+    assert b.synapses.num_synapses() == 0
+    assert b.growth.synapses_pruned > 0
+
+
 # ── 2. an under-floor neuron reaches the floor through growth ────────
 
 @pytest.mark.parametrize('sparse', [False, True])
@@ -124,6 +138,20 @@ def test_under_floor_neuron_reaches_floor(sparse, device):
     # top-up weights are born at or above the prune threshold
     W = b.synapses.to_dense() if sparse else b.synapses.W
     assert float(W[b.synapses.mask].min()) >= p.prune_threshold - 1e-7
+
+
+def test_topups_off_leaves_under_floor_neurons_alone(device):
+    """floor_topups=False (ablation): no top-ups; with the correlation threshold
+    out of reach nothing grows, and the protected prune removes nothing from
+    neurons that are already below the floor."""
+    p = NeuronParams(noise_std=1.5, noise_sqrt_dt=True, seek_interval=20,
+                     prune_interval=20, seek_corr_threshold=2.0, floor_topups=False)
+    b = BrainNet(N=150, params=p, device=device, seed=1)
+    out0 = b.synapses.num_synapses_out()
+    assert int(out0.max()) < 50
+    _drive(b, 41, group=40)                             # sweeps at 0, 20, 40
+    assert torch.equal(b.synapses.num_synapses_out(), out0)
+    assert b.growth.synapses_topped_up == 0
 
 
 def test_stripped_neuron_is_topped_up_to_its_most_correlated_targets(device):

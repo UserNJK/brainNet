@@ -25,10 +25,16 @@ All notable changes to `bioneuron` are listed here. Versions follow
   default.
 - `run_session(max_out_degree=...)` and `run_pattern_study.py --max-out-degree`
   set the floor rule's optional out-degree cap.
+- `NeuronParams.floor_topups` and `floor_protects_pruning` (both default on)
+  switch off the floor rule's two parts, for ablations. `run_session` and
+  `run_pattern_study.py` (`--no-floor-topups`, `--no-floor-prune-protect`) pass
+  them through.
 - `experiments/degree_floor/`: a grown-network study of the two rules on the
   paper's growth setup. The floor rule lowers held-out accuracy against
   `legacy_cap` (-0.145, p_Holm 0.001), and restoring the cap at 50 does not
-  recover it (-0.141 against `legacy_cap`).
+  recover it. The harm needs both parts of the rule: top-ups add weak synapses
+  and protected pruning keeps them. Removing either part brings accuracy back to
+  the `legacy_cap` level.
 - `degree_mode="legacy_cap"` keeps the published rule (`max_synapses_out` caps
   growth, pruning has no floor). Every paper code path pins it, and parameters
   pickled before this release load as `legacy_cap`.

@@ -1,0 +1,92 @@
+{
+ "GROWN-FLOOR-CAP": {
+  "seeds": [
+   0,
+   1,
+   2,
+   3,
+   4,
+   5,
+   6,
+   7
+  ],
+  "acc": [
+   0.65,
+   0.7,
+   0.65,
+   0.85,
+   0.25,
+   0.65,
+   0.4,
+   0.35
+  ],
+  "topped_up_per_network": 5003.25,
+  "protected_from_pruning_per_network": 1875315.25,
+  "below_threshold_seen_by_protected_prune_per_network": 1875460.25,
+  "end_live": [
+   7500,
+   7581,
+   7517,
+   7570,
+   7500,
+   7500,
+   7500,
+   7500
+  ],
+  "end_below_prune_threshold": [
+   779,
+   121,
+   3137,
+   381,
+   5817,
+   4271,
+   3335,
+   2240
+  ]
+ },
+ "FLOOR-CAP-NOPROTECT": {
+  "seeds": [
+   0,
+   1,
+   2,
+   3,
+   4,
+   5,
+   6,
+   7
+  ],
+  "acc": [
+   0.8,
+   0.9,
+   0.7,
+   0.85,
+   0.5,
+   0.55,
+   0.8,
+   0.85
+  ],
+  "topped_up_per_network": 41274.375,
+  "protected_from_pruning_per_network": 0.0,
+  "below_threshold_seen_by_protected_prune_per_network": 0.0,
+  "end_live": [
+   7634,
+   7636,
+   7640,
+   7669,
+   7636,
+   7630,
+   7612,
+   7574
+  ],
+  "end_below_prune_threshold": [
+   1,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   3
+  ]
+ }
+}

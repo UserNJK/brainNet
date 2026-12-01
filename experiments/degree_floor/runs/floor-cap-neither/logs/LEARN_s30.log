@@ -1,0 +1,25 @@
+# 2026-12-01T16:46:21+00:00 start LEARN_s30 batched GPU engine, batch of 32, n_trials 600
+block trial      0 | train acc n/a | 2.5 s
+batch trial     50 | train acc 0.440 | 9.3 s
+block trial     60 | train acc 0.440 | 12.7 s
+batch trial    100 | train acc 0.480 | 17.8 s
+block trial    120 | train acc 0.480 | 22.2 s
+batch trial    150 | train acc 0.500 | 26.0 s
+block trial    180 | train acc 0.500 | 31.7 s
+batch trial    200 | train acc 0.560 | 34.3 s
+block trial    240 | train acc 0.560 | 42.4 s
+batch trial    250 | train acc 0.660 | 43.9 s
+batch trial    300 | train acc 0.680 | 51.4 s
+block trial    300 | train acc 0.680 | 53.7 s
+batch trial    350 | train acc 0.620 | 61.1 s
+block trial    360 | train acc 0.620 | 65.1 s
+batch trial    400 | train acc 0.740 | 71.1 s
+block trial    420 | train acc 0.740 | 76.5 s
+batch trial    450 | train acc 0.700 | 80.9 s
+block trial    480 | train acc 0.700 | 88.0 s
+batch trial    500 | train acc 0.780 | 91.1 s
+block trial    540 | train acc 0.780 | 100.2 s
+batch trial    550 | train acc 0.720 | 101.8 s
+batch trial    600 | train acc 0.720 | 109.7 s
+block trial    600 | train acc 0.720 | 112.3 s
+# 2026-12-01T16:48:25+00:00 done LEARN_s30 in 122.9 s (batch) | final nu0.00=0.800

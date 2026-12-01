@@ -95,3 +95,38 @@ negative too, the floor rule itself (top-ups or protected pruning) hurts.
 - V4, the cap and the floor both hold: every recorded synapse count of
   GROWN-FLOOR-CAP is <= 7500 and >= 7450 (a few neurons may be unable to reach
   the floor if their targets are at `max_synapses_in`).
+
+## Addendum 2, 2026-12-01: which part of the floor rule hurts (written before its run)
+
+GROWN-FLOOR-CAP matched legacy's density with no collapses and still trailed it
+by 0.141. The floor rule has two parts: top-ups (every neuron filled to 50 from
+the first sweep after step 0, correlation-ranked, no threshold, born at
+`prune_threshold`) and protected pruning (never below 50). New `NeuronParams`
+switches `floor_topups` and `floor_protects_pruning` remove each one. Three arms,
+all `--grow --degree-mode floor --max-out-degree 50`, same setup and seeds 0-31:
+
+| arm | extra flags | floor rule left |
+|---|---|---|
+| FLOOR-CAP-NOTOPUP | `--no-floor-topups` | protected pruning only |
+| FLOOR-CAP-NOPROTECT | `--no-floor-prune-protect` | top-ups only |
+| FLOOR-CAP-NEITHER | both | none (floor-mode growth code, legacy-like rule) |
+
+Third family (Holm over three):
+
+6. FLOOR-CAP-NOTOPUP - GROWN-FLOOR-CAP  (does removing top-ups recover accuracy?)
+7. FLOOR-CAP-NOPROTECT - GROWN-FLOOR-CAP  (does removing protection recover it?)
+8. FLOOR-CAP-NEITHER - GROWN-LEGACY  (with both parts off, is floor mode's
+   growth code equivalent to legacy? A null is expected; reported as its CI.)
+
+Reading: the part whose removal gives a positive contrast (6 or 7) is the one
+that hurts. If both are positive, both contribute; if neither is, the cause is
+elsewhere, and 8 says whether it is in the rest of the floor-mode growth code.
+
+Validity, decided now:
+
+- V5, top-ups are really off: FLOOR-CAP-NOTOPUP's mean synapse count at the
+  first sample (trial 50) is below GROWN-FLOOR-CAP's by at least 500 (top-ups
+  fill to ~7500 at once; threshold growth alone is gradual, as in legacy).
+- V6, protection is really off: at least one FLOOR-CAP-NOPROTECT network records
+  fewer than 7450 synapses after trial 50. If none does, protection never bound
+  and contrast 7 is uninformative.

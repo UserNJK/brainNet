@@ -16,16 +16,28 @@ import matplotlib.pyplot as plt
 HERE = os.path.dirname(os.path.abspath(__file__))
 RUNS = os.environ.get('DF_RUNS', os.path.join(HERE, 'runs'))
 ARMS = [('FIXED', 'fixed'), ('GROWN-LEGACY', 'grown-legacy'), ('GROWN-FLOOR', 'grown-floor'),
-        ('GROWN-FLOOR-CAP', 'grown-floor-cap')]
+        ('GROWN-FLOOR-CAP', 'grown-floor-cap'),
+        ('FLOOR-CAP-NOTOPUP', 'floor-cap-notopup'),
+        ('FLOOR-CAP-NOPROTECT', 'floor-cap-noprotect'),
+        ('FLOOR-CAP-NEITHER', 'floor-cap-neither')]
+MAIN = ['FIXED', 'GROWN-LEGACY', 'GROWN-FLOOR', 'GROWN-FLOOR-CAP']
+ABLATION = ['GROWN-LEGACY', 'GROWN-FLOOR-CAP', 'FLOOR-CAP-NOTOPUP',
+            'FLOOR-CAP-NOPROTECT', 'FLOOR-CAP-NEITHER']
 FAMILY = [('GROWN-FLOOR', 'GROWN-LEGACY'), ('GROWN-LEGACY', 'FIXED'), ('GROWN-FLOOR', 'FIXED')]
 # PLAN.md addendum: the capped-floor arm, added after the first family's result
 FAMILY2 = [('GROWN-FLOOR-CAP', 'GROWN-LEGACY'), ('GROWN-FLOOR-CAP', 'GROWN-FLOOR')]
+# PLAN.md addendum 2: which part of the floor rule hurts
+FAMILY3 = [('FLOOR-CAP-NOTOPUP', 'GROWN-FLOOR-CAP'), ('FLOOR-CAP-NOPROTECT', 'GROWN-FLOOR-CAP'),
+           ('FLOOR-CAP-NEITHER', 'GROWN-LEGACY')]
 NU = '0.00'
 N_NEURONS, FLOOR = 150, 50
 # Okabe-Ito, the palette this repo already validated for 3 categorical slots
 # (run_pattern_study.py); every series is also direct-labelled.
 COLOR = {'FIXED': '#009E73', 'GROWN-LEGACY': '#0072B2', 'GROWN-FLOOR': '#E69F00',
-         'GROWN-FLOOR-CAP': '#CC79A7'}     # 4th slot: the repo's HOMEO purple
+         'GROWN-FLOOR-CAP': '#CC79A7',     # 4th slot: the repo's HOMEO purple
+         # Okabe-Ito sky blue, vermillion, black for the ablation arms
+         'FLOOR-CAP-NOTOPUP': '#56B4E9', 'FLOOR-CAP-NOPROTECT': '#D55E00',
+         'FLOOR-CAP-NEITHER': '#000000'}
 INK, MUTED, GRID = '#1a1a2e', '#555555', '#d8d8d8'
 
 
@@ -130,6 +142,17 @@ def main():
         vals = [x for t in a['traces'] for x in t] + a['syn'].tolist()
         v['V4_cap_and_floor_hold'] = dict(min=float(min(vals)), max=float(max(vals)),
                                           passed=bool(7450 <= min(vals) and max(vals) <= 7500))
+    if 'FLOOR-CAP-NOTOPUP' in st and 'GROWN-FLOOR-CAP' in st:
+        f = lambda n: float(np.mean([t[0] for t in st[n]['traces']]))
+        gap = f('GROWN-FLOOR-CAP') - f('FLOOR-CAP-NOTOPUP')
+        v['V5_topups_off'] = dict(first_sample_cap=f('GROWN-FLOOR-CAP'),
+                                  first_sample_notopup=f('FLOOR-CAP-NOTOPUP'),
+                                  gap=gap, passed=bool(gap >= 500))
+    if 'FLOOR-CAP-NOPROTECT' in st:
+        lows = [min(t) for t in st['FLOOR-CAP-NOPROTECT']['traces']]
+        v['V6_protection_off'] = dict(min_recorded=float(min(lows)),
+                                      n_below_7450=int(sum(x < 7450 for x in lows)),
+                                      passed=bool(min(lows) < 7450))
     print('\nvalidity', json.dumps(v, indent=1))
 
     def family(pairs, title):
@@ -154,11 +177,12 @@ def main():
 
     out['family'] = family(FAMILY, 'PRE-SPECIFIED FAMILY')
     out['family2'] = family(FAMILY2, 'ADDENDUM FAMILY (capped floor)')
+    out['family3'] = family(FAMILY3, 'ADDENDUM 2 FAMILY (floor-rule ablations)')
     out['endpoint'] = 'final_test[0.00]: held-out exemplars, clean, plasticity and structure frozen'
     json.dump(out, open(os.path.join(HERE, 'stats.json'), 'w'), indent=1)
 
     # figures: endpoint per seed, and trajectories (accuracy, synapses)
-    fig, ax = plt.subplots(figsize=(1.7 * len(names) + 1.0, 3.6))
+    fig, ax = plt.subplots(figsize=(1.45 * len(names) + 1.0, 3.8))
     rng = np.random.default_rng(0)
     for i, n in enumerate(names):
         y = st[n]['acc']
@@ -169,7 +193,7 @@ def main():
         ax.text(i + 0.36, m, f'{m:.3f}', va='center', fontsize=8.5, color=INK)
     ax.axhline(1 / 3, color=MUTED, lw=0.9, ls='--')
     ax.text(len(names) - 0.5, 1 / 3 + 0.01, 'chance', fontsize=8, color=MUTED, ha='right')
-    ax.set_xticks(range(len(names))); ax.set_xticklabels(names, fontsize=8.5, color=INK)
+    ax.set_xticks(range(len(names))); ax.set_xticklabels([n.replace('-', '-' + chr(10), 1) for n in names], fontsize=8, color=INK)
     ax.set_xlim(-0.5, len(names) - 0.2)
     ax.set_ylabel('held-out accuracy', color=INK)
     ax.set_title(f'Final held-out accuracy, {len(seeds)} paired seeds (mean, 95% CI)',
@@ -177,33 +201,39 @@ def main():
     _style(ax); fig.tight_layout()
     fig.savefig(os.path.join(HERE, 'fig_endpoint.png'), dpi=160); plt.close(fig)
 
-    fig, (a1, a2) = plt.subplots(1, 2, figsize=(10.5, 3.6))
-    ends1, ends2 = [], []
-    for n in names:
-        b = np.array(st[n]['blocks'], float)          # [seeds, blocks, 2]
-        x, y = b[0, :, 0], b[:, :, 1].mean(0)
-        a1.plot(x, y, color=COLOR[n], lw=2, label=n)
-        ends1.append((y[-1], n))
-        L = min(len(t) for t in st[n]['traces'])
-        t = np.array([tt[:L] for tt in st[n]['traces']], float).mean(0)
-        xs = 50 * np.arange(1, L + 1)          # sampled after each 50-trial batch
-        a2.plot(xs, t, color=COLOR[n], lw=2, label=n)
-        ends2.append((t[-1], n))
-    _end_labels(a1, ends1, 600, 0.018)
-    _end_labels(a2, ends2, 600, 480)
-    a1.axhline(1 / 3, color=MUTED, lw=0.9, ls='--')
-    a1.set_title('Held-out accuracy per test block (mean over seeds)', fontsize=10,
-                 color=INK, loc='left')
-    a1.set_xlabel('trial', color=INK); a1.set_xlim(0, 800)
-    a2.axhline(FLOOR * N_NEURONS, color=MUTED, lw=0.9, ls=':')
-    a2.text(5, FLOOR * N_NEURONS + 150, 'floor total, 50 x 150', fontsize=8, color=MUTED)
-    a2.set_title('Synapse count (mean over seeds)', fontsize=10, color=INK, loc='left')
-    a2.set_xlabel('trial', color=INK); a2.set_xlim(0, 800)
-    for a in (a1, a2):
-        _style(a); a.legend(frameon=False, fontsize=8, loc='best')
-    fig.tight_layout()
-    fig.savefig(os.path.join(HERE, 'fig_curves.png'), dpi=160); plt.close(fig)
-    print('\nwrote stats.json, fig_endpoint.png, fig_curves.png')
+    def curves(arms_, fname):
+        fig, (a1, a2) = plt.subplots(1, 2, figsize=(10.5, 3.6))
+        ends1, ends2 = [], []
+        for n in [n for n in arms_ if n in st]:
+            b = np.array(st[n]['blocks'], float)          # [seeds, blocks, 2]
+            x, y = b[0, :, 0], b[:, :, 1].mean(0)
+            a1.plot(x, y, color=COLOR[n], lw=2, label=n)
+            ends1.append((y[-1], n))
+            L = min(len(t) for t in st[n]['traces'])
+            t = np.array([tt[:L] for tt in st[n]['traces']], float).mean(0)
+            xs = 50 * np.arange(1, L + 1)          # sampled after each 50-trial batch
+            a2.plot(xs, t, color=COLOR[n], lw=2, label=n)
+            ends2.append((t[-1], n))
+        if len(ends1) <= 4:                  # more lines: the legend alone
+            _end_labels(a1, ends1, 600, 0.018)
+        if len(ends2) <= 4:
+            _end_labels(a2, ends2, 600, 480)
+        a1.axhline(1 / 3, color=MUTED, lw=0.9, ls='--')
+        a1.set_title('Held-out accuracy per test block (mean over seeds)', fontsize=10,
+                     color=INK, loc='left')
+        a1.set_xlabel('trial', color=INK); a1.set_xlim(0, 800)
+        a2.axhline(FLOOR * N_NEURONS, color=MUTED, lw=0.9, ls=':')
+        a2.text(5, FLOOR * N_NEURONS + 150, 'floor total, 50 x 150', fontsize=8, color=MUTED)
+        a2.set_title('Synapse count (mean over seeds)', fontsize=10, color=INK, loc='left')
+        a2.set_xlabel('trial', color=INK); a2.set_xlim(0, 800)
+        for a in (a1, a2):
+            _style(a); a.legend(frameon=False, fontsize=8, loc='best')
+        fig.tight_layout()
+        fig.savefig(os.path.join(HERE, fname), dpi=160); plt.close(fig)
+
+    curves(MAIN, 'fig_curves.png')
+    curves(ABLATION, 'fig_ablation.png')
+    print('\nwrote stats.json, fig_endpoint.png, fig_curves.png, fig_ablation.png')
 
 
 if __name__ == '__main__':
