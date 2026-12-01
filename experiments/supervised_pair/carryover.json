@@ -1,0 +1,2667 @@
+{
+ "summary": {
+  "n_pairs": 221,
+  "next_is_prev_target": {
+   "sequence": 0.21266968325791855,
+   "none": 0.29411764705882354
+  },
+  "next_correct": {
+   "sequence": 0.29411764705882354,
+   "none": 0.3031674208144796
+  }
+ },
+ "pairs": [
+  {
+   "drive": {
+    "choice": 1,
+    "prev_target": 2,
+    "next_class": 0
+   },
+   "off": {
+    "choice": 0,
+    "prev_target": 2,
+    "next_class": 0
+   }
+  },
+  {
+   "drive": {
+    "choice": 1,
+    "prev_target": 0,
+    "next_class": 0
+   },
+   "off": {
+    "choice": 1,
+    "prev_target": 0,
+    "next_class": 0
+   }
+  },
+  {
+   "drive": {
+    "choice": 1,
+    "prev_target": 1,
+    "next_class": 1
+   },
+   "off": {
+    "choice": 0,
+    "prev_target": 1,
+    "next_class": 1
+   }
+  },
+  {
+   "drive": {
+    "choice": 1,
+    "prev_target": 2,
+    "next_class": 1
+   },
+   "off": {
+    "choice": 1,
+    "prev_target": 2,
+    "next_class": 1
+   }
+  },
+  {
+   "drive": {
+    "choice": 1,
+    "prev_target": 1,
+    "next_class": 2
+   },
+   "off": {
+    "choice": 1,
+    "prev_target": 1,
+    "next_class": 2
+   }
+  },
+  {
+   "drive": {
+    "choice": 0,
+    "prev_target": 2,
+    "next_class": 0
+   },
+   "off": {
+    "choice": 0,
+    "prev_target": 2,
+    "next_class": 0
+   }
+  },
+  {
+   "drive": {
+    "choice": 0,
+    "prev_target": 0,
+    "next_class": 2
+   },
+   "off": {
+    "choice": 2,
+    "prev_target": 0,
+    "next_class": 2
+   }
+  },
+  {
+   "drive": {
+    "choice": 0,
+    "prev_target": 2,
+    "next_class": 1
+   },
+   "off": {
+    "choice": 0,
+    "prev_target": 2,
+    "next_class": 1
+   }
+  },
+  {
+   "drive": {
+    "choice": 1,
+    "prev_target": 2,
+    "next_class": 0
+   },
+   "off": {
+    "choice": 1,
+    "prev_target": 2,
+    "next_class": 0
+   }
+  },
+  {
+   "drive": {
+    "choice": 0,
+    "prev_target": 0,
+    "next_class": 0
+   },
+   "off": {
+    "choice": 1,
+    "prev_target": 0,
+    "next_class": 0
+   }
+  },
+  {
+   "drive": {
+    "choice": 1,
+    "prev_target": 0,
+    "next_class": 1
+   },
+   "off": {
+    "choice": 1,
+    "prev_target": 0,
+    "next_class": 1
+   }
+  },
+  {
+   "drive": {
+    "choice": 0,
+    "prev_target": 1,
+    "next_class": 2
+   },
+   "off": {
+    "choice": 0,
+    "prev_target": 1,
+    "next_class": 2
+   }
+  },
+  {
+   "drive": {
+    "choice": 0,
+    "prev_target": 2,
+    "next_class": 2
+   },
+   "off": {
+    "choice": 0,
+    "prev_target": 2,
+    "next_class": 2
+   }
+  },
+  {
+   "drive": {
+    "choice": 1,
+    "prev_target": 2,
+    "next_class": 0
+   },
+   "off": {
+    "choice": 2,
+    "prev_target": 2,
+    "next_class": 0
+   }
+  },
+  {
+   "drive": {
+    "choice": 0,
+    "prev_target": 0,
+    "next_class": 0
+   },
+   "off": {
+    "choice": 0,
+    "prev_target": 0,
+    "next_class": 0
+   }
+  },
+  {
+   "drive": {
+    "choice": 0,
+    "prev_target": 0,
+    "next_class": 0
+   },
+   "off": {
+    "choice": 0,
+    "prev_target": 0,
+    "next_class": 0
+   }
+  },
+  {
+   "drive": {
+    "choice": 1,
+    "prev_target": 0,
+    "next_class": 0
+   },
+   "off": {
+    "choice": 1,
+    "prev_target": 0,
+    "next_class": 0
+   }
+  },
+  {
+   "drive": {
+    "choice": 0,
+    "prev_target": 0,
+    "next_class": 1
+   },
+   "off": {
+    "choice": 0,
+    "prev_target": 0,
+    "next_class": 1
+   }
+  },
+  {
+   "drive": {
+    "choice": 0,
+    "prev_target": 2,
+    "next_class": 1
+   },
+   "off": {
+    "choice": 0,
+    "prev_target": 2,
+    "next_class": 1
+   }
+  },
+  {
+   "drive": {
+    "choice": 0,
+    "prev_target": 1,
+    "next_class": 2
+   },
+   "off": {
+    "choice": 0,
+    "prev_target": 1,
+    "next_class": 2
+   }
+  },
+  {
+   "drive": {
+    "choice": 1,
+    "prev_target": 2,
+    "next_class": 2
+   },
+   "off": {
+    "choice": 0,
+    "prev_target": 2,
+    "next_class": 2
+   }
+  },
+  {
+   "drive": {
+    "choice": 1,
+    "prev_target": 2,
+    "next_class": 2
+   },
+   "off": {
+    "choice": 2,
+    "prev_target": 2,
+    "next_class": 2
+   }
+  },
+  {
+   "drive": {
+    "choice": 1,
+    "prev_target": 1,
+    "next_class": 1
+   },
+   "off": {
+    "choice": 1,
+    "prev_target": 1,
+    "next_class": 1
+   }
+  },
+  {
+   "drive": {
+    "choice": 0,
+    "prev_target": 0,
+    "next_class": 2
+   },
+   "off": {
+    "choice": 0,
+    "prev_target": 0,
+    "next_class": 2
+   }
+  },
+  {
+   "drive": {
+    "choice": 1,
+    "prev_target": 2,
+    "next_class": 2
+   },
+   "off": {
+    "choice": 1,
+    "prev_target": 2,
+    "next_class": 2
+   }
+  },
+  {
+   "drive": {
+    "choice": 1,
+    "prev_target": 2,
+    "next_class": 0
+   },
+   "off": {
+    "choice": 1,
+    "prev_target": 2,
+    "next_class": 0
+   }
+  },
+  {
+   "drive": {
+    "choice": 1,
+    "prev_target": 0,
+    "next_class": 0
+   },
+   "off": {
+    "choice": 1,
+    "prev_target": 0,
+    "next_class": 0
+   }
+  },
+  {
+   "drive": {
+    "choice": 0,
+    "prev_target": 0,
+    "next_class": 1
+   },
+   "off": {
+    "choice": 0,
+    "prev_target": 0,
+    "next_class": 1
+   }
+  },
+  {
+   "drive": {
+    "choice": 1,
+    "prev_target": 1,
+    "next_class": 0
+   },
+   "off": {
+    "choice": 1,
+    "prev_target": 1,
+    "next_class": 0
+   }
+  },
+  {
+   "drive": {
+    "choice": 1,
+    "prev_target": 0,
+    "next_class": 2
+   },
+   "off": {
+    "choice": 1,
+    "prev_target": 0,
+    "next_class": 2
+   }
+  },
+  {
+   "drive": {
+    "choice": 0,
+    "prev_target": 2,
+    "next_class": 1
+   },
+   "off": {
+    "choice": 0,
+    "prev_target": 2,
+    "next_class": 1
+   }
+  },
+  {
+   "drive": {
+    "choice": 0,
+    "prev_target": 0,
+    "next_class": 2
+   },
+   "off": {
+    "choice": 0,
+    "prev_target": 0,
+    "next_class": 2
+   }
+  },
+  {
+   "drive": {
+    "choice": 2,
+    "prev_target": 2,
+    "next_class": 0
+   },
+   "off": {
+    "choice": 2,
+    "prev_target": 2,
+    "next_class": 0
+   }
+  },
+  {
+   "drive": {
+    "choice": 1,
+    "prev_target": 0,
+    "next_class": 1
+   },
+   "off": {
+    "choice": 2,
+    "prev_target": 0,
+    "next_class": 1
+   }
+  },
+  {
+   "drive": {
+    "choice": 0,
+    "prev_target": 1,
+    "next_class": 1
+   },
+   "off": {
+    "choice": 0,
+    "prev_target": 1,
+    "next_class": 1
+   }
+  },
+  {
+   "drive": {
+    "choice": 1,
+    "prev_target": 1,
+    "next_class": 1
+   },
+   "off": {
+    "choice": 1,
+    "prev_target": 1,
+    "next_class": 1
+   }
+  },
+  {
+   "drive": {
+    "choice": 0,
+    "prev_target": 1,
+    "next_class": 2
+   },
+   "off": {
+    "choice": 0,
+    "prev_target": 1,
+    "next_class": 2
+   }
+  },
+  {
+   "drive": {
+    "choice": 1,
+    "prev_target": 2,
+    "next_class": 0
+   },
+   "off": {
+    "choice": 1,
+    "prev_target": 2,
+    "next_class": 0
+   }
+  },
+  {
+   "drive": {
+    "choice": 1,
+    "prev_target": 0,
+    "next_class": 0
+   },
+   "off": {
+    "choice": 1,
+    "prev_target": 0,
+    "next_class": 0
+   }
+  },
+  {
+   "drive": {
+    "choice": 2,
+    "prev_target": 0,
+    "next_class": 1
+   },
+   "off": {
+    "choice": 0,
+    "prev_target": 0,
+    "next_class": 1
+   }
+  },
+  {
+   "drive": {
+    "choice": 2,
+    "prev_target": 1,
+    "next_class": 2
+   },
+   "off": {
+    "choice": 2,
+    "prev_target": 1,
+    "next_class": 2
+   }
+  },
+  {
+   "drive": {
+    "choice": 2,
+    "prev_target": 2,
+    "next_class": 0
+   },
+   "off": {
+    "choice": 2,
+    "prev_target": 2,
+    "next_class": 0
+   }
+  },
+  {
+   "drive": {
+    "choice": 2,
+    "prev_target": 0,
+    "next_class": 1
+   },
+   "off": {
+    "choice": 2,
+    "prev_target": 0,
+    "next_class": 1
+   }
+  },
+  {
+   "drive": {
+    "choice": 0,
+    "prev_target": 1,
+    "next_class": 2
+   },
+   "off": {
+    "choice": 0,
+    "prev_target": 1,
+    "next_class": 2
+   }
+  },
+  {
+   "drive": {
+    "choice": 0,
+    "prev_target": 2,
+    "next_class": 2
+   },
+   "off": {
+    "choice": 0,
+    "prev_target": 2,
+    "next_class": 2
+   }
+  },
+  {
+   "drive": {
+    "choice": 0,
+    "prev_target": 2,
+    "next_class": 1
+   },
+   "off": {
+    "choice": 2,
+    "prev_target": 2,
+    "next_class": 1
+   }
+  },
+  {
+   "drive": {
+    "choice": 0,
+    "prev_target": 1,
+    "next_class": 1
+   },
+   "off": {
+    "choice": 0,
+    "prev_target": 1,
+    "next_class": 1
+   }
+  },
+  {
+   "drive": {
+    "choice": 1,
+    "prev_target": 1,
+    "next_class": 0
+   },
+   "off": {
+    "choice": 1,
+    "prev_target": 1,
+    "next_class": 0
+   }
+  },
+  {
+   "drive": {
+    "choice": 2,
+    "prev_target": 0,
+    "next_class": 1
+   },
+   "off": {
+    "choice": 2,
+    "prev_target": 0,
+    "next_class": 1
+   }
+  },
+  {
+   "drive": {
+    "choice": 2,
+    "prev_target": 1,
+    "next_class": 0
+   },
+   "off": {
+    "choice": 2,
+    "prev_target": 1,
+    "next_class": 0
+   }
+  },
+  {
+   "drive": {
+    "choice": 1,
+    "prev_target": 0,
+    "next_class": 0
+   },
+   "off": {
+    "choice": 0,
+    "prev_target": 0,
+    "next_class": 0
+   }
+  },
+  {
+   "drive": {
+    "choice": 1,
+    "prev_target": 0,
+    "next_class": 2
+   },
+   "off": {
+    "choice": 1,
+    "prev_target": 0,
+    "next_class": 2
+   }
+  },
+  {
+   "drive": {
+    "choice": 2,
+    "prev_target": 2,
+    "next_class": 1
+   },
+   "off": {
+    "choice": 2,
+    "prev_target": 2,
+    "next_class": 1
+   }
+  },
+  {
+   "drive": {
+    "choice": 0,
+    "prev_target": 1,
+    "next_class": 2
+   },
+   "off": {
+    "choice": 2,
+    "prev_target": 1,
+    "next_class": 2
+   }
+  },
+  {
+   "drive": {
+    "choice": 1,
+    "prev_target": 2,
+    "next_class": 1
+   },
+   "off": {
+    "choice": 1,
+    "prev_target": 2,
+    "next_class": 1
+   }
+  },
+  {
+   "drive": {
+    "choice": 0,
+    "prev_target": 1,
+    "next_class": 1
+   },
+   "off": {
+    "choice": 0,
+    "prev_target": 1,
+    "next_class": 1
+   }
+  },
+  {
+   "drive": {
+    "choice": 2,
+    "prev_target": 1,
+    "next_class": 2
+   },
+   "off": {
+    "choice": 2,
+    "prev_target": 1,
+    "next_class": 2
+   }
+  },
+  {
+   "drive": {
+    "choice": 2,
+    "prev_target": 1,
+    "next_class": 0
+   },
+   "off": {
+    "choice": 2,
+    "prev_target": 1,
+    "next_class": 0
+   }
+  },
+  {
+   "drive": {
+    "choice": 2,
+    "prev_target": 0,
+    "next_class": 2
+   },
+   "off": {
+    "choice": 2,
+    "prev_target": 0,
+    "next_class": 2
+   }
+  },
+  {
+   "drive": {
+    "choice": 0,
+    "prev_target": 0,
+    "next_class": 2
+   },
+   "off": {
+    "choice": 0,
+    "prev_target": 0,
+    "next_class": 2
+   }
+  },
+  {
+   "drive": {
+    "choice": 1,
+    "prev_target": 2,
+    "next_class": 0
+   },
+   "off": {
+    "choice": 1,
+    "prev_target": 2,
+    "next_class": 0
+   }
+  },
+  {
+   "drive": {
+    "choice": 0,
+    "prev_target": 0,
+    "next_class": 2
+   },
+   "off": {
+    "choice": 0,
+    "prev_target": 0,
+    "next_class": 2
+   }
+  },
+  {
+   "drive": {
+    "choice": 0,
+    "prev_target": 1,
+    "next_class": 1
+   },
+   "off": {
+    "choice": 2,
+    "prev_target": 1,
+    "next_class": 1
+   }
+  },
+  {
+   "drive": {
+    "choice": 2,
+    "prev_target": 1,
+    "next_class": 0
+   },
+   "off": {
+    "choice": 2,
+    "prev_target": 1,
+    "next_class": 0
+   }
+  },
+  {
+   "drive": {
+    "choice": 2,
+    "prev_target": 0,
+    "next_class": 0
+   },
+   "off": {
+    "choice": 2,
+    "prev_target": 0,
+    "next_class": 0
+   }
+  },
+  {
+   "drive": {
+    "choice": 2,
+    "prev_target": 0,
+    "next_class": 0
+   },
+   "off": {
+    "choice": 2,
+    "prev_target": 0,
+    "next_class": 0
+   }
+  },
+  {
+   "drive": {
+    "choice": 1,
+    "prev_target": 0,
+    "next_class": 1
+   },
+   "off": {
+    "choice": 1,
+    "prev_target": 0,
+    "next_class": 1
+   }
+  },
+  {
+   "drive": {
+    "choice": 2,
+    "prev_target": 1,
+    "next_class": 1
+   },
+   "off": {
+    "choice": 2,
+    "prev_target": 1,
+    "next_class": 1
+   }
+  },
+  {
+   "drive": {
+    "choice": 2,
+    "prev_target": 1,
+    "next_class": 2
+   },
+   "off": {
+    "choice": 2,
+    "prev_target": 1,
+    "next_class": 2
+   }
+  },
+  {
+   "drive": {
+    "choice": 2,
+    "prev_target": 2,
+    "next_class": 1
+   },
+   "off": {
+    "choice": 2,
+    "prev_target": 2,
+    "next_class": 1
+   }
+  },
+  {
+   "drive": {
+    "choice": 2,
+    "prev_target": 1,
+    "next_class": 0
+   },
+   "off": {
+    "choice": 2,
+    "prev_target": 1,
+    "next_class": 0
+   }
+  },
+  {
+   "drive": {
+    "choice": 1,
+    "prev_target": 0,
+    "next_class": 0
+   },
+   "off": {
+    "choice": 1,
+    "prev_target": 0,
+    "next_class": 0
+   }
+  },
+  {
+   "drive": {
+    "choice": 2,
+    "prev_target": 0,
+    "next_class": 1
+   },
+   "off": {
+    "choice": 0,
+    "prev_target": 0,
+    "next_class": 1
+   }
+  },
+  {
+   "drive": {
+    "choice": 1,
+    "prev_target": 1,
+    "next_class": 2
+   },
+   "off": {
+    "choice": 1,
+    "prev_target": 1,
+    "next_class": 2
+   }
+  },
+  {
+   "drive": {
+    "choice": 0,
+    "prev_target": 1,
+    "next_class": 2
+   },
+   "off": {
+    "choice": 0,
+    "prev_target": 1,
+    "next_class": 2
+   }
+  },
+  {
+   "drive": {
+    "choice": 2,
+    "prev_target": 1,
+    "next_class": 0
+   },
+   "off": {
+    "choice": 2,
+    "prev_target": 1,
+    "next_class": 0
+   }
+  },
+  {
+   "drive": {
+    "choice": 2,
+    "prev_target": 0,
+    "next_class": 1
+   },
+   "off": {
+    "choice": 2,
+    "prev_target": 0,
+    "next_class": 1
+   }
+  },
+  {
+   "drive": {
+    "choice": 2,
+    "prev_target": 1,
+    "next_class": 2
+   },
+   "off": {
+    "choice": 0,
+    "prev_target": 1,
+    "next_class": 2
+   }
+  },
+  {
+   "drive": {
+    "choice": 1,
+    "prev_target": 2,
+    "next_class": 0
+   },
+   "off": {
+    "choice": 2,
+    "prev_target": 2,
+    "next_class": 0
+   }
+  },
+  {
+   "drive": {
+    "choice": 1,
+    "prev_target": 0,
+    "next_class": 2
+   },
+   "off": {
+    "choice": 1,
+    "prev_target": 0,
+    "next_class": 2
+   }
+  },
+  {
+   "drive": {
+    "choice": 2,
+    "prev_target": 0,
+    "next_class": 1
+   },
+   "off": {
+    "choice": 2,
+    "prev_target": 0,
+    "next_class": 1
+   }
+  },
+  {
+   "drive": {
+    "choice": 2,
+    "prev_target": 1,
+    "next_class": 1
+   },
+   "off": {
+    "choice": 1,
+    "prev_target": 1,
+    "next_class": 1
+   }
+  },
+  {
+   "drive": {
+    "choice": 2,
+    "prev_target": 1,
+    "next_class": 2
+   },
+   "off": {
+    "choice": 2,
+    "prev_target": 1,
+    "next_class": 2
+   }
+  },
+  {
+   "drive": {
+    "choice": 2,
+    "prev_target": 0,
+    "next_class": 0
+   },
+   "off": {
+    "choice": 2,
+    "prev_target": 0,
+    "next_class": 0
+   }
+  },
+  {
+   "drive": {
+    "choice": 2,
+    "prev_target": 0,
+    "next_class": 1
+   },
+   "off": {
+    "choice": 1,
+    "prev_target": 0,
+    "next_class": 1
+   }
+  },
+  {
+   "drive": {
+    "choice": 2,
+    "prev_target": 1,
+    "next_class": 2
+   },
+   "off": {
+    "choice": 1,
+    "prev_target": 1,
+    "next_class": 2
+   }
+  },
+  {
+   "drive": {
+    "choice": 2,
+    "prev_target": 0,
+    "next_class": 2
+   },
+   "off": {
+    "choice": 1,
+    "prev_target": 0,
+    "next_class": 2
+   }
+  },
+  {
+   "drive": {
+    "choice": 2,
+    "prev_target": 0,
+    "next_class": 1
+   },
+   "off": {
+    "choice": 2,
+    "prev_target": 0,
+    "next_class": 1
+   }
+  },
+  {
+   "drive": {
+    "choice": 2,
+    "prev_target": 1,
+    "next_class": 1
+   },
+   "off": {
+    "choice": 2,
+    "prev_target": 1,
+    "next_class": 1
+   }
+  },
+  {
+   "drive": {
+    "choice": 2,
+    "prev_target": 1,
+    "next_class": 2
+   },
+   "off": {
+    "choice": 2,
+    "prev_target": 1,
+    "next_class": 2
+   }
+  },
+  {
+   "drive": {
+    "choice": 2,
+    "prev_target": 1,
+    "next_class": 0
+   },
+   "off": {
+    "choice": 2,
+    "prev_target": 1,
+    "next_class": 0
+   }
+  },
+  {
+   "drive": {
+    "choice": 2,
+    "prev_target": 0,
+    "next_class": 2
+   },
+   "off": {
+    "choice": 0,
+    "prev_target": 0,
+    "next_class": 2
+   }
+  },
+  {
+   "drive": {
+    "choice": 2,
+    "prev_target": 2,
+    "next_class": 1
+   },
+   "off": {
+    "choice": 2,
+    "prev_target": 2,
+    "next_class": 1
+   }
+  },
+  {
+   "drive": {
+    "choice": 0,
+    "prev_target": 1,
+    "next_class": 1
+   },
+   "off": {
+    "choice": 0,
+    "prev_target": 1,
+    "next_class": 1
+   }
+  },
+  {
+   "drive": {
+    "choice": 0,
+    "prev_target": 1,
+    "next_class": 0
+   },
+   "off": {
+    "choice": 0,
+    "prev_target": 1,
+    "next_class": 0
+   }
+  },
+  {
+   "drive": {
+    "choice": 2,
+    "prev_target": 0,
+    "next_class": 1
+   },
+   "off": {
+    "choice": 2,
+    "prev_target": 0,
+    "next_class": 1
+   }
+  },
+  {
+   "drive": {
+    "choice": 2,
+    "prev_target": 1,
+    "next_class": 1
+   },
+   "off": {
+    "choice": 2,
+    "prev_target": 1,
+    "next_class": 1
+   }
+  },
+  {
+   "drive": {
+    "choice": 2,
+    "prev_target": 1,
+    "next_class": 2
+   },
+   "off": {
+    "choice": 2,
+    "prev_target": 1,
+    "next_class": 2
+   }
+  },
+  {
+   "drive": {
+    "choice": 2,
+    "prev_target": 0,
+    "next_class": 1
+   },
+   "off": {
+    "choice": 2,
+    "prev_target": 0,
+    "next_class": 1
+   }
+  },
+  {
+   "drive": {
+    "choice": 0,
+    "prev_target": 1,
+    "next_class": 0
+   },
+   "off": {
+    "choice": 0,
+    "prev_target": 1,
+    "next_class": 0
+   }
+  },
+  {
+   "drive": {
+    "choice": 0,
+    "prev_target": 2,
+    "next_class": 0
+   },
+   "off": {
+    "choice": 0,
+    "prev_target": 2,
+    "next_class": 0
+   }
+  },
+  {
+   "drive": {
+    "choice": 0,
+    "prev_target": 1,
+    "next_class": 2
+   },
+   "off": {
+    "choice": 1,
+    "prev_target": 1,
+    "next_class": 2
+   }
+  },
+  {
+   "drive": {
+    "choice": 2,
+    "prev_target": 2,
+    "next_class": 0
+   },
+   "off": {
+    "choice": 2,
+    "prev_target": 2,
+    "next_class": 0
+   }
+  },
+  {
+   "drive": {
+    "choice": 2,
+    "prev_target": 0,
+    "next_class": 1
+   },
+   "off": {
+    "choice": 0,
+    "prev_target": 0,
+    "next_class": 1
+   }
+  },
+  {
+   "drive": {
+    "choice": 1,
+    "prev_target": 1,
+    "next_class": 2
+   },
+   "off": {
+    "choice": 1,
+    "prev_target": 1,
+    "next_class": 2
+   }
+  },
+  {
+   "drive": {
+    "choice": 0,
+    "prev_target": 2,
+    "next_class": 1
+   },
+   "off": {
+    "choice": 0,
+    "prev_target": 2,
+    "next_class": 1
+   }
+  },
+  {
+   "drive": {
+    "choice": 0,
+    "prev_target": 1,
+    "next_class": 1
+   },
+   "off": {
+    "choice": 0,
+    "prev_target": 1,
+    "next_class": 1
+   }
+  },
+  {
+   "drive": {
+    "choice": 2,
+    "prev_target": 1,
+    "next_class": 1
+   },
+   "off": {
+    "choice": 2,
+    "prev_target": 1,
+    "next_class": 1
+   }
+  },
+  {
+   "drive": {
+    "choice": 2,
+    "prev_target": 1,
+    "next_class": 2
+   },
+   "off": {
+    "choice": 2,
+    "prev_target": 1,
+    "next_class": 2
+   }
+  },
+  {
+   "drive": {
+    "choice": 2,
+    "prev_target": 1,
+    "next_class": 0
+   },
+   "off": {
+    "choice": 2,
+    "prev_target": 1,
+    "next_class": 0
+   }
+  },
+  {
+   "drive": {
+    "choice": 2,
+    "prev_target": 0,
+    "next_class": 2
+   },
+   "off": {
+    "choice": 0,
+    "prev_target": 0,
+    "next_class": 2
+   }
+  },
+  {
+   "drive": {
+    "choice": 0,
+    "prev_target": 2,
+    "next_class": 1
+   },
+   "off": {
+    "choice": 0,
+    "prev_target": 2,
+    "next_class": 1
+   }
+  },
+  {
+   "drive": {
+    "choice": 2,
+    "prev_target": 1,
+    "next_class": 0
+   },
+   "off": {
+    "choice": 2,
+    "prev_target": 1,
+    "next_class": 0
+   }
+  },
+  {
+   "drive": {
+    "choice": 2,
+    "prev_target": 0,
+    "next_class": 2
+   },
+   "off": {
+    "choice": 2,
+    "prev_target": 0,
+    "next_class": 2
+   }
+  },
+  {
+   "drive": {
+    "choice": 2,
+    "prev_target": 1,
+    "next_class": 1
+   },
+   "off": {
+    "choice": 2,
+    "prev_target": 1,
+    "next_class": 1
+   }
+  },
+  {
+   "drive": {
+    "choice": 2,
+    "prev_target": 0,
+    "next_class": 2
+   },
+   "off": {
+    "choice": 2,
+    "prev_target": 0,
+    "next_class": 2
+   }
+  },
+  {
+   "drive": {
+    "choice": 0,
+    "prev_target": 2,
+    "next_class": 1
+   },
+   "off": {
+    "choice": 0,
+    "prev_target": 2,
+    "next_class": 1
+   }
+  },
+  {
+   "drive": {
+    "choice": 0,
+    "prev_target": 2,
+    "next_class": 1
+   },
+   "off": {
+    "choice": 0,
+    "prev_target": 2,
+    "next_class": 1
+   }
+  },
+  {
+   "drive": {
+    "choice": 0,
+    "prev_target": 1,
+    "next_class": 0
+   },
+   "off": {
+    "choice": 0,
+    "prev_target": 1,
+    "next_class": 0
+   }
+  },
+  {
+   "drive": {
+    "choice": 0,
+    "prev_target": 0,
+    "next_class": 0
+   },
+   "off": {
+    "choice": 0,
+    "prev_target": 0,
+    "next_class": 0
+   }
+  },
+  {
+   "drive": {
+    "choice": 1,
+    "prev_target": 0,
+    "next_class": 1
+   },
+   "off": {
+    "choice": 0,
+    "prev_target": 0,
+    "next_class": 1
+   }
+  },
+  {
+   "drive": {
+    "choice": 0,
+    "prev_target": 2,
+    "next_class": 0
+   },
+   "off": {
+    "choice": 0,
+    "prev_target": 2,
+    "next_class": 0
+   }
+  },
+  {
+   "drive": {
+    "choice": 0,
+    "prev_target": 2,
+    "next_class": 2
+   },
+   "off": {
+    "choice": 0,
+    "prev_target": 2,
+    "next_class": 2
+   }
+  },
+  {
+   "drive": {
+    "choice": 0,
+    "prev_target": 2,
+    "next_class": 2
+   },
+   "off": {
+    "choice": 2,
+    "prev_target": 2,
+    "next_class": 2
+   }
+  },
+  {
+   "drive": {
+    "choice": 0,
+    "prev_target": 2,
+    "next_class": 2
+   },
+   "off": {
+    "choice": 0,
+    "prev_target": 2,
+    "next_class": 2
+   }
+  },
+  {
+   "drive": {
+    "choice": 2,
+    "prev_target": 2,
+    "next_class": 0
+   },
+   "off": {
+    "choice": 2,
+    "prev_target": 2,
+    "next_class": 0
+   }
+  },
+  {
+   "drive": {
+    "choice": 1,
+    "prev_target": 0,
+    "next_class": 1
+   },
+   "off": {
+    "choice": 1,
+    "prev_target": 0,
+    "next_class": 1
+   }
+  },
+  {
+   "drive": {
+    "choice": 0,
+    "prev_target": 1,
+    "next_class": 2
+   },
+   "off": {
+    "choice": 0,
+    "prev_target": 1,
+    "next_class": 2
+   }
+  },
+  {
+   "drive": {
+    "choice": 0,
+    "prev_target": 2,
+    "next_class": 1
+   },
+   "off": {
+    "choice": 0,
+    "prev_target": 2,
+    "next_class": 1
+   }
+  },
+  {
+   "drive": {
+    "choice": 2,
+    "prev_target": 0,
+    "next_class": 2
+   },
+   "off": {
+    "choice": 2,
+    "prev_target": 0,
+    "next_class": 2
+   }
+  },
+  {
+   "drive": {
+    "choice": 1,
+    "prev_target": 2,
+    "next_class": 1
+   },
+   "off": {
+    "choice": 1,
+    "prev_target": 2,
+    "next_class": 1
+   }
+  },
+  {
+   "drive": {
+    "choice": 1,
+    "prev_target": 0,
+    "next_class": 2
+   },
+   "off": {
+    "choice": 2,
+    "prev_target": 0,
+    "next_class": 2
+   }
+  },
+  {
+   "drive": {
+    "choice": 1,
+    "prev_target": 2,
+    "next_class": 0
+   },
+   "off": {
+    "choice": 1,
+    "prev_target": 2,
+    "next_class": 0
+   }
+  },
+  {
+   "drive": {
+    "choice": 0,
+    "prev_target": 2,
+    "next_class": 0
+   },
+   "off": {
+    "choice": 0,
+    "prev_target": 2,
+    "next_class": 0
+   }
+  },
+  {
+   "drive": {
+    "choice": 1,
+    "prev_target": 2,
+    "next_class": 1
+   },
+   "off": {
+    "choice": 1,
+    "prev_target": 2,
+    "next_class": 1
+   }
+  },
+  {
+   "drive": {
+    "choice": 1,
+    "prev_target": 2,
+    "next_class": 0
+   },
+   "off": {
+    "choice": 1,
+    "prev_target": 2,
+    "next_class": 0
+   }
+  },
+  {
+   "drive": {
+    "choice": 0,
+    "prev_target": 0,
+    "next_class": 0
+   },
+   "off": {
+    "choice": 0,
+    "prev_target": 0,
+    "next_class": 0
+   }
+  },
+  {
+   "drive": {
+    "choice": 2,
+    "prev_target": 0,
+    "next_class": 1
+   },
+   "off": {
+    "choice": 1,
+    "prev_target": 0,
+    "next_class": 1
+   }
+  },
+  {
+   "drive": {
+    "choice": 2,
+    "prev_target": 1,
+    "next_class": 1
+   },
+   "off": {
+    "choice": 1,
+    "prev_target": 1,
+    "next_class": 1
+   }
+  },
+  {
+   "drive": {
+    "choice": 0,
+    "prev_target": 2,
+    "next_class": 2
+   },
+   "off": {
+    "choice": 0,
+    "prev_target": 2,
+    "next_class": 2
+   }
+  },
+  {
+   "drive": {
+    "choice": 0,
+    "prev_target": 2,
+    "next_class": 1
+   },
+   "off": {
+    "choice": 2,
+    "prev_target": 2,
+    "next_class": 1
+   }
+  },
+  {
+   "drive": {
+    "choice": 2,
+    "prev_target": 1,
+    "next_class": 1
+   },
+   "off": {
+    "choice": 2,
+    "prev_target": 1,
+    "next_class": 1
+   }
+  },
+  {
+   "drive": {
+    "choice": 0,
+    "prev_target": 1,
+    "next_class": 0
+   },
+   "off": {
+    "choice": 0,
+    "prev_target": 1,
+    "next_class": 0
+   }
+  },
+  {
+   "drive": {
+    "choice": 1,
+    "prev_target": 2,
+    "next_class": 0
+   },
+   "off": {
+    "choice": 1,
+    "prev_target": 2,
+    "next_class": 0
+   }
+  },
+  {
+   "drive": {
+    "choice": 1,
+    "prev_target": 0,
+    "next_class": 1
+   },
+   "off": {
+    "choice": 1,
+    "prev_target": 0,
+    "next_class": 1
+   }
+  },
+  {
+   "drive": {
+    "choice": 0,
+    "prev_target": 1,
+    "next_class": 0
+   },
+   "off": {
+    "choice": 0,
+    "prev_target": 1,
+    "next_class": 0
+   }
+  },
+  {
+   "drive": {
+    "choice": 0,
+    "prev_target": 0,
+    "next_class": 1
+   },
+   "off": {
+    "choice": 0,
+    "prev_target": 0,
+    "next_class": 1
+   }
+  },
+  {
+   "drive": {
+    "choice": 0,
+    "prev_target": 2,
+    "next_class": 0
+   },
+   "off": {
+    "choice": 0,
+    "prev_target": 2,
+    "next_class": 0
+   }
+  },
+  {
+   "drive": {
+    "choice": 1,
+    "prev_target": 0,
+    "next_class": 0
+   },
+   "off": {
+    "choice": 1,
+    "prev_target": 0,
+    "next_class": 0
+   }
+  },
+  {
+   "drive": {
+    "choice": 2,
+    "prev_target": 0,
+    "next_class": 2
+   },
+   "off": {
+    "choice": 2,
+    "prev_target": 0,
+    "next_class": 2
+   }
+  },
+  {
+   "drive": {
+    "choice": 2,
+    "prev_target": 0,
+    "next_class": 1
+   },
+   "off": {
+    "choice": 2,
+    "prev_target": 0,
+    "next_class": 1
+   }
+  },
+  {
+   "drive": {
+    "choice": 2,
+    "prev_target": 2,
+    "next_class": 1
+   },
+   "off": {
+    "choice": 2,
+    "prev_target": 2,
+    "next_class": 1
+   }
+  },
+  {
+   "drive": {
+    "choice": 0,
+    "prev_target": 1,
+    "next_class": 0
+   },
+   "off": {
+    "choice": 1,
+    "prev_target": 1,
+    "next_class": 0
+   }
+  },
+  {
+   "drive": {
+    "choice": 1,
+    "prev_target": 2,
+    "next_class": 1
+   },
+   "off": {
+    "choice": 1,
+    "prev_target": 2,
+    "next_class": 1
+   }
+  },
+  {
+   "drive": {
+    "choice": 2,
+    "prev_target": 1,
+    "next_class": 2
+   },
+   "off": {
+    "choice": 2,
+    "prev_target": 1,
+    "next_class": 2
+   }
+  },
+  {
+   "drive": {
+    "choice": 2,
+    "prev_target": 0,
+    "next_class": 1
+   },
+   "off": {
+    "choice": 0,
+    "prev_target": 0,
+    "next_class": 1
+   }
+  },
+  {
+   "drive": {
+    "choice": 0,
+    "prev_target": 1,
+    "next_class": 1
+   },
+   "off": {
+    "choice": 0,
+    "prev_target": 1,
+    "next_class": 1
+   }
+  },
+  {
+   "drive": {
+    "choice": 0,
+    "prev_target": 1,
+    "next_class": 2
+   },
+   "off": {
+    "choice": 0,
+    "prev_target": 1,
+    "next_class": 2
+   }
+  },
+  {
+   "drive": {
+    "choice": 0,
+    "prev_target": 1,
+    "next_class": 2
+   },
+   "off": {
+    "choice": 0,
+    "prev_target": 1,
+    "next_class": 2
+   }
+  },
+  {
+   "drive": {
+    "choice": 2,
+    "prev_target": 1,
+    "next_class": 2
+   },
+   "off": {
+    "choice": 2,
+    "prev_target": 1,
+    "next_class": 2
+   }
+  },
+  {
+   "drive": {
+    "choice": 0,
+    "prev_target": 0,
+    "next_class": 0
+   },
+   "off": {
+    "choice": 0,
+    "prev_target": 0,
+    "next_class": 0
+   }
+  },
+  {
+   "drive": {
+    "choice": 0,
+    "prev_target": 0,
+    "next_class": 0
+   },
+   "off": {
+    "choice": 0,
+    "prev_target": 0,
+    "next_class": 0
+   }
+  },
+  {
+   "drive": {
+    "choice": 1,
+    "prev_target": 1,
+    "next_class": 1
+   },
+   "off": {
+    "choice": 1,
+    "prev_target": 1,
+    "next_class": 1
+   }
+  },
+  {
+   "drive": {
+    "choice": 1,
+    "prev_target": 0,
+    "next_class": 2
+   },
+   "off": {
+    "choice": 0,
+    "prev_target": 0,
+    "next_class": 2
+   }
+  },
+  {
+   "drive": {
+    "choice": 0,
+    "prev_target": 2,
+    "next_class": 0
+   },
+   "off": {
+    "choice": 0,
+    "prev_target": 2,
+    "next_class": 0
+   }
+  },
+  {
+   "drive": {
+    "choice": 1,
+    "prev_target": 0,
+    "next_class": 0
+   },
+   "off": {
+    "choice": 1,
+    "prev_target": 0,
+    "next_class": 0
+   }
+  },
+  {
+   "drive": {
+    "choice": 1,
+    "prev_target": 2,
+    "next_class": 2
+   },
+   "off": {
+    "choice": 1,
+    "prev_target": 2,
+    "next_class": 2
+   }
+  },
+  {
+   "drive": {
+    "choice": 0,
+    "prev_target": 2,
+    "next_class": 2
+   },
+   "off": {
+    "choice": 0,
+    "prev_target": 2,
+    "next_class": 2
+   }
+  },
+  {
+   "drive": {
+    "choice": 2,
+    "prev_target": 0,
+    "next_class": 0
+   },
+   "off": {
+    "choice": 2,
+    "prev_target": 0,
+    "next_class": 0
+   }
+  },
+  {
+   "drive": {
+    "choice": 1,
+    "prev_target": 0,
+    "next_class": 0
+   },
+   "off": {
+    "choice": 1,
+    "prev_target": 0,
+    "next_class": 0
+   }
+  },
+  {
+   "drive": {
+    "choice": 0,
+    "prev_target": 0,
+    "next_class": 0
+   },
+   "off": {
+    "choice": 0,
+    "prev_target": 0,
+    "next_class": 0
+   }
+  },
+  {
+   "drive": {
+    "choice": 0,
+    "prev_target": 2,
+    "next_class": 0
+   },
+   "off": {
+    "choice": 0,
+    "prev_target": 2,
+    "next_class": 0
+   }
+  },
+  {
+   "drive": {
+    "choice": 1,
+    "prev_target": 0,
+    "next_class": 0
+   },
+   "off": {
+    "choice": 1,
+    "prev_target": 0,
+    "next_class": 0
+   }
+  },
+  {
+   "drive": {
+    "choice": 2,
+    "prev_target": 0,
+    "next_class": 1
+   },
+   "off": {
+    "choice": 1,
+    "prev_target": 0,
+    "next_class": 1
+   }
+  },
+  {
+   "drive": {
+    "choice": 1,
+    "prev_target": 1,
+    "next_class": 0
+   },
+   "off": {
+    "choice": 1,
+    "prev_target": 1,
+    "next_class": 0
+   }
+  },
+  {
+   "drive": {
+    "choice": 1,
+    "prev_target": 0,
+    "next_class": 1
+   },
+   "off": {
+    "choice": 1,
+    "prev_target": 0,
+    "next_class": 1
+   }
+  },
+  {
+   "drive": {
+    "choice": 1,
+    "prev_target": 2,
+    "next_class": 2
+   },
+   "off": {
+    "choice": 1,
+    "prev_target": 2,
+    "next_class": 2
+   }
+  },
+  {
+   "drive": {
+    "choice": 1,
+    "prev_target": 2,
+    "next_class": 0
+   },
+   "off": {
+    "choice": 0,
+    "prev_target": 2,
+    "next_class": 0
+   }
+  },
+  {
+   "drive": {
+    "choice": 1,
+    "prev_target": 0,
+    "next_class": 0
+   },
+   "off": {
+    "choice": 1,
+    "prev_target": 0,
+    "next_class": 0
+   }
+  },
+  {
+   "drive": {
+    "choice": 0,
+    "prev_target": 0,
+    "next_class": 2
+   },
+   "off": {
+    "choice": 0,
+    "prev_target": 0,
+    "next_class": 2
+   }
+  },
+  {
+   "drive": {
+    "choice": 1,
+    "prev_target": 2,
+    "next_class": 0
+   },
+   "off": {
+    "choice": 0,
+    "prev_target": 2,
+    "next_class": 0
+   }
+  },
+  {
+   "drive": {
+    "choice": 0,
+    "prev_target": 0,
+    "next_class": 2
+   },
+   "off": {
+    "choice": 0,
+    "prev_target": 0,
+    "next_class": 2
+   }
+  },
+  {
+   "drive": {
+    "choice": 2,
+    "prev_target": 2,
+    "next_class": 0
+   },
+   "off": {
+    "choice": 2,
+    "prev_target": 2,
+    "next_class": 0
+   }
+  },
+  {
+   "drive": {
+    "choice": 1,
+    "prev_target": 2,
+    "next_class": 1
+   },
+   "off": {
+    "choice": 1,
+    "prev_target": 2,
+    "next_class": 1
+   }
+  },
+  {
+   "drive": {
+    "choice": 1,
+    "prev_target": 2,
+    "next_class": 2
+   },
+   "off": {
+    "choice": 1,
+    "prev_target": 2,
+    "next_class": 2
+   }
+  },
+  {
+   "drive": {
+    "choice": 1,
+    "prev_target": 2,
+    "next_class": 1
+   },
+   "off": {
+    "choice": 1,
+    "prev_target": 2,
+    "next_class": 1
+   }
+  },
+  {
+   "drive": {
+    "choice": 0,
+    "prev_target": 0,
+    "next_class": 2
+   },
+   "off": {
+    "choice": 1,
+    "prev_target": 0,
+    "next_class": 2
+   }
+  },
+  {
+   "drive": {
+    "choice": 0,
+    "prev_target": 2,
+    "next_class": 2
+   },
+   "off": {
+    "choice": 0,
+    "prev_target": 2,
+    "next_class": 2
+   }
+  },
+  {
+   "drive": {
+    "choice": 0,
+    "prev_target": 1,
+    "next_class": 0
+   },
+   "off": {
+    "choice": 0,
+    "prev_target": 1,
+    "next_class": 0
+   }
+  },
+  {
+   "drive": {
+    "choice": 1,
+    "prev_target": 0,
+    "next_class": 0
+   },
+   "off": {
+    "choice": 1,
+    "prev_target": 0,
+    "next_class": 0
+   }
+  },
+  {
+   "drive": {
+    "choice": 0,
+    "prev_target": 0,
+    "next_class": 2
+   },
+   "off": {
+    "choice": 0,
+    "prev_target": 0,
+    "next_class": 2
+   }
+  },
+  {
+   "drive": {
+    "choice": 0,
+    "prev_target": 2,
+    "next_class": 1
+   },
+   "off": {
+    "choice": 0,
+    "prev_target": 2,
+    "next_class": 1
+   }
+  },
+  {
+   "drive": {
+    "choice": 1,
+    "prev_target": 1,
+    "next_class": 0
+   },
+   "off": {
+    "choice": 1,
+    "prev_target": 1,
+    "next_class": 0
+   }
+  },
+  {
+   "drive": {
+    "choice": 0,
+    "prev_target": 0,
+    "next_class": 1
+   },
+   "off": {
+    "choice": 0,
+    "prev_target": 0,
+    "next_class": 1
+   }
+  },
+  {
+   "drive": {
+    "choice": 0,
+    "prev_target": 1,
+    "next_class": 2
+   },
+   "off": {
+    "choice": 0,
+    "prev_target": 1,
+    "next_class": 2
+   }
+  },
+  {
+   "drive": {
+    "choice": 0,
+    "prev_target": 2,
+    "next_class": 2
+   },
+   "off": {
+    "choice": 0,
+    "prev_target": 2,
+    "next_class": 2
+   }
+  },
+  {
+   "drive": {
+    "choice": 2,
+    "prev_target": 2,
+    "next_class": 2
+   },
+   "off": {
+    "choice": 2,
+    "prev_target": 2,
+    "next_class": 2
+   }
+  },
+  {
+   "drive": {
+    "choice": 1,
+    "prev_target": 2,
+    "next_class": 0
+   },
+   "off": {
+    "choice": 1,
+    "prev_target": 2,
+    "next_class": 0
+   }
+  },
+  {
+   "drive": {
+    "choice": 0,
+    "prev_target": 0,
+    "next_class": 1
+   },
+   "off": {
+    "choice": 0,
+    "prev_target": 0,
+    "next_class": 1
+   }
+  },
+  {
+   "drive": {
+    "choice": 0,
+    "prev_target": 1,
+    "next_class": 1
+   },
+   "off": {
+    "choice": 0,
+    "prev_target": 1,
+    "next_class": 1
+   }
+  },
+  {
+   "drive": {
+    "choice": 0,
+    "prev_target": 1,
+    "next_class": 1
+   },
+   "off": {
+    "choice": 0,
+    "prev_target": 1,
+    "next_class": 1
+   }
+  },
+  {
+   "drive": {
+    "choice": 1,
+    "prev_target": 1,
+    "next_class": 0
+   },
+   "off": {
+    "choice": 1,
+    "prev_target": 1,
+    "next_class": 0
+   }
+  },
+  {
+   "drive": {
+    "choice": 0,
+    "prev_target": 0,
+    "next_class": 0
+   },
+   "off": {
+    "choice": 0,
+    "prev_target": 0,
+    "next_class": 0
+   }
+  },
+  {
+   "drive": {
+    "choice": 1,
+    "prev_target": 0,
+    "next_class": 0
+   },
+   "off": {
+    "choice": 1,
+    "prev_target": 0,
+    "next_class": 0
+   }
+  },
+  {
+   "drive": {
+    "choice": 1,
+    "prev_target": 0,
+    "next_class": 2
+   },
+   "off": {
+    "choice": 1,
+    "prev_target": 0,
+    "next_class": 2
+   }
+  },
+  {
+   "drive": {
+    "choice": 0,
+    "prev_target": 1,
+    "next_class": 2
+   },
+   "off": {
+    "choice": 0,
+    "prev_target": 1,
+    "next_class": 2
+   }
+  },
+  {
+   "drive": {
+    "choice": 0,
+    "prev_target": 2,
+    "next_class": 2
+   },
+   "off": {
+    "choice": 0,
+    "prev_target": 2,
+    "next_class": 2
+   }
+  },
+  {
+   "drive": {
+    "choice": 0,
+    "prev_target": 2,
+    "next_class": 1
+   },
+   "off": {
+    "choice": 2,
+    "prev_target": 2,
+    "next_class": 1
+   }
+  },
+  {
+   "drive": {
+    "choice": 0,
+    "prev_target": 1,
+    "next_class": 1
+   },
+   "off": {
+    "choice": 0,
+    "prev_target": 1,
+    "next_class": 1
+   }
+  },
+  {
+   "drive": {
+    "choice": 0,
+    "prev_target": 1,
+    "next_class": 1
+   },
+   "off": {
+    "choice": 0,
+    "prev_target": 1,
+    "next_class": 1
+   }
+  },
+  {
+   "drive": {
+    "choice": 0,
+    "prev_target": 1,
+    "next_class": 0
+   },
+   "off": {
+    "choice": 0,
+    "prev_target": 1,
+    "next_class": 0
+   }
+  },
+  {
+   "drive": {
+    "choice": 0,
+    "prev_target": 0,
+    "next_class": 2
+   },
+   "off": {
+    "choice": 0,
+    "prev_target": 0,
+    "next_class": 2
+   }
+  },
+  {
+   "drive": {
+    "choice": 0,
+    "prev_target": 2,
+    "next_class": 1
+   },
+   "off": {
+    "choice": 2,
+    "prev_target": 2,
+    "next_class": 1
+   }
+  },
+  {
+   "drive": {
+    "choice": 0,
+    "prev_target": 1,
+    "next_class": 2
+   },
+   "off": {
+    "choice": 0,
+    "prev_target": 1,
+    "next_class": 2
+   }
+  },
+  {
+   "drive": {
+    "choice": 0,
+    "prev_target": 2,
+    "next_class": 1
+   },
+   "off": {
+    "choice": 0,
+    "prev_target": 2,
+    "next_class": 1
+   }
+  },
+  {
+   "drive": {
+    "choice": 0,
+    "prev_target": 1,
+    "next_class": 0
+   },
+   "off": {
+    "choice": 1,
+    "prev_target": 1,
+    "next_class": 0
+   }
+  },
+  {
+   "drive": {
+    "choice": 2,
+    "prev_target": 0,
+    "next_class": 0
+   },
+   "off": {
+    "choice": 1,
+    "prev_target": 0,
+    "next_class": 0
+   }
+  },
+  {
+   "drive": {
+    "choice": 2,
+    "prev_target": 0,
+    "next_class": 0
+   },
+   "off": {
+    "choice": 2,
+    "prev_target": 0,
+    "next_class": 0
+   }
+  },
+  {
+   "drive": {
+    "choice": 2,
+    "prev_target": 0,
+    "next_class": 2
+   },
+   "off": {
+    "choice": 2,
+    "prev_target": 0,
+    "next_class": 2
+   }
+  },
+  {
+   "drive": {
+    "choice": 2,
+    "prev_target": 2,
+    "next_class": 2
+   },
+   "off": {
+    "choice": 0,
+    "prev_target": 2,
+    "next_class": 2
+   }
+  },
+  {
+   "drive": {
+    "choice": 0,
+    "prev_target": 2,
+    "next_class": 2
+   },
+   "off": {
+    "choice": 0,
+    "prev_target": 2,
+    "next_class": 2
+   }
+  }
+ ]
+}
