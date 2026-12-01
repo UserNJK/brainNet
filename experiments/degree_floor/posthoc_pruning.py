@@ -24,7 +24,8 @@ SEEDS = list(range(8))
 KW = dict(N=150, n_trials=600, taskdef=pb.task_def('rowcount'), neuromod_lr=0.005,
           n_test_blocks=10, probes_per_noise=20, group_size=20, exemplar_reps=10,
           grow=True, degree_mode='floor', max_out_degree=50)
-ARMS = {'GROWN-FLOOR-CAP': {}, 'FLOOR-CAP-NOPROTECT': {'floor_protects_pruning': False}}
+ARMS = {'GROWN-FLOOR-CAP': {'floor_protects_pruning': True},
+        'FLOOR-CAP-NOPROTECT': {'floor_protects_pruning': False}}
 
 
 def main():

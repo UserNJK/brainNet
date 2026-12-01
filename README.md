@@ -80,8 +80,8 @@ Follows the Bi & Poo (1998) rule, implemented as an online all-to-all pair rule 
 Each neuron periodically computes pairwise spike-train cross-correlations across the population and autonomously forms synapses toward neurons with correlated activity, modeling activity-dependent axon guidance. Synaptic pruning removes weights that decay below threshold, mirroring adolescent cortical pruning.
 
 *Out-degree rule* (`degree_mode`). The default, `"floor"`, keeps every neuron at **at least** `min_out_degree` (50) outgoing synapses and sets no biological upper limit:
-- pruning never takes a neuron below the floor; the synapses that hold it there keep learning through STDP;
-- growth tops up under-floor neurons first, onto their most correlated targets;
+- every growth sweep tops under-floor neurons back up to the floor first, onto their most correlated targets;
+- pruning still removes weak synapses, so a neuron can dip below the floor until the next sweep refills it. `floor_protects_pruning=True` stops pruning at the floor instead; in `experiments/degree_floor` that kept weak top-ups alive and lowered learning, so it is off by default;
 - `max_out_degree` adds a biological cap if you want one (default `None`);
 - `max_synapses_per_neuron_safety` (default 1000) is a **resource limit, not biology**: it only protects GPU memory and logs a warning whenever it cuts growth off;
 - in a network with fewer than `min_out_degree` possible targets the floor is clamped to N−1, with one warning.

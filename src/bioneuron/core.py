@@ -94,10 +94,12 @@ class NeuronParams:
     max_synapses_in      : int   = 100    # Max incoming synapses per neuron (dendritic tree)
 
     # ── Out-degree rule ──
-    # "floor"      : every neuron keeps at least `min_out_degree` outgoing
-    #                synapses (pruning stops at the floor; growth tops up
-    #                under-floor neurons first). No biological upper limit
-    #                unless `max_out_degree` is set. Default for new work.
+    # "floor"      : every growth sweep tops each neuron up to at least
+    #                `min_out_degree` outgoing synapses, onto its most
+    #                correlated targets. Pruning still removes weak synapses
+    #                (a neuron can dip below the floor until the next sweep
+    #                refills it). No biological upper limit unless
+    #                `max_out_degree` is set. Default for new work.
     # "legacy_cap" : the published-paper rule. Growth stops adding to a neuron
     #                once it has `max_synapses_out` outgoing synapses (checked
     #                once per sweep, against the counts before the sweep), and
@@ -107,11 +109,14 @@ class NeuronParams:
     min_out_degree       : int   = 50     # floor mode: minimum outgoing synapses
     max_out_degree       : Optional[int] = None  # floor mode: biological cap (None = none)
     max_synapses_out     : int   = 50     # legacy_cap mode only: the outgoing cap
-    # Floor-mode ablation switches (both on = the floor rule as described above).
-    # floor_topups=False: no top-ups; neurons below the floor grow only by the
-    # correlation threshold. floor_protects_pruning=False: pruning ignores the floor.
+    # Floor-mode switches. floor_topups=False: no top-ups; neurons below the
+    # floor grow only by the correlation threshold (an ablation).
+    # floor_protects_pruning=True: pruning never takes a neuron below the floor.
+    # Off by default: top-ups are born at the prune threshold and many stay
+    # weak, protection then keeps them alive (up to 78% of a network's
+    # synapses), and grown networks learned worse (experiments/degree_floor).
     floor_topups         : bool  = True
-    floor_protects_pruning: bool = True
+    floor_protects_pruning: bool = False
     # RESOURCE limit, not biology: a hard per-neuron out-degree ceiling in floor
     # mode that only exists to protect GPU memory. A warning is logged whenever
     # growth is cut off by it. None disables it.
@@ -1151,7 +1156,7 @@ class GrowthCone:
         added += self._add(cand, corr, synapses)
         self.synapses_formed += added
 
-        # ── 3. Pruning, never below the floor ──
+        # ── 3. Pruning (never below the floor only if floor_protects_pruning) ──
         prune_every = max(1, p.prune_interval // p.seek_interval)
         if self.step_count % prune_every == 0:
             self.synapses_pruned += synapses.prune(

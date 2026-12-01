@@ -1129,8 +1129,8 @@ def build_meta(a, td, plan, conds, sessions):
         meta['max_out_degree'] = a.max_out_degree
     if getattr(a, 'no_floor_topups', False):
         meta['floor_topups'] = False
-    if getattr(a, 'no_floor_prune_protect', False):
-        meta['floor_protects_pruning'] = False
+    if getattr(a, 'floor_prune_protect', None) is not None:
+        meta['floor_protects_pruning'] = a.floor_prune_protect
     if a.task == 'posinv' or a.task in pb.RECOG_TASKS:
         # The logistic fit is degenerate by symmetry on this task (see
         # pattern_battery.logreg_ceiling), so report the exact linear bound and
@@ -1236,8 +1236,13 @@ def main():
                          '(default: no cap)')
     ap.add_argument('--no-floor-topups', action='store_true',
                     help='with --degree-mode floor: ablate the floor top-ups')
-    ap.add_argument('--no-floor-prune-protect', action='store_true',
-                    help='with --degree-mode floor: pruning ignores the floor')
+    ap.add_argument('--floor-prune-protect', dest='floor_prune_protect',
+                    action='store_const', const=True, default=None,
+                    help='with --degree-mode floor: pruning never goes below the floor '
+                         '(off by default since experiments/degree_floor)')
+    ap.add_argument('--no-floor-prune-protect', dest='floor_prune_protect',
+                    action='store_const', const=False,
+                    help='with --degree-mode floor: pruning ignores the floor (the default)')
     ap.add_argument('--extra-random', type=int, default=0,
                     help='degree-matched control: add N random synapses at build time')
     ap.add_argument('--out', default='', help='JSON path (default docs/pattern_study.json, '
@@ -1308,12 +1313,14 @@ def main():
         if a.degree_mode != 'floor':
             ap.error('--max-out-degree needs --degree-mode floor')
         kw['max_out_degree'] = a.max_out_degree
-    for flag, key in (('no_floor_topups', 'floor_topups'),
-                      ('no_floor_prune_protect', 'floor_protects_pruning')):
-        if getattr(a, flag):
-            if a.degree_mode != 'floor':
-                ap.error(f"--{flag.replace('_', '-')} needs --degree-mode floor")
-            kw[key] = False
+    if a.no_floor_topups:
+        if a.degree_mode != 'floor':
+            ap.error('--no-floor-topups needs --degree-mode floor')
+        kw['floor_topups'] = False
+    if a.floor_prune_protect is not None:
+        if a.degree_mode != 'floor':
+            ap.error('--[no-]floor-prune-protect needs --degree-mode floor')
+        kw['floor_protects_pruning'] = a.floor_prune_protect
     if a.block_mode != 'legacy':
         kw.update(block_mode=a.block_mode, block_reps=a.block_reps)
     if a.block_every is not None:

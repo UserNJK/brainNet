@@ -94,7 +94,7 @@ def test_pruning_in_a_running_floor_net_keeps_every_neuron_at_the_floor(device):
     # (all weights < prune_threshold) and must stop exactly at the floor.
     p = NeuronParams(noise_std=1.5, noise_sqrt_dt=True, seek_interval=20,
                      prune_interval=20, prune_threshold=5.0, min_out_degree=30,
-                     seek_corr_threshold=0.05)
+                     seek_corr_threshold=0.05, floor_protects_pruning=True)
     b = BrainNet(N=150, params=p, device=device, seed=0)
     b.modulator.acetylcholine = 3.0
     _drive(b, 21, group=90)                             # sweeps at steps 0 and 20
@@ -106,8 +106,15 @@ def test_pruning_in_a_running_floor_net_keeps_every_neuron_at_the_floor(device):
     assert b.growth.synapses_pruned > 0
 
 
+def test_floor_pruning_is_unprotected_by_default():
+    """experiments/degree_floor: protecting pruning at the floor kept weak
+    top-ups alive and lowered learning, so the default does not protect."""
+    p = NeuronParams()
+    assert p.degree_mode == 'floor' and p.floor_topups and not p.floor_protects_pruning
+
+
 def test_unprotected_pruning_ignores_the_floor(device):
-    """floor_protects_pruning=False (ablation): pruning strips neurons below
+    """floor_protects_pruning=False (the default): pruning strips neurons below
     the floor. Every weight is under the prune threshold and nothing can grow
     back (no top-ups, unreachable correlation threshold), so the net empties."""
     p = NeuronParams(noise_std=1.5, noise_sqrt_dt=True, seek_interval=20,
@@ -145,7 +152,8 @@ def test_topups_off_leaves_under_floor_neurons_alone(device):
     out of reach nothing grows, and the protected prune removes nothing from
     neurons that are already below the floor."""
     p = NeuronParams(noise_std=1.5, noise_sqrt_dt=True, seek_interval=20,
-                     prune_interval=20, seek_corr_threshold=2.0, floor_topups=False)
+                     prune_interval=20, seek_corr_threshold=2.0, floor_topups=False,
+                     floor_protects_pruning=True)
     b = BrainNet(N=150, params=p, device=device, seed=1)
     out0 = b.synapses.num_synapses_out()
     assert int(out0.max()) < 50

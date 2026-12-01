@@ -6,6 +6,7 @@ designed in `PLAN.md` before it ran:
 1. **Main study:** three arms, 21:21-21:46.
 2. **Addendum 1:** the floor with the cap restored, 21:58-22:00.
 3. **Addendum 2:** the two parts of the floor rule removed one at a time, 22:11-22:18.
+4. **Addendum 3:** the new library default (protection off), 22:30-22:36.
 
 The commands are in `run_all.sh`, the analysis in `analyze.py`, and every number
 below is in `stats.json`.
@@ -16,6 +17,10 @@ below is in `stats.json`.
 The floor fills every neuron to 50 outgoing synapses with weak, correlation-ranked
 top-ups, and protected pruning then never removes them. Remove either part and
 accuracy is back at legacy's level. Neither density nor grow-then-crash is the cause.
+
+Protected pruning is now off by default. Uncapped, that default still trails
+legacy slightly, by -0.038 [-0.108, +0.031], because uncapped growth still
+grow-then-crashes in 6 of 32 networks. See addendum 3.
 
 The setup is the paper's growth setup: rowcount task, N = 150, lr 0.005,
 600 trials, 32 paired seeds per arm.
@@ -38,6 +43,32 @@ So floor mode's growth code without the floor rule behaves like the legacy rule.
 
 The legacy-cap arm does not differ from fixed structure: -0.042 [-0.097, +0.012],
 p_Holm = 0.17. That is the same sign the paper reports.
+
+## Addendum 3: the new default (protected pruning off)
+
+After addendum 2, `floor_protects_pruning` became `False` by default. The new
+default is the uncapped floor without protection, which no earlier arm had run;
+FLOOR-CAP-NOPROTECT had the cap at 50. This arm is that default:
+
+- **FLOOR-NOPROTECT: 0.597.**
+- **Against legacy:** -0.038 [-0.108, +0.031], p_Holm = 0.33.
+- **Against the old floor default:** +0.108 [+0.003, +0.214], p_Holm = 0.12.
+
+**Dropping protection helps, but it does not make the uncapped floor as good as
+legacy.** Without a cap, growth still runs away: the median peak is 14818 synapses,
+and 6 of 32 networks grow-then-crash. Those 6 score 0.483 (-0.117 against legacy);
+the 26 intact networks are within -0.019 of legacy. The crashes are an effect of
+uncapped density, which protection does not cause and dropping it does not stop.
+The only floor configuration that matched or beat legacy without collapses is the
+capped one without protection: FLOOR-CAP-NOPROTECT, 0.647, 0/32 collapses.
+
+Checks:
+
+- **V7 (the floor holds at every sample) passed:** the minimum is exactly 7500.
+- **Reproduction passed.** The protected GROWN-FLOOR-CAP arm, rerun with the now
+  explicit `--floor-prune-protect`, gives all 32 records identical to the committed
+  ones. The only difference is that `run_config` now names `floor_protects_pruning`;
+  `wall_s` and the code hashes also differ, as they always do.
 
 ## How the two parts combine (post hoc, `posthoc_pruning.py`)
 
@@ -100,6 +131,7 @@ inactive.
 | FLOOR-CAP-NOTOPUP | 0.634 ± 0.109 | 10.7 | 2627 / 7633 / 7622 | 4.8 Hz | 0.168 | 0/32 |
 | FLOOR-CAP-NOPROTECT | 0.647 ± 0.133 | 10.8 | 2627 / 7663 / 7623 | 5.7 Hz | 0.176 | 0/32 |
 | FLOOR-CAP-NEITHER | 0.636 ± 0.119 | 10.9 | 2627 / 7633 / 7408 | 5.5 Hz | 0.184 | 1/32 |
+| FLOOR-NOPROTECT (new default) | 0.597 ± 0.176 | 9.4 | 2627 / 14172 / 12297 | 6.2 Hz | 0.102 | 6/32 |
 
 - Chance is 0.333.
 - A collapse means the network ends below 60% of its own peak synapse count.
@@ -133,6 +165,13 @@ Addendum 2, the ablations (set after addendum 1):
 | FLOOR-CAP-NOPROTECT - GROWN-FLOOR-CAP | +0.153 | [+0.089, +0.217] | 0.0001 | 0.0003 | +0.81 | 24 / 3 / 5 |
 | FLOOR-CAP-NEITHER - GROWN-LEGACY | +0.002 | [-0.045, +0.045] | 1.00 | 1.00 | +0.01 | 13 / 7 / 12 |
 
+Addendum 3, the new default (set after addendum 2):
+
+| contrast | mean diff | 95% CI | p | p_Holm | d_z | + / = / - |
+|---|---|---|---|---|---|---|
+| FLOOR-NOPROTECT - GROWN-LEGACY | -0.038 | [-0.108, +0.031] | 0.33 | 0.33 | -0.19 | 11 / 6 / 15 |
+| FLOOR-NOPROTECT - GROWN-FLOOR | +0.108 | [+0.003, +0.214] | 0.060 | 0.12 | +0.35 | 18 / 1 / 13 |
+
 ## What the uncapped floor does to structure (descriptive, not pre-specified)
 
 - **Density.** Without a cap, growth does not stop near 50 outgoing synapses per
@@ -157,8 +196,8 @@ Addendum 2, the ablations (set after addendum 1):
   to the published CPU values, but this study does not reproduce the paper's
   numbers.
 - **One setup only:** one task, one N, one learning rate, one trial count.
-- **Two addenda after seeing data.** Each addendum was designed after the previous
-  result and has its own Holm family; there is no correction across the three
+- **Three addenda after seeing data.** Each addendum was designed after the previous
+  result and has its own Holm family; there is no correction across the four
   families. The ablation effects are large, about +0.14 to +0.15 with p_Holm
   <= 0.002, so that correction would not change the reading.
 - **Untested mechanism.** The cap-slot explanation in "How the two parts combine"
@@ -171,24 +210,23 @@ Addendum 2, the ablations (set after addendum 1):
 
 ## What this means for the library
 
-`degree_mode="floor"` is the default on this branch, and as specified it lowers
-learning in this setup. Turning off either part of the rule recovers legacy-level
-accuracy, so any of the following would remove the harm. None of them has been
-chosen or made:
-
-- the floor without protected pruning (`floor_protects_pruning=False`), so the
-  floor is restored by top-ups but nothing below the prune threshold is kept;
-- the floor without top-ups (`floor_topups=False`), so pruning protection alone;
-- keeping `legacy_cap` as the default.
+`floor_protects_pruning` is now `False` by default; that was the user's choice
+after addendum 2. The floor is restored by top-ups at every sweep, and pruning
+removes what stays weak. With the cap at 50 this configuration is the best of all
+arms (0.647). The library default has no cap, though, and uncapped it still
+grow-then-crashes in about 1 in 5 networks (0.597 overall). Whether to cap the
+default (`max_out_degree`) is still open: the original specification asked for no
+biological upper limit.
 
 ## Files
 
 - `PLAN.md`: the design and both addenda, each written before its run.
 - `run_all.sh`: all seven arms (`ARMS=...` selects some).
-- `log_run.txt`, `log_run_cap.txt`, `log_run_ablation.txt`: the run logs.
+- `log_run.txt`, `log_run_cap.txt`, `log_run_ablation.txt`, `log_run_default.txt`:
+  the run logs.
 - `analyze.py` and `analysis_output.txt`: the analysis and what it prints. It
-  writes `stats.json`, `fig_endpoint.png`, `fig_curves.png` (main arms) and
-  `fig_ablation.png` (ablation arms).
+  writes `stats.json`, `fig_endpoint.png`, `fig_curves.png` (main arms),
+  `fig_ablation.png` (ablation arms) and `fig_default.png` (the new default).
 - `posthoc_pruning.py` and `posthoc_pruning.json`: the post-hoc pruning counters.
 - `runs/<arm>/`: per-session records (`sessions/`), logs, `aggregate.json` and the
   runner's figures.

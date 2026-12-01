@@ -19,7 +19,9 @@ ARMS = [('FIXED', 'fixed'), ('GROWN-LEGACY', 'grown-legacy'), ('GROWN-FLOOR', 'g
         ('GROWN-FLOOR-CAP', 'grown-floor-cap'),
         ('FLOOR-CAP-NOTOPUP', 'floor-cap-notopup'),
         ('FLOOR-CAP-NOPROTECT', 'floor-cap-noprotect'),
-        ('FLOOR-CAP-NEITHER', 'floor-cap-neither')]
+        ('FLOOR-CAP-NEITHER', 'floor-cap-neither'),
+        ('FLOOR-NOPROTECT', 'floor-noprotect')]
+DEFAULT = ['GROWN-LEGACY', 'GROWN-FLOOR', 'FLOOR-NOPROTECT']
 MAIN = ['FIXED', 'GROWN-LEGACY', 'GROWN-FLOOR', 'GROWN-FLOOR-CAP']
 ABLATION = ['GROWN-LEGACY', 'GROWN-FLOOR-CAP', 'FLOOR-CAP-NOTOPUP',
             'FLOOR-CAP-NOPROTECT', 'FLOOR-CAP-NEITHER']
@@ -29,6 +31,8 @@ FAMILY2 = [('GROWN-FLOOR-CAP', 'GROWN-LEGACY'), ('GROWN-FLOOR-CAP', 'GROWN-FLOOR
 # PLAN.md addendum 2: which part of the floor rule hurts
 FAMILY3 = [('FLOOR-CAP-NOTOPUP', 'GROWN-FLOOR-CAP'), ('FLOOR-CAP-NOPROTECT', 'GROWN-FLOOR-CAP'),
            ('FLOOR-CAP-NEITHER', 'GROWN-LEGACY')]
+# PLAN.md addendum 3: the new default (uncapped floor, unprotected pruning)
+FAMILY4 = [('FLOOR-NOPROTECT', 'GROWN-LEGACY'), ('FLOOR-NOPROTECT', 'GROWN-FLOOR')]
 NU = '0.00'
 N_NEURONS, FLOOR = 150, 50
 # Okabe-Ito, the palette this repo already validated for 3 categorical slots
@@ -37,7 +41,8 @@ COLOR = {'FIXED': '#009E73', 'GROWN-LEGACY': '#0072B2', 'GROWN-FLOOR': '#E69F00'
          'GROWN-FLOOR-CAP': '#CC79A7',     # 4th slot: the repo's HOMEO purple
          # Okabe-Ito sky blue, vermillion, black for the ablation arms
          'FLOOR-CAP-NOTOPUP': '#56B4E9', 'FLOOR-CAP-NOPROTECT': '#D55E00',
-         'FLOOR-CAP-NEITHER': '#000000'}
+         'FLOOR-CAP-NEITHER': '#000000',
+         'FLOOR-NOPROTECT': '#7f7f7f'}     # the new default; tick-labelled
 INK, MUTED, GRID = '#1a1a2e', '#555555', '#d8d8d8'
 
 
@@ -153,6 +158,10 @@ def main():
         v['V6_protection_off'] = dict(min_recorded=float(min(lows)),
                                       n_below_7450=int(sum(x < 7450 for x in lows)),
                                       passed=bool(min(lows) < 7450))
+    if 'FLOOR-NOPROTECT' in st:
+        vals = [x for t in st['FLOOR-NOPROTECT']['traces'] for x in t]
+        v['V7_default_floor_holds'] = dict(min_recorded=float(min(vals)),
+                                           passed=bool(min(vals) >= 7400))
     print('\nvalidity', json.dumps(v, indent=1))
 
     def family(pairs, title):
@@ -178,6 +187,7 @@ def main():
     out['family'] = family(FAMILY, 'PRE-SPECIFIED FAMILY')
     out['family2'] = family(FAMILY2, 'ADDENDUM FAMILY (capped floor)')
     out['family3'] = family(FAMILY3, 'ADDENDUM 2 FAMILY (floor-rule ablations)')
+    out['family4'] = family(FAMILY4, 'ADDENDUM 3 FAMILY (new default)')
     out['endpoint'] = 'final_test[0.00]: held-out exemplars, clean, plasticity and structure frozen'
     json.dump(out, open(os.path.join(HERE, 'stats.json'), 'w'), indent=1)
 
@@ -233,7 +243,8 @@ def main():
 
     curves(MAIN, 'fig_curves.png')
     curves(ABLATION, 'fig_ablation.png')
-    print('\nwrote stats.json, fig_endpoint.png, fig_curves.png, fig_ablation.png')
+    curves(DEFAULT, 'fig_default.png')
+    print('\nwrote stats.json, fig_endpoint.png, fig_curves.png, fig_ablation.png, fig_default.png')
 
 
 if __name__ == '__main__':

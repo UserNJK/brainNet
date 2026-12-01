@@ -8,8 +8,10 @@ All notable changes to `bioneuron` are listed here. Versions follow
 ### Added
 
 - `degree_mode="floor"` (new default): `min_out_degree` (50) is a floor on each
-  neuron's outgoing synapses. Pruning never goes below it and growth tops up
-  under-floor neurons first. There is no biological cap unless
+  neuron's outgoing synapses. Every growth sweep tops under-floor neurons back
+  up to it first; pruning still removes weak synapses, so a neuron can dip
+  below the floor until the next sweep (`floor_protects_pruning=True` stops
+  pruning at the floor). There is no biological cap unless
   `max_out_degree` is set. `max_synapses_per_neuron_safety` (1000) is a
   GPU-memory guard and logs a warning when it binds.
 - `pattern_gpu`, the batched GPU engine: many `pattern_battery` sessions run
@@ -25,16 +27,19 @@ All notable changes to `bioneuron` are listed here. Versions follow
   default.
 - `run_session(max_out_degree=...)` and `run_pattern_study.py --max-out-degree`
   set the floor rule's optional out-degree cap.
-- `NeuronParams.floor_topups` and `floor_protects_pruning` (both default on)
-  switch off the floor rule's two parts, for ablations. `run_session` and
-  `run_pattern_study.py` (`--no-floor-topups`, `--no-floor-prune-protect`) pass
-  them through.
+- `NeuronParams.floor_topups` (default on) and `floor_protects_pruning`
+  (default off) switch the floor rule's two parts. `run_session` and
+  `run_pattern_study.py` (`--no-floor-topups`, `--[no-]floor-prune-protect`)
+  pass them through.
 - `experiments/degree_floor/`: a grown-network study of the two rules on the
   paper's growth setup. The floor rule lowers held-out accuracy against
   `legacy_cap` (-0.145, p_Holm 0.001), and restoring the cap at 50 does not
   recover it. The harm needs both parts of the rule: top-ups add weak synapses
   and protected pruning keeps them. Removing either part brings accuracy back to
-  the `legacy_cap` level.
+  the `legacy_cap` level, so protected pruning is off by default. Uncapped, the
+  new default scores -0.038 [-0.108, +0.031] against `legacy_cap`, and 6 of 32
+  networks still grow-then-crash; with `max_out_degree=50` it scores 0.647
+  with no collapses.
 - `degree_mode="legacy_cap"` keeps the published rule (`max_synapses_out` caps
   growth, pruning has no floor). Every paper code path pins it, and parameters
   pickled before this release load as `legacy_cap`.

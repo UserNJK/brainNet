@@ -1,4 +1,4 @@
-arms ['FIXED', 'GROWN-LEGACY', 'GROWN-FLOOR', 'GROWN-FLOOR-CAP', 'FLOOR-CAP-NOTOPUP', 'FLOOR-CAP-NOPROTECT', 'FLOOR-CAP-NEITHER']
+arms ['FIXED', 'GROWN-LEGACY', 'GROWN-FLOOR', 'GROWN-FLOOR-CAP', 'FLOOR-CAP-NOTOPUP', 'FLOOR-CAP-NOPROTECT', 'FLOOR-CAP-NEITHER', 'FLOOR-NOPROTECT']
 paired seeds n=32
 
 FIXED         acc 0.677+-0.111 (early 0.350)  ex/18 12.7  syn init 2627 peak 2627 end 2627 [2535-2709]  grown 0  rate 4.0 Hz  w 0.379  collapse 0/32
@@ -8,6 +8,7 @@ GROWN-FLOOR-CAP acc 0.494+-0.195 (early 0.345)  ex/18 8.0  syn init 2627 peak 76
 FLOOR-CAP-NOTOPUP acc 0.634+-0.109 (early 0.355)  ex/18 10.7  syn init 2627 peak 7633 end 7622 [7407-7672]  grown 5034  rate 5.2 Hz  w 0.168  collapse 0/32
 FLOOR-CAP-NOPROTECT acc 0.647+-0.133 (early 0.345)  ex/18 10.8  syn init 2627 peak 7663 end 7623 [7544-7669]  grown 5152  rate 5.7 Hz  w 0.176  collapse 0/32
 FLOOR-CAP-NEITHER acc 0.636+-0.119 (early 0.355)  ex/18 10.9  syn init 2627 peak 7633 end 7408 [3317-7662]  grown 5018  rate 6.0 Hz  w 0.184  collapse 1/32
+FLOOR-NOPROTECT acc 0.597+-0.176 (early 0.344)  ex/18 9.4  syn init 2627 peak 14172 end 12297 [7502-14946]  grown 10517  rate 18.1 Hz  w 0.102  collapse 6/32
 
 validity {
  "V1_legacy_plateau": {
@@ -41,6 +42,10 @@ validity {
   "min_recorded": 7544.0,
   "n_below_7450": 0,
   "passed": false
+ },
+ "V7_default_floor_holds": {
+  "min_recorded": 7500.0,
+  "passed": true
  }
 }
 
@@ -58,4 +63,8 @@ ADDENDUM 2 FAMILY (floor-rule ablations) (held-out accuracy, paired sign-flip, H
   FLOOR-CAP-NOPROTECT - GROWN-FLOOR-CAP +0.153 [+0.089,+0.217] p=0.0001 p_holm=0.0003 dz=+0.81 (+24 =3 -5)
   FLOOR-CAP-NEITHER - GROWN-LEGACY +0.002 [-0.045,+0.045] p=1.0000 p_holm=1.0000 dz=+0.01 (+13 =7 -12)
 
-wrote stats.json, fig_endpoint.png, fig_curves.png, fig_ablation.png
+ADDENDUM 3 FAMILY (new default) (held-out accuracy, paired sign-flip, Holm):
+  FLOOR-NOPROTECT - GROWN-LEGACY   -0.038 [-0.108,+0.031] p=0.3286 p_holm=0.3286 dz=-0.19 (+11 =6 -15)
+  FLOOR-NOPROTECT - GROWN-FLOOR    +0.108 [+0.003,+0.214] p=0.0599 p_holm=0.1197 dz=+0.35 (+18 =1 -13)
+
+wrote stats.json, fig_endpoint.png, fig_curves.png, fig_ablation.png, fig_default.png

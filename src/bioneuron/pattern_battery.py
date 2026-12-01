@@ -755,7 +755,7 @@ def build_pattern_net(N: int = 200, n_pixels: int = 36, n_classes: int = 4,
                       degree_mode: str = 'legacy_cap',
                       max_out_degree: Optional[int] = None,
                       floor_topups: bool = True,
-                      floor_protects_pruning: bool = True) -> Tuple[BrainNet, Layout]:
+                      floor_protects_pruning: bool = False) -> Tuple[BrainNet, Layout]:
     """
     Build the network with explicit, deliberate connectivity rather than the
     default uniform random wiring — the library's default 5% all-to-all seed
@@ -779,8 +779,9 @@ def build_pattern_net(N: int = 200, n_pixels: int = 36, n_classes: int = 4,
     published runs (GROWN, RANDOM-PLATEAU), so those stay exact. Pass
     degree_mode='floor' for new growth experiments. `max_out_degree` is the
     floor rule's optional out-degree cap (core.NeuronParams.max_out_degree);
-    None, the default, leaves growth uncapped. `floor_topups` and
-    `floor_protects_pruning` switch off the floor rule's two parts (ablations).
+    None, the default, leaves growth uncapped. `floor_topups=False` removes
+    the floor top-ups and `floor_protects_pruning=True` stops pruning at the
+    floor (both off the library default; see core.NeuronParams).
     """
     device = device or torch.device('cuda' if torch.cuda.is_available() else 'cpu')
     p = NeuronParams(
@@ -1766,7 +1767,7 @@ def run_session(condition: str, n_trials: int = 1500, N: int = 200,
                 degree_mode: str = 'legacy_cap',
                 max_out_degree: Optional[int] = None,
                 floor_topups: bool = True,
-                floor_protects_pruning: bool = True,
+                floor_protects_pruning: bool = False,
                 extra_random: int = 0,
                 homeostasis: bool = True,
                 block_mode: str = 'legacy',
@@ -1791,7 +1792,8 @@ def run_session(condition: str, n_trials: int = 1500, N: int = 200,
       degree_mode  out-degree rule for grow=True: 'legacy_cap' (the published
                    rule, default) or 'floor' (core.NeuronParams.degree_mode).
       max_out_degree  floor mode's optional out-degree cap (None = uncapped).
-      floor_topups, floor_protects_pruning  floor-rule ablations (default on).
+      floor_topups, floor_protects_pruning  floor-rule switches, as in
+                   core.NeuronParams (defaults True, False).
       block_mode   'legacy' — `probes_per_noise` random probes per noise level
                    plus as many novel probes, run on the live network.
                    'balanced' — `balanced_block`: every held-out exemplar

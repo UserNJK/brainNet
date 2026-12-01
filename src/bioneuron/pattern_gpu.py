@@ -42,7 +42,7 @@ to exactly 0: core keeps the tag for every [N, N] pair, so a synapse that grows
 back before its tag is gone resumes with it. A pair off the list has W = 0 and
 elig = 0 exactly, as in core. Each network keeps core's [N, 500] spike-history
 ring. The sweep (core.GrowthCone.sweep: correlations, legacy capped growth or
-the floor rule's top-ups, growth and protected pruning) runs batched between
+the floor rule's top-ups, growth and pruning) runs batched between
 steps, eagerly, on dense [B, N, N] views, with core's own ranking helpers on
 the stacked [B*N, N] rows. In exact mode the correlation is the reference's
 per-network matmul, so the CPU records stay bit-identical; on the GPU the
@@ -949,7 +949,7 @@ class _Engine:
                                 safety, self.n_sweeps, h)
             cand = self._limit_in(cand, corr, room_in)
             add(cand)
-            # 3. pruning, never below the floor
+            # 3. pruning (never below the floor only if floor_protects_pruning)
             if self.n_sweeps % self.prune_every == 0:
                 prune(floor if p.floor_protects_pruning else 0)
         else:

@@ -130,3 +130,27 @@ Validity, decided now:
 - V6, protection is really off: at least one FLOOR-CAP-NOPROTECT network records
   fewer than 7450 synapses after trial 50. If none does, protection never bound
   and contrast 7 is uninformative.
+
+## Addendum 3, 2026-12-01: the new default (written before its run)
+
+After addendum 2, `floor_protects_pruning` became `False` by default. The new
+default is the uncapped floor without protection, a combination no arm has run
+yet: FLOOR-CAP-NOPROTECT had the cap at 50. One arm checks it:
+
+| arm | flags |
+|---|---|
+| FLOOR-NOPROTECT | `--grow --degree-mode floor --no-floor-prune-protect` |
+
+Same setup and seeds 0-31. Fourth family (Holm over two):
+
+9. FLOOR-NOPROTECT - GROWN-LEGACY  (is the new default as good as legacy? A
+   null is the hoped-for result and is reported as its CI.)
+10. FLOOR-NOPROTECT - GROWN-FLOOR  (does dropping protection recover the
+    uncapped floor's deficit?)
+
+- V7, the floor still holds at the samples: every recorded synapse count of
+  FLOOR-NOPROTECT is >= 7400 (top-ups refill each sweep; pruning in the same
+  sweep can take a few neurons below 50).
+- Reproduction check, not a contrast: the protected arms are rerun with the now
+  explicit `--floor-prune-protect` (GROWN-FLOOR-CAP, seeds 0-31) and must give
+  records identical to the committed ones (`wall_s` and code hashes aside).
